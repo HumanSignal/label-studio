@@ -22,7 +22,7 @@ Two organization permissions control access to Courses. Both are part of the **C
 | **Access My Courses** | Owners, Administrators, Managers, Annotators, Reviewers | Off for every role | Controls who can open **My Courses**, the catalog of courses available to them from the **My Courses** page. It's off for every role until you turn it on. |
 
 !!! note
-    Owners can always perform every action gated by **Manage Courses**, even though the Owner row can be unchecked on the Permissions page for **Access My Courses**: that permission is off for every role, including Owner, until someone turns it on.
+    The Role Permissions page doesn't show an Owner column. Owners always keep **Manage Courses**, and Owners are included automatically whenever you save changes on the page. **Access My Courses** is off for every role, including Owners, until someone turns it on and saves.
 
 ## What each permission controls
 
@@ -31,7 +31,7 @@ Two organization permissions control access to Courses. Both are part of the **C
 **Access My Courses** only gates the standalone **My Courses** page, where annotators and reviewers can browse and start courses that allow standalone access without being assigned through a project. It does not affect:
 
 - **Required courses.** A course that's required for a project (see [Require courses for a project](courses_assign)) is always available to the annotators and reviewers who must take it, whatever this setting is.
-- **View project courses.** The **View project courses** button in the project bottom bar is available independently of **Access My Courses**.
+- **View Project Course(s).** The **View Project Course(s)** button in the project bottom bar is available independently of **Access My Courses**.
 
 ## Turn on Access My Courses
 

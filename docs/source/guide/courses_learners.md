@@ -12,7 +12,7 @@ parent_enterprise: "courses"
 ---
 
 !!! error Enterprise
-    Courses are available in Label Studio Enterprise. If you're using Label Studio Community Edition, see [Label Studio Features](label_studio_compare) to learn more.
+    Courses are available in Label Studio Enterprise. For details, see [Courses permissions and availability](courses_permissions).
 
 The **Results** tab shows how each annotator and reviewer is doing in a course: whether they have started, how far they got, how they scored on quizzes, and whether they finished. From the same tab you can export progress, import completions from another system, reset progress so an annotator retakes the course, and read the answers an annotator gave on each quiz attempt.
 

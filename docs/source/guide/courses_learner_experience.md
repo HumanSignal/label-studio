@@ -12,7 +12,7 @@ parent_enterprise: "courses"
 ---
 
 !!! error Enterprise
-    Courses are available in Label Studio Enterprise. If you're using Label Studio Community Edition, see [Label Studio Features](label_studio_compare) to learn more.
+    Courses are available in Label Studio Enterprise. For details, see [Courses permissions and availability](courses_permissions).
 
 This page describes what annotators and reviewers see when they take a course. If you manage courses, use it to understand what your team experiences. If you are an annotator or reviewer, use it as a guide to completing a course and getting back to your work.
 
@@ -127,12 +127,12 @@ If a course was removed or unpublished while you were working, you see **Course 
 
 A course can be set to **View on demand**, so you can reopen it at any time without waiting for it to block you.
 
-When one or more courses in the project are set to **View on demand**, a book icon, **View project courses**, appears in the bottom bar of the labeling interface and the Review Stream.
+When one or more courses in the project are set to **View on demand**, a book icon appears in the bottom bar of the labeling interface and the Review Stream. Its tooltip reads **View Project Course(s)**.
 
-1. Click the **View project courses** button in the bottom bar.
-2. Select a course from the **Project courses** menu.
+1. Click the book icon in the bottom bar.
+2. Select a course from the menu that opens.
 
-![The View project courses menu in the labeling bottom bar](/images/courses/project-courses-button.png)
+![The project courses menu in the labeling bottom bar](/images/courses/project-courses-button.png)
 
 The course opens in a **new browser tab**. If your browser blocks the new tab, you see **Your browser blocked the course window. Allow pop-ups for this site, then try again.** Allow pop-ups for the site and try again. Use the close button to leave the course when you're done.
 
@@ -201,7 +201,7 @@ Annotators and reviewers use the same course player, quizzes, and result message
 | Pages a required course blocks | Data Manager and Label Stream | Data Manager, Label Stream, and Review Stream |
 | How a manager makes the course required | Turn on **Annotators** under **Who must complete this course?** in the course **Settings** tab | Turn on **Reviewers** in the same section |
 | Course player, quizzes, retries, and results | Same | Same |
-| **View project courses** button | Available when a course in the project is set to **View on demand** | Available when a course in the project is set to **View on demand**, including in the Review Stream |
+| **View Project Course(s)** button | Available when a course in the project is set to **View on demand** | Available when a course in the project is set to **View on demand**, including in the Review Stream |
 | **My Courses** | Available only with the **Access My Courses** permission | Available only with the **Access My Courses** permission |
 
 ## Related topics

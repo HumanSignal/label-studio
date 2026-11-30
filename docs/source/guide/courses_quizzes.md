@@ -32,12 +32,37 @@ The new quiz starts with one question. A page can contain more than one quiz. Qu
 
 Select the type of each question from the type list on the question card. There are four question types. Changing the type of a question resets its choices and correct answers.
 
-| Question type | How you set the correct answer | What the annotator does |
-| --- | --- | --- |
-| **Single choice** | Under **Choices**, edit the options (the defaults are **Option 1** and **Option 2**). Select the radio button next to the one correct choice. Use **Add choice** to add more, and the delete button to remove one. At least one choice must remain. Turn on **Randomize order** to shuffle the choices for each annotator. | Selects one choice. |
-| **Multi-select** | Under **Choices**, select the checkbox next to every correct choice. **Randomize order** is available. | Selects any number of choices. The answer is correct only if the selection matches the correct set exactly. |
-| **Ordering** | Under **Items**, enter the items **in the correct order**. Use **Add item** to add more. The order you author is the correct order. | Sees the items shuffled and drags them into order. The order must match exactly. |
-| **Column matching** | Under **Matching pairs**, fill in a left cell and a right cell for each row. Each row is one correct match. Use **Add pair** to add rows. After you switch to this type, the list starts empty. | Sees the right column shuffled and drags the items to match the left column. |
+<table>
+  <thead>
+    <tr>
+      <th style="width: 16%;">Question type</th>
+      <th>How you set the correct answer</th>
+      <th>What the annotator does</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><b>Single choice</b></td>
+      <td>Under <b>Choices</b>, edit the options (the defaults are <b>Option 1</b> and <b>Option 2</b>). Select the radio button next to the one correct choice. Use <b>Add choice</b> to add more, and the delete button to remove one. At least one choice must remain. Turn on <b>Randomize order</b> to shuffle the choices for each annotator. To create a True/False question, use this type with two choices named <b>True</b> and <b>False</b>.</td>
+      <td>Selects one choice.</td>
+    </tr>
+    <tr>
+      <td><b>Multi-select</b></td>
+      <td>Under <b>Choices</b>, select the checkbox next to every correct choice. <b>Randomize order</b> is available.</td>
+      <td>Selects any number of choices. The answer is correct only if the selection matches the correct set exactly.</td>
+    </tr>
+    <tr>
+      <td><b>Ordering</b></td>
+      <td>Under <b>Items</b>, enter the items <b>in the correct order</b>. Use <b>Add item</b> to add more. The order you author is the correct order.</td>
+      <td>Sees the items shuffled and drags them into order. The order must match exactly.</td>
+    </tr>
+    <tr>
+      <td><b>Column matching</b></td>
+      <td>Under <b>Matching pairs</b>, fill in a left cell and a right cell for each row. Each row is one correct match. Use <b>Add pair</b> to add rows. After you switch to this type, the list starts empty.</td>
+      <td>Sees the right column shuffled and drags the items to match the left column.</td>
+    </tr>
+  </tbody>
+</table>
 
 Each question also has these options:
 
@@ -80,7 +105,7 @@ Annotators click **Submit answers** after answering every question. The button i
 | --- | --- |
 | Passed | A **Congratulations!** banner. If **Show Score and Answers After Submit** is on, it includes the score, for example "You've successfully passed this quiz with **80%** (4 of 5 correct)". |
 | Not passed, attempts remaining | "Not passed — score 60%. Review your answers and try again." The wrong questions are marked, with your feedback text. A **Try again** button starts a new attempt. If **Show Score and Answers After Submit** is off, annotators see only "Not passed." |
-| Not passed, with a retry cooldown | A countdown shows when they can retry. The **Retry Quiz** button is disabled until the wait is over. If attempts are limited, a message tells them how many attempts remain. |
+| Not passed, with a retry cooldown | A banner reads "You can retry this quiz in" followed by a countdown, and shows when the retry becomes available. The **Retry Quiz** button is disabled until the wait is over. When the wait ends, the banner reads "You can retry this quiz now". If attempts are limited, it also says how many attempts remain, for example "(2 attempts remaining)". |
 | Out of attempts | A dialog titled **You didn't pass this course** that says they did not pass a required quiz within the allowed maximum number of attempts. |
 
 ![Annotator result after failing a quiz](/images/courses/course-quiz-failed.png)

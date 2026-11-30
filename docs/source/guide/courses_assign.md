@@ -57,7 +57,7 @@ The course list only shows courses in the project's workspace, and only courses 
 !!! note
     Although the modal is titled for Annotators or Reviewers, the assignment itself isn't role-specific. It's the same assignment either way — it appears on both the **Annotators** and **Reviewers** tabs, each showing its own **Required to access** value for that role. The **Annotators** and **Reviewers** tabs are two views of the same list, not two separate lists.
 
-The table shows, per assignment: **Order**, **Course** (opens the course editor), **Status** (**Published** or **Draft**), **Required to access**, and a row menu with **Take Course**, **Annotation settings**, and **Remove**.
+The table shows, per assignment: **Order**, **Course** (opens the course editor), **Status** (**Published** or **Draft**), **Required to access**, and a row menu with **Preview** (opens the course in a full-screen window) and **Remove**.
 
 If none of the assigned courses is published yet, a banner warns that annotators (or reviewers) won't see a course, and written instructions stay hidden in the meantime.
 
@@ -81,7 +81,7 @@ The Review step tells you exactly what assigning the course will do:
 - A reminder that annotators and reviewers on live projects may be blocked until they complete the course, once it's published.
 - If any selected project has **Basic Pop-up** instructions written and Courses currently off, an info box lists those projects and confirms that their **Basic Pop-up instructions will be hidden**, kept read-only, and restored if Courses is turned off for that project later.
 
-The **Projects** tab lists, per assignment: **ID**, **Project**, **Order**, **Visibility**, and **Actions**. **Visibility** summarizes who must complete the course on that project (see [The Required to access and Visibility columns](#The-Required-to-access-and-Visibility-columns)). An unpublished course shows an **Unpublished** badge next to each project name, since it won't be visible on that project until it's published.
+The **Projects** tab lists, per assignment: **ID**, **Project**, **Order**, **Visibility**, and **Actions**. **Visibility** summarizes who must complete the course on that project (see [The Required to access and Visibility columns](#The-Required-to-access-and-Visibility-columns)). An unpublished course shows an **Unpublished** badge next to each project name, since it won't be visible on that project until it's published. The row menu has **Take Course**, **Annotation settings** (opens the project's annotation settings), and **Remove**.
 
 ## Remove a course assignment
 
@@ -109,13 +109,13 @@ Under **Who must complete this course?**, choose the roles who must complete thi
 | **Annotators** | Requires Annotators to complete this course to access the Data Manager and Label Stream. |
 | **Reviewers** | Requires Reviewers to complete this course to access the Data Manager, Review Stream, and Label Stream. |
 
-Under **Access & Visibility**, the **Allow standalone access** toggle lets people open the course from the **My Courses** library without a project assignment. Members of the course's workspace can open it this way. Annotators outside the workspace still need a project assignment.
+The **Allow standalone access** toggle, also in **Access & Visibility**, lets people open the course from the **My Courses** library without a project assignment. Members of the course's workspace can open it this way. Annotators outside the workspace still need a project assignment.
 
 Under **Annotator experience** ("How annotators take and revisit the course."), set how people take and revisit the course:
 
 | Toggle | Effect when on |
 | --- | --- |
-| **View on demand** | Enables the **View project courses** button (a book icon) in the project bottom bar so annotators can open this course from the Labeling UI, whether or not it's required (see [View project courses](#View-project-courses)). |
+| **View on demand** | Enables the **View Project Course(s)** button (a book icon) in the project bottom bar so annotators can open this course from the Labeling UI, whether or not it's required (see [View project courses](#View-project-courses)). |
 | **Hide completed quizzes** | Hides quizzes that the annotator has already passed when they revisit the course. |
 | **Single-page review** | When annotators reopen a completed course, shows all pages in one scroll, with no **Next** or **Previous**. Best for short courses. Long courses with many videos or quizzes may load slowly. |
 
@@ -158,20 +158,9 @@ A course can be both required (one or more gate toggles on) and on demand (**Vie
 
 Annotators, reviewers, and managers can open any course that has **View on demand** enabled from the Labeling UI, whether or not it's required:
 
-1. In the project's bottom bar, click the book icon, **View project courses**.
-2. Select a course from the **Project courses** menu.
+1. In the project's bottom bar, click the book icon. Its tooltip reads **View Project Course(s)**.
+2. Select a course from the menu that opens.
 
-![The View project courses menu in the project bottom bar](/images/courses/project-courses-button.png)
+![The project courses menu in the project bottom bar](/images/courses/project-courses-button.png)
 
 The course opens in a new browser tab. The button only appears when the project has at least one published, on-demand course (**View on demand** enabled); it's hidden otherwise.
-
-## Who can do this
-
-| Action | Who can do it |
-| --- | --- |
-| View the project's Instructions tab | Managers, Administrators, and Owners with access to the project. |
-| Switch the Instruction Format, or open the course picker in the Assign Course modal | **Manage Courses**. |
-| Assign or remove a course from a project, from either the project or the course side | A Manager, Administrator, or Owner with the permission to change project settings, and access to the project. |
-| Open a course's Settings or Projects tab, or publish a course | **Manage Courses**. |
-
-For details on the **Manage Courses** permission and who has it by default, see [Courses permissions and availability](courses_permissions).

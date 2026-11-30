@@ -195,18 +195,49 @@ Open the **Settings** tab to change course-wide settings. Each section has its o
 
 ### General Settings
 
-| Setting | Description |
-| --- | --- |
-| **Workspace** | The workspace that the course belongs to. You can't change it while the course is assigned to projects. Unassign the course from its projects first. |
-| **Course summary** | An optional description shown to annotators. |
-| **Estimated duration** | A number plus a unit (**Minutes**, **Hours**, **Days**, or **Weeks**). Annotators see it in the course introduction. Leave it empty to hide it. The minimum is 1. |
+<table>
+  <thead>
+    <tr>
+      <th style="width: 20%;">Setting</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><b>Workspace</b></td>
+      <td>The workspace that the course belongs to. You can't change it while the course is assigned to projects. Unassign the course from its projects first.</td>
+    </tr>
+    <tr>
+      <td><b>Course summary</b></td>
+      <td>An optional description shown to annotators.</td>
+    </tr>
+    <tr>
+      <td><b>Estimated duration</b></td>
+      <td>A number plus a unit (<b>Minutes</b>, <b>Hours</b>, <b>Days</b>, or <b>Weeks</b>). Annotators see it in the course introduction. Leave it empty to hide it. The minimum is 1.</td>
+    </tr>
+  </tbody>
+</table>
 
 ### Appearance
 
-| Setting | Description |
-| --- | --- |
-| **Course color** | One of 10 preset colors. The default is white. |
-| **Header image** | Click **Upload header image** to add an image to the course introduction, then **Update header image** or **Remove** to change it. A size of 1024 × 320 px (16:5) is recommended. Image changes apply immediately, without clicking **Save**. |
+<table>
+  <thead>
+    <tr>
+      <th style="width: 20%;">Setting</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><b>Course color</b></td>
+      <td>One of 10 preset colors. The default is white.</td>
+    </tr>
+    <tr>
+      <td><b>Header image</b></td>
+      <td>Click <b>Upload header image</b> to add an image to the course introduction, then <b>Update header image</b> or <b>Remove</b> to change it. A size of 1024 × 320 px (16:5) is recommended. Image changes apply immediately, without clicking <b>Save</b>.</td>
+    </tr>
+  </tbody>
+</table>
 
 ### Access & Visibility
 
