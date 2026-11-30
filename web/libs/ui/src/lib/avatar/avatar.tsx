@@ -35,12 +35,20 @@ const resolveSize = (size: AvatarSize = "medium") => {
 };
 
 export type AvatarIndicatorProps = Pick<IndicatorMarkProps, "label" | "variant" | "data-testid">;
-export type AvatarBadgeProps = AvatarIndicatorProps & { icon?: ReactNode };
+export type AvatarBadgeProps = AvatarIndicatorProps & {
+  icon?: ReactNode;
+  /** The corner the badge sits in (default bottomRight). */
+  position?: IndicatorMarkProps["position"];
+  /** square (default) or pill, which draws a circle around an icon. */
+  shape?: Extract<IndicatorMarkProps["shape"], "square" | "pill">;
+  /** Words that follow the name in the hover tooltip ("{name} {description}"), for a badge whose icon alone is not enough. */
+  description?: string;
+};
 
 export type AvatarProps = {
   /** A dot in the top-right corner: presence, or something new such as unread notifications. */
   indicator?: AvatarIndicatorProps | null | false;
-  /** A status in the bottom-right corner, such as a review result, usually with an icon. */
+  /** A status in a bottom corner (right by default), such as a review result, usually with an icon. */
   badge?: AvatarBadgeProps | null | false;
   className?: string;
   /** Dims the avatar, e.g. someone assigned who has not acted yet. */
@@ -211,7 +219,15 @@ export const Avatar = forwardRef(
           )}
           {indicator && <IndicatorMark {...indicator} position="topRight" overlap="circular" />}
           {badge && (
-            <IndicatorMark {...badge} content={badge.icon} shape="square" position="bottomRight" overlap="circular" />
+            <IndicatorMark
+              label={badge.label}
+              variant={badge.variant}
+              data-testid={badge["data-testid"]}
+              content={badge.icon}
+              shape={badge.shape ?? "square"}
+              position={badge.position ?? "bottomRight"}
+              overlap="circular"
+            />
           )}
         </div>
 
@@ -233,8 +249,12 @@ export const Avatar = forwardRef(
       return username;
     }, [user, username]);
 
-    return showUsernameTooltip && userFullName ? (
-      <Tooltip title={userFullName} alignment={tooltipAlignment}>
+    const tooltipTitle = [showUsernameTooltip ? userFullName : null, badge ? badge.description : null]
+      .filter(Boolean)
+      .join(" ");
+
+    return tooltipTitle ? (
+      <Tooltip title={tooltipTitle} alignment={tooltipAlignment}>
         {avatar}
       </Tooltip>
     ) : (

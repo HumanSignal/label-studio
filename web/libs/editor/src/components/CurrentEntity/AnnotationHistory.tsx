@@ -23,6 +23,7 @@ import { userDisplayName } from "@humansignal/core";
 import { humanDateDiff } from "../../utils/utilities";
 import { emitLabelingEvent, annotationTelemetryIds } from "../../utils/labelingTelemetry";
 import { EmptyState } from "../SidePanels/Components/EmptyState";
+import { actingRoleBadge } from "./actingRole";
 import "./AnnotationHistory.prefix.css";
 
 type HistoryItemType =
@@ -190,6 +191,7 @@ const AnnotationHistoryComponent: FC<any> = ({
               selected={isSelected}
               disabled={disabled}
               hideInfo={infoIsHidden}
+              actingRole={item.acting_role}
               onClick={async () => {
                 if (hasChanges) {
                   annotation.saveDraftImmediately();
@@ -248,6 +250,7 @@ const HistoryItemComponent: FC<{
   disabled?: boolean;
   inline?: boolean;
   hideInfo?: boolean;
+  actingRole?: string | null;
   onClick: any;
 }> = ({
   entity,
@@ -261,8 +264,10 @@ const HistoryItemComponent: FC<{
   inline = false,
   hideInfo: infoIsHidden,
   onClick,
+  actingRole,
 }) => {
   const isPrediction = entity?.type === "prediction";
+  const actingBadge = actingRoleBadge(actingRole);
 
   const reason = useMemo(() => {
     switch (acceptedState) {
@@ -312,6 +317,7 @@ const HistoryItemComponent: FC<{
             user={user}
             showUsernameTooltip
             username={isPrediction ? entity.createdBy : null}
+            badge={actingBadge}
           >
             {isPrediction && <IconSparks style={{ width: 16, height: 16 }} />}
           </Avatar>

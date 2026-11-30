@@ -34,6 +34,19 @@ describe("Avatar", () => {
     expect(screen.getByTestId("userpic")).toHaveTextContent("+12");
   });
 
+  it("follows the name with the badge description in the tooltip", () => {
+    render(
+      <Avatar
+        username="Ada Lovelace"
+        showUsernameTooltip
+        badge={{ label: "Acting as Reviewer", description: "acting as Reviewer", icon: <span /> }}
+      />,
+    );
+
+    fireEvent.mouseEnter(screen.getByTestId("userpic").parentElement as HTMLElement);
+    expect(screen.getByTestId("tooltip")).toHaveTextContent("Ada Lovelace acting as Reviewer");
+  });
+
   it("opens the name tooltip on the side it is given", () => {
     render(
       <Avatar
@@ -70,5 +83,25 @@ describe("Avatar", () => {
     expect(avatar.style.width).toBe(width);
     expect(avatar.style.height).toBe(width);
     expect(avatar.style.fontSize).toBe(fontSize);
+  });
+
+  it("puts a square badge bottom right unless told its corner and shape", () => {
+    render(
+      <>
+        <Avatar
+          user={{ id: 8, first_name: "Ada", last_name: "Lovelace" }}
+          badge={{ label: "Accepted", variant: "kale" }}
+        />
+        <Avatar
+          user={{ id: 9, first_name: "Grace", last_name: "Hopper" }}
+          badge={{ label: "Acting", variant: "plum", position: "topLeft", shape: "pill" }}
+        />
+      </>,
+    );
+
+    expect(screen.getByRole("img", { name: "Accepted" })).toHaveAttribute("data-position", "bottomRight");
+    expect(screen.getByRole("img", { name: "Accepted" })).toHaveAttribute("data-shape", "square");
+    expect(screen.getByRole("img", { name: "Acting" })).toHaveAttribute("data-position", "topLeft");
+    expect(screen.getByRole("img", { name: "Acting" })).toHaveAttribute("data-shape", "pill");
   });
 });

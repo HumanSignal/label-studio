@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { isValidElement, type ReactNode } from "react";
+import { cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { formatCount } from "./format-count";
 import styles from "./indicator.module.css";
 
@@ -75,7 +75,14 @@ export const IndicatorMark = ({
       data-overlap={overlap}
       data-testid={dataTestId}
     >
-      {showContent && (kind === "count" ? formatCount(content as number) : content)}
+      {showContent &&
+        (kind === "count"
+          ? formatCount(content as number)
+          : kind === "icon"
+            ? cloneElement(content as ReactElement<{ weight?: string }>, {
+                weight: (content as ReactElement<{ weight?: string }>).props.weight ?? "bold",
+              })
+            : content)}
     </span>
   );
 };

@@ -122,4 +122,20 @@ describe("Avatar corner marks", () => {
     expect(badge).toHaveAttribute("data-shape", "square");
     expect(badge).toBeEmptyDOMElement();
   });
+
+  it("draws icons in the bold weight unless the icon asks for another", () => {
+    const Weighted = ({ weight }: { weight?: string }) => <svg data-testid="glyph" data-weight={weight} />;
+    render(
+      <>
+        <Indicator label="default" content={<Weighted />}>
+          <span />
+        </Indicator>
+        <Indicator label="explicit" content={<Weighted weight="fill" />}>
+          <span />
+        </Indicator>
+      </>,
+    );
+
+    expect(screen.getAllByTestId("glyph").map((el) => el.getAttribute("data-weight"))).toEqual(["bold", "fill"]);
+  });
 });

@@ -815,10 +815,14 @@ export class LSFWrapper {
     }
   };
 
-  /** @private */
-  showOperationToast(status, successMessage, errorAction, result) {
+  /**
+   * @private
+   * `isWork` marks the success toast of work the user submits (annotation saved or updated, task skipped), so the host
+   * can add to it, e.g. a note that the work was made while the user acts as another role.
+   */
+  showOperationToast(status, successMessage, errorAction, result, isWork = false) {
     if (status === 200 || status === 201) {
-      this.datamanager.invoke("toast", { message: successMessage, type: "info" });
+      this.datamanager.invoke("toast", { message: successMessage, type: "info", isWork });
     } else if (status !== undefined) {
       // Skip toast for errors that are handled by global modal handlers via display_context
       // These errors bubble up to ApiProvider which shows appropriate modals
@@ -900,7 +904,7 @@ export class LSFWrapper {
     );
     const status = result?.$meta?.status;
 
-    this.showOperationToast(status, "Annotation saved successfully", "Annotation is not saved", result);
+    this.showOperationToast(status, "Annotation saved successfully", "Annotation is not saved", result, true);
 
     // FIT-720: Invalidate caches after successful submit
     if (status < 400) {
@@ -938,7 +942,7 @@ export class LSFWrapper {
     });
     const status = result?.$meta?.status;
 
-    this.showOperationToast(status, "Annotation updated successfully", "Annotation is not updated", result);
+    this.showOperationToast(status, "Annotation updated successfully", "Annotation is not updated", result, true);
 
     this.datamanager.invoke("updateAnnotation", ls, annotation, result);
 
@@ -1180,7 +1184,7 @@ export class LSFWrapper {
     );
     const status = result?.$meta?.status;
 
-    this.showOperationToast(status, "Task skipped successfully", "Task is not skipped", result);
+    this.showOperationToast(status, "Task skipped successfully", "Task is not skipped", result, true);
   };
 
   onUnskipTask = async () => {
