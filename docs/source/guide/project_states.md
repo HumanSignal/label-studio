@@ -64,6 +64,8 @@ stateDiagram-v2
 
 Managers, Administrators, and Owners can move a project to **Done** from any state. From the project's overflow menu (on the project card or in the projects table), select **Mark Project as Done**. Task and annotation states don't change. 
 
+![Screenshot of the project menu with Mark Project as Done](/images/project/mark-project-done.png)
+
 To see who marked the project as Done and when, hover over the **Done** state on the **Projects** page. 
 
 To undo it, select **Reset Project State** from the same menu. The project state is recalculated from its tasks. 
