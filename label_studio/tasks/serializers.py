@@ -1,7 +1,7 @@
 """This file and its contents are licensed under the Apache License 2.0. Please see the included NOTICE for copyright information and LICENSE for a copy of the license."""
 
 import logging
-from collections.abc import MutableMapping
+from collections.abc import Callable, MutableMapping
 
 import ujson as json
 from core.current_request import CurrentContext, get_current_request
@@ -18,6 +18,7 @@ from fsm.state_inference import get_or_infer_state
 from fsm.utils import (
     FF_IMPORT_BULK_TASK_STATES,
     bulk_initialize_created_task_states,
+    bulk_initialize_inferred_states,
     get_or_initialize_state,
     is_fsm_enabled,
 )
@@ -927,7 +928,10 @@ class BaseTaskSerializerBulk(serializers.ListSerializer):
 
         # Backfill FSM states for bulk-created drafts
         # bulk_create() bypasses save() so FSM transitions don't fire automatically
-        self._backfill_fsm_states(self.db_drafts)
+        if self._bulk_fsm_states_enabled():
+            self._initialize_imported_states(self.db_drafts, lambda drafts: [get_or_infer_state(d) for d in drafts])
+        else:
+            self._backfill_fsm_states(self.db_drafts)
 
         return self.db_drafts
 
@@ -976,7 +980,12 @@ class BaseTaskSerializerBulk(serializers.ListSerializer):
 
         # Backfill FSM states for bulk-created annotations
         # bulk_create() bypasses save() so FSM transitions don't fire automatically
-        self._backfill_fsm_states(self.db_annotations)
+        if self._bulk_fsm_states_enabled():
+            self._initialize_imported_states(
+                self.db_annotations, lambda annotations: [self._imported_annotation_state(a) for a in annotations]
+            )
+        else:
+            self._backfill_fsm_states(self.db_annotations)
 
         return self.db_annotations
 
@@ -1037,9 +1046,10 @@ class BaseTaskSerializerBulk(serializers.ListSerializer):
         Backfill FSM states for bulk-created tasks.
 
         A just-created task without imported annotations is always CREATED, so its state is
-        inserted in bulk instead of being inferred and initialized one task at a time.
+        inserted in bulk instead of being inferred and initialized one task at a time. States of
+        annotated tasks are inferred for the whole batch at once and inserted in bulk as well.
         """
-        if not flag_set(FF_IMPORT_BULK_TASK_STATES, organization=self.project.organization):
+        if not self._bulk_fsm_states_enabled():
             self._backfill_fsm_states(db_tasks)
             return
 
@@ -1048,7 +1058,30 @@ class BaseTaskSerializerBulk(serializers.ListSerializer):
             (annotated if annotations else unannotated).append(task)
 
         bulk_initialize_created_task_states(unannotated, user=CurrentContext.get_user())
-        self._backfill_fsm_states(annotated)
+        self._initialize_imported_states(annotated, self._infer_imported_task_states)
+
+    def _bulk_fsm_states_enabled(self, project=None) -> bool:
+        return flag_set(FF_IMPORT_BULK_TASK_STATES, organization=(project or self.project).organization)
+
+    def _initialize_imported_states(self, entities: list, infer_states: Callable[[list], list]):
+        """Bulk-insert initial FSM states for entities created by this import, which have none yet."""
+        user = CurrentContext.get_user()
+        if not entities or not is_fsm_enabled(user):
+            return
+        bulk_initialize_inferred_states(
+            entities,
+            infer_states(entities),
+            user=user,
+            reason='State initialized on import',
+            context_data_fn=lambda entity: {'imported': True, 'bulk_operation': True},
+        )
+
+    def _imported_annotation_state(self, annotation) -> str:
+        return get_or_infer_state(annotation)
+
+    def _infer_imported_task_states(self, tasks: list) -> list:
+        """States for tasks created by this import, after all their annotations, drafts and reviews are saved."""
+        return [get_or_infer_state(task) for task in tasks]
 
     def _backfill_fsm_states(self, entities: list, overwrite_state=False):
         """
