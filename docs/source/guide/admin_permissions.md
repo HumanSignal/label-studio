@@ -50,6 +50,13 @@ Note the following:
 | **Author Interfaces** | Administrators, Managers | Manager+ | Controls who can write or edit [Interface](interfaces) code attached to a project. Interface code runs inside a sandboxed iframe, but it can still see the task data it is asked to render, so review it as you would any other code.<br><br>Requires **Manage Interfaces**. Annotators and Reviewers cannot be granted this permission. |
 | **Manage Interfaces** | Administrators, Managers | Manager+ | Controls who can access the **Interfaces** section to list, create, edit, delete, and duplicate Interfaces. Turning it off for a role also turns off **Author Interfaces** for that role. |
 
+## Courses
+
+| Permission | Can be granted to | Default | Description |
+|------------|-------------------|---------|-------------|
+| **Manage Courses** | Administrators, Managers | Manager+ | Controls who can access the **Courses** section to list, create, duplicate, import, edit, delete, publish, and assign [courses](courses) to projects. |
+| **Access My Courses** | All roles | Off | Controls who can open **My Courses**, the catalog of courses available to them without a project assignment. It's off for every role until you turn it on. Courses required by a project are always available to the members who must take them, whatever this setting is. See [Courses permissions and availability](courses_permissions). |
+
 ## Analytics
 
 | Permission | Can be granted to | Default | Description |

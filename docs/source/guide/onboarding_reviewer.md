@@ -55,6 +55,9 @@ Alternatively, click the hamburger menu at the top of your dashboard to open the
 
 ### How Do You Review? 
 
+!!! note
+    If your project requires a course, it opens when you try to review and you must complete it first. For details, see [Annotator experience](courses_learner_experience).
+
 1. Select the project you want to work on.  Instead of a “Label” button like you would have for the annotator flow, you would have a “Review” button.  
 
    ![Screenshot](/images/onboarding/reviewer-3.png)
