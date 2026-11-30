@@ -311,3 +311,10 @@ export const FF_MANUAL_PROJECT_DONE = "fflag_feat_utc_1459_manual_project_done";
  * Read by the backend for the Data Manager column; the review settings label follows it.
  */
 export const FF_UNIFIED_REVIEWED_STATUS = "fflag_fix_utc_1339_unified_reviewed_status_short";
+
+/**
+ * Low agreement by dimension and partial annotations: Low Agreement Resolution's project cap on extra
+ * annotations, its dimension trigger and partial annotations on Interfaces. Ships with the backend flag of the
+ * same name.
+ */
+export const FF_UTC_1724_LOW_AGREEMENT_BY_DIMENSION = "fflag_feat_utc_1724_low_agreement_by_dimension";

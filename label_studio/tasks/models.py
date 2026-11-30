@@ -378,6 +378,8 @@ class Task(TaskMixin, FsmHistoryStateModel):
             hasattr(self.project, 'lse_project')
             and self.project.lse_project
             and self.project.lse_project.agreement_threshold is not None
+            # Once the project used up its extra annotations, it behaves as if it had no agreement threshold
+            and not self.project.lse_project.extra_annotations_cap_reached()
         ):
             try:
                 from stats.models import get_task_agreement
