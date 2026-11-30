@@ -40,7 +40,7 @@ dependencies = [
     "lxml[html-clean] (>=6.1.0)",
     "defusedxml (>=0.7.1)",
     "numpy (>=2.2.6,<3.0.0)",
-    "ordered-set (==4.0.2)",
+    "ordered-set (==4.1.0)",
     "pandas (>=2.2.3)",
     "psycopg[binary] (>=3.2.0,<4.0.0)",
     "pyarrow (>=26.0.1,<27.0.0)",
@@ -72,7 +72,7 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-label-studio-sdk = { git = "https://github.com/HumanSignal/label-studio-sdk.git", rev = "2b140825e1f60be95250ca2353d25ddb805ef375" }
+label-studio-sdk = { git = "https://github.com/HumanSignal/label-studio-sdk.git", rev = "7a9172c509ed0854a5f7ca72db1bbc92d28090e1" }
 
 [project.optional-dependencies]
 uwsgi = [
@@ -118,7 +118,6 @@ build-backend = "uv_build"
 required-version = ">=0.13.5"
 exclude-newer = "4 days"
 exclude-newer-package = { certifi = false }
-
 
 [tool.uv.build-backend]
 module-name = "label_studio"

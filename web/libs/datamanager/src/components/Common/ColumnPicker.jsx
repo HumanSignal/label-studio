@@ -349,6 +349,7 @@ export function ColumnPicker({
   triggerProps,
   triggerClassName,
   dataTestid,
+  open,
   footer,
   onOpen,
   onClose,
@@ -398,6 +399,7 @@ export function ColumnPicker({
       dataTestid={dataTestid}
       triggerClassName={triggerClassName}
       showGroupActions={multiple}
+      open={open}
       footer={footer}
       onOpen={onOpen}
       onClose={onClose}
