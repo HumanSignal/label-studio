@@ -1,6 +1,6 @@
 import { MagnifyingGlassIcon, XIcon } from "@humansignal/icons";
 import { Slot } from "@radix-ui/react-slot";
-import { forwardRef, useRef, useState, type InputHTMLAttributes } from "react";
+import { forwardRef, useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import clsx from "clsx";
 import { Button } from "../button/button";
 import { type ControlSize, controlIconWeight } from "../../ds-manifest/control-sizes";
@@ -14,6 +14,10 @@ export interface SearchInputProps extends Omit<InputHTMLAttributes<HTMLInputElem
   /** Class for the surrounding icon and border; className applies to the input. */
   wrapperClassName?: string;
   wrapperDataSlot?: string;
+  /** Rendered inside the border after the input, before the clear button (e.g. previous/next match). */
+  endContent?: ReactNode;
+  /** Stroke of the magnifier and the clear icon; defaults to the weight of the control size. */
+  iconWeight?: "regular" | "bold";
 }
 
 export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
@@ -23,6 +27,8 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
       size = "medium",
       wrapperClassName,
       wrapperDataSlot = "search-input-wrapper",
+      endContent,
+      iconWeight,
       className,
       placeholder,
       type,
@@ -61,7 +67,11 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
         data-focus-visible={focusVisible || undefined}
         onPointerDown={handlers.onPointerDown}
       >
-        <MagnifyingGlassIcon className={styles.icon} weight={controlIconWeight(size)} aria-hidden="true" />
+        <MagnifyingGlassIcon
+          className={styles.icon}
+          weight={iconWeight ?? controlIconWeight(size)}
+          aria-hidden="true"
+        />
         <Input
           ref={setRefs}
           type={type ?? (asChild ? undefined : "search")}
@@ -82,6 +92,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
           onBlur={handlers.onBlur}
           className={clsx(styles.input, className)}
         />
+        {endContent ? <div className={styles.end}>{endContent}</div> : null}
         {clearable ? (
           <Button
             type="button"
@@ -90,7 +101,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
             size="smaller"
             className={styles.clear}
             aria-label="Clear search"
-            icon={<XIcon weight={controlIconWeight(size)} />}
+            icon={<XIcon weight={iconWeight ?? controlIconWeight(size)} />}
             onClick={clear}
           />
         ) : null}
