@@ -51,7 +51,8 @@ jobs:
             statuses=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/status" --jq '.statuses[] | "\(.context)=\(.state)"' 2>/dev/null || true)
             pending=0
             for ctx in "${contexts[@]}"; do
-              state=$(grep -F "${ctx}=" <<<"$statuses" | head -1 | cut -d= -f2)
+              # Status may not be posted yet; a missing match must not abort the step (bash -e)
+              state=$(grep -F "${ctx}=" <<<"$statuses" | head -1 | cut -d= -f2 || true)
               case "$state" in
                 success) ;;
                 failure|error) echo "::error::${ctx} deploy ${state}"; exit 1 ;;
