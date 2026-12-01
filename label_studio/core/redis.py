@@ -261,6 +261,25 @@ def redis_delete(key):
     return _redis.delete(key)
 
 
+# Keyword arguments reserved by rq.Queue.enqueue; never meant for the job function itself.
+_RQ_ENQUEUE_ONLY_KWARGS = frozenset(
+    {
+        'meta',
+        'job_id',
+        'on_success',
+        'on_stopped',
+        'result_ttl',
+        'ttl',
+        'failure_ttl',
+        'depends_on',
+        'description',
+        'at_front',
+        'pipeline',
+        'repeat',
+    }
+)
+
+
 def start_job_async_or_sync(job, *args, in_seconds=0, **kwargs):
     """
     Start job async with redis or sync if redis is not connected.
@@ -360,8 +379,10 @@ def start_job_async_or_sync(job, *args, in_seconds=0, **kwargs):
         logger.warning(f'Redis is not available; job {job.__name__} on queue {queue_name} skipped (allow_sync=False).')
         return None
     else:
+        # RQ-only enqueue options would reach the job function as unexpected keyword arguments.
+        job_kwargs = {k: v for k, v in kwargs.items() if k not in _RQ_ENQUEUE_ONLY_KWARGS}
         try:
-            result = job(*args, **kwargs)
+            result = job(*args, **job_kwargs)
             return result
         except Exception:
             exc_info = sys.exc_info()

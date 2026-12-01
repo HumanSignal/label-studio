@@ -2,6 +2,7 @@ import threading
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+import pytest
 from core.current_request import CurrentContext
 from django.test import override_settings
 
@@ -506,3 +507,40 @@ def test_default_still_runs_the_job_synchronously_without_redis(_mock_connected)
 
     assert start_job_async_or_sync(job, 1) == 'done'
     job.assert_called_once_with(1)
+
+
+@patch('label_studio.core.redis.redis_connected', return_value=False)
+def test_sync_fallback_drops_rq_only_kwargs(_mock_connected):
+    received = {}
+
+    def job(x, flag=None):
+        received.update(x=x, flag=flag)
+        return 'done'
+
+    on_success = MagicMock()
+    result = start_job_async_or_sync(
+        job,
+        1,
+        flag=True,
+        in_seconds=30,
+        queue_name='low',
+        meta={'project_id': 1},
+        job_id='job-1',
+        on_success=on_success,
+        job_scope='system',
+    )
+
+    assert result == 'done'
+    assert received == {'x': 1, 'flag': True}
+    on_success.assert_not_called()
+
+
+@patch('label_studio.core.redis.redis_connected', return_value=False)
+def test_sync_fallback_still_calls_on_failure(_mock_connected):
+    def job(x):
+        raise ValueError(x)
+
+    on_failure = MagicMock()
+    with pytest.raises(ValueError):
+        start_job_async_or_sync(job, 1, meta={'a': 1}, on_failure=on_failure)
+    on_failure.assert_called_once()
