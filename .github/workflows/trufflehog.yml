@@ -14,6 +14,9 @@ on:
         required: true
         type: string
 
+permissions:
+  contents: read
+
 env:
   ACTIONS_STEP_DEBUG: '${{ secrets.ACTIONS_STEP_DEBUG }}'
   HEAD_SHA: ${{ inputs.head_sha }}
@@ -25,14 +28,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Install
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           # Authenticated call: unauthenticated api.github.com requests are rate-limited per IP on shared runners
-          TRUFFLEHOG_VERSION="$(curl -fsS -H "Authorization: token ${{ github.token }}" https://api.github.com/repos/trufflesecurity/trufflehog/releases/latest | jq -r .tag_name | sed 's/^v//')"
+          TRUFFLEHOG_VERSION="$(curl -fsS -H "Authorization: token ${GH_TOKEN}" https://api.github.com/repos/trufflesecurity/trufflehog/releases/latest | jq -r .tag_name | sed 's/^v//')"
           if [[ -z "$TRUFFLEHOG_VERSION" || "$TRUFFLEHOG_VERSION" == "null" ]]; then
             echo "::error::Failed to resolve trufflehog version (got '${TRUFFLEHOG_VERSION}')"
             exit 1
@@ -51,9 +54,15 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "${{ steps.cache_trufflehog.outputs.cache-hit }}" != "true" ]]; then
-            DOWNLOAD_URL="https://github.com/trufflesecurity/trufflehog/releases/download/v${{ env.TRUFFLEHOG_VERSION }}/trufflehog_${{ env.TRUFFLEHOG_VERSION }}_linux_amd64.tar.gz"
-            echo "Download trufflehog ${{ env.TRUFFLEHOG_VERSION }} from ${DOWNLOAD_URL}"
-            curl -fsSL "$DOWNLOAD_URL" | tar xzf - -C /usr/local/bin trufflehog
+            BASE_URL="https://github.com/trufflesecurity/trufflehog/releases/download/v${TRUFFLEHOG_VERSION}"
+            ARCHIVE="trufflehog_${TRUFFLEHOG_VERSION}_linux_amd64.tar.gz"
+            echo "Download trufflehog ${TRUFFLEHOG_VERSION} from ${BASE_URL}/${ARCHIVE}"
+            cd "$(mktemp -d)"
+            curl -fsSLO "${BASE_URL}/${ARCHIVE}"
+            curl -fsSLO "${BASE_URL}/trufflehog_${TRUFFLEHOG_VERSION}_checksums.txt"
+            # Verify the archive against the release checksums before installing it
+            grep " ${ARCHIVE}\$" "trufflehog_${TRUFFLEHOG_VERSION}_checksums.txt" | sha256sum -c -
+            tar xzf "${ARCHIVE}" -C /usr/local/bin trufflehog
           fi
           chmod +x /usr/local/bin/trufflehog
 
@@ -64,6 +73,7 @@ jobs:
           # also fetches every branch and tag.
           fetch-depth: 2147483647
           ref: ${{ inputs.head_sha }}
+          persist-credentials: false
       - name: Fetch base commit
         if: env.BASE_SHA != '' && env.BASE_SHA != '0000000000000000000000000000000000000000'
         run: |

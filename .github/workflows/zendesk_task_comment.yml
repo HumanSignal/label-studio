@@ -26,8 +26,6 @@ jobs:
   process_comment_and_labels:
     runs-on: ubuntu-latest
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - uses: actions/github-script@v8
         env:
           WORKFLOW_RUN_LINK: "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"

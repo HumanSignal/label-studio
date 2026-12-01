@@ -8,6 +8,9 @@ on:
         required: true
         type: string
 
+permissions:
+  contents: read
+
 env:
   NODE: "22"
   FRONTEND_MONOREPO_DIR: "web"
@@ -18,8 +21,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Configure git
         shell: bash
         run: |
@@ -31,6 +32,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: ${{ inputs.head_sha }}
+          persist-credentials: false
 
       - name: Setup frontend environment
         uses: ./.github/actions/setup-frontend-environment
@@ -40,7 +42,7 @@ jobs:
 
       - name: Build editor (production)
         working-directory: ${{ env.FRONTEND_MONOREPO_DIR }}
-        run: bun run lsf:build:coverage
+        run: bun run lsf:build
 
       - name: Upload editor build
         uses: actions/upload-artifact@v7
@@ -56,6 +58,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: ${{ inputs.head_sha }}
+          persist-credentials: false
 
       - name: Setup frontend environment
         uses: ./.github/actions/setup-frontend-environment
@@ -83,8 +86,6 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJson(needs.prepare-chunks.outputs.matrix) }}
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Configure git
         shell: bash
         run: |
@@ -96,6 +97,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: ${{ inputs.head_sha }}
+          persist-credentials: false
 
       - name: Setup frontend environment
         uses: ./.github/actions/setup-frontend-environment
@@ -142,7 +144,8 @@ jobs:
         working-directory: ${{ env.FRONTEND_MONOREPO_DIR }}
         run: |
           set -xeuo pipefail
-          npx serve dist/libs/editor -l 3000 &
+          # Bun static server with HTTP byte-range support (needed for audio/video seeking in Chromium)
+          bun libs/editor/server.mjs &
           pid=$!
           echo "pid=${pid}" >> $GITHUB_OUTPUT
           while ! curl -s -o /dev/null -L "http://localhost:3000"; do
@@ -162,28 +165,9 @@ jobs:
 
       - name: Run Cypress (chunk ${{ matrix.chunk }})
         working-directory: ${{ env.FRONTEND_MONOREPO_DIR }}
-        run: COLLECT_COVERAGE=1 bun run lsf:integration --spec "${{ matrix.specs }}"
-
-      - name: Upload coverage chunk
-        if: always()
-        working-directory: ${{ env.FRONTEND_MONOREPO_DIR }}
-        run: |
-          mkdir -p coverage-chunks
-          # Coverage lands in .nyc_output relative to the Cypress process cwd;
-          # accept both the project-local and the web-root location.
-          for src in libs/editor/.nyc_output/out.json .nyc_output/out.json; do
-            if [ -f "$src" ]; then
-              cp "$src" coverage-chunks/${{ matrix.chunk }}.json
-              break
-            fi
-          done
-          [ -f coverage-chunks/${{ matrix.chunk }}.json ] || touch coverage-chunks/${{ matrix.chunk }}.json
-      - name: Upload coverage artifact
-        uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: cypress-coverage-${{ matrix.chunk }}
-          path: ${{ env.FRONTEND_MONOREPO_DIR }}/coverage-chunks/${{ matrix.chunk }}.json
+        env:
+          SPECS: ${{ matrix.specs }}
+        run: bun run lsf:integration --spec "${SPECS}"
 
       - name: Upload test results and screenshots
         uses: actions/upload-artifact@v7
@@ -197,58 +181,6 @@ jobs:
       - name: Kill server
         if: always()
         continue-on-error: true
-        run: kill -9 "${{ steps.run-server.outputs.pid }}" 2>/dev/null || true
-
-  merge-coverage:
-    name: "Merge coverage and upload to Codecov"
-    needs: cypress
-    runs-on: ubuntu-latest
-    if: always() && needs.cypress.result != 'failure'
-    env:
-      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.head_sha }}
-
-      - name: Setup frontend environment
-        uses: ./.github/actions/setup-frontend-environment
-        with:
-          node-version: "${{ env.NODE }}"
-          directory: "${{ env.FRONTEND_MONOREPO_DIR }}"
-
-      # Download to workspace root so artifact paths like web/coverage-chunks/core.json
-      # extract to web/coverage-chunks/ (merge step runs with working-directory: web).
-      - name: Download all coverage chunks
-        uses: actions/download-artifact@v8
-        with:
-          pattern: cypress-coverage-*
-          path: .
-          merge-multiple: true
-
-      # If artifacts flattened to workspace root (chunk_*.json), place them in web/coverage-chunks
-      - name: Ensure coverage chunks in expected dir
-        run: |
-          mkdir -p ${{ env.FRONTEND_MONOREPO_DIR }}/coverage-chunks
-          for f in chunk_*.json; do
-            [ -f "$f" ] && mv "$f" ${{ env.FRONTEND_MONOREPO_DIR }}/coverage-chunks/
-          done
-
-      - name: Merge coverage
-        working-directory: ${{ env.FRONTEND_MONOREPO_DIR }}
-        run: |
-          mkdir -p libs/editor/.nyc_output
-          node scripts/merge-cypress-coverage.js --chunks-dir coverage-chunks --out libs/editor/.nyc_output/out.json
-
-      - name: Upload coverage to Codecov
-        if: ${{ env.CODECOV_TOKEN != '' && github.event.pull_request.user.login != 'dependabot[bot]' }}
-        uses: codecov/codecov-action@v7
-        with:
-          name: lsf-integration
-          flags: lsf-integration
-          files: ${{ env.FRONTEND_MONOREPO_DIR }}/libs/editor/.nyc_output/out.json
-          token: ${{ secrets.CODECOV_TOKEN }}
-          verbose: true
-          fail_ci_if_error: false
-
+        env:
+          SERVER_PID: ${{ steps.run-server.outputs.pid }}
+        run: kill -9 "${SERVER_PID}" 2>/dev/null || true

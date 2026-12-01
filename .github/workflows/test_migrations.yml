@@ -7,9 +7,11 @@ on:
         required: true
         type: string
 
+permissions:
+  contents: read
+
 env:
   DJANGO_SETTINGS_MODULE: core.settings.label_studio
-  COVERAGE_PROCESS_START: label_studio/.coveragerc
   LOG_DIR: pytest_logs
   COLLECT_ANALYTICS: true
   DEBUG_CONTEXTLOG: true
@@ -27,12 +29,11 @@ jobs:
       SENTRY_ENVIRONMENT: tests-ubuntu-sqlite
 
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: "Checkout"
         uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.head_sha }}
+          persist-credentials: false
 
       - name: "Set up uv"
         uses: astral-sh/setup-uv@v10.4.0
@@ -86,13 +87,12 @@ jobs:
           - 5432:5432
 
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: "Checkout"
         uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.head_sha }}
           fetch-depth: 2147483647
+          persist-credentials: false
 
       - name: "Set up uv"
         uses: astral-sh/setup-uv@v10.4.0
@@ -115,8 +115,9 @@ jobs:
           uv run --no-sync python label_studio/manage.py makemigrations
 
       - name: "Lint migrations"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          BASE_SHA="${{ github.event.pull_request.base.sha || github.event.before }}"
           if ! git cat-file -e "$BASE_SHA" 2>/dev/null; then
             echo "Base commit $BASE_SHA is not reachable (force-push or new branch), skipping migration lint"
             exit 0
