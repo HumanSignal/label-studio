@@ -54,7 +54,7 @@ When an annotation region is selected, this panel displays the properties, metad
 
 #### Comments
 
-This panel allows you to create and view [comments](/guide/comments_notifications.html) within the annotation. Annotators and Reviewers can use comments to share additional context or request clarification directly within Label Studio.
+This panel allows you to create and view [comments](https://docs.humansignal.com/guide/comments_notifications.html) within the annotation. Annotators and Reviewers can use comments to share additional context or request clarification directly within Label Studio.
 
 #### History
 
@@ -69,7 +69,7 @@ A list of updates made to the annotation. This includes when an annotation is su
 
 This panel lists all regions created within the annotation. You can drag and drop regions to group them manually, or choose to group them by tool or label. You can also lock a region to prevent it from being edited or hide a region.
 
-Regions created by a [prediction](/guide/prompts_predictions.html) are marked with a sparkle symbol.
+Regions created by a [prediction](https://docs.humansignal.com/guide/prompts_predictions.html) are marked with a sparkle symbol.
 
 #### Relations
 
@@ -160,9 +160,9 @@ After you relate two annotation regions, you can modify the relation in the **Re
     Relations do not support multi-level listings for regions. 
 
 ### Exit the labeling stream 
-When annotators want to submit their current annotation but would like to exit their labeling stream to, for example, pause the [lead time](/guide/dashboard_annotator#Annotation-performance-summaries) calculation on their annotations, they can click the drop-down menu next to **Submit** and then select **Submit and Exit** (or **Update and Exit**). This will submit the current annotation and redirect them to the **Projects** page instead of the next task. 
+When annotators want to submit their current annotation but would like to exit their labeling stream to, for example, pause the [lead time](https://docs.humansignal.com/guide/dashboard_annotator#Annotation-performance-summaries) calculation on their annotations, they can click the drop-down menu next to **Submit** and then select **Submit and Exit** (or **Update and Exit**). This will submit the current annotation and redirect them to the **Projects** page instead of the next task. 
 
-If they are not ready to submit their annotation, they can check to make sure their draft was saved in the **History** panel and then navigate to the **Projects** page to stop the [lead time](/guide/dashboard_annotator#Annotation-performance-summaries) calculation from running. 
+If they are not ready to submit their annotation, they can check to make sure their draft was saved in the **History** panel and then navigate to the **Projects** page to stop the [lead time](https://docs.humansignal.com/guide/dashboard_annotator#Annotation-performance-summaries) calculation from running. 
 
 <center>
     <img src="../images/submit-and-exit.png" style="width: 80%" class="gif-border">
@@ -176,7 +176,7 @@ You can label tasks with multiple annotators. When task assignment is automatic,
 
 !!! note
     By default, tasks only require a single annotation.
-    You can set the number of annotations required per task in the project's [Quality settings](/guide/project_settings_lse.html#Quality).
+    You can set the number of annotations required per task in the project's [Quality settings](https://docs.humansignal.com/guide/project_settings_lse.html#Quality).
 
 For manual assignment, annotators must be assigned a task in order to create an annotation. A task will remain in the **Annotating** state until all assigned annotators have submitted an annotation.
 

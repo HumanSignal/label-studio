@@ -1,59 +1,84 @@
 name: Check for broken links
 
+# Crawls the Netlify deploy previews of both docs sites and fails on broken internal links.
+# Shared pages (tier: all) are built into both sites, so links from them to Enterprise-only
+# pages must be absolute (https://docs.humansignal.com/guide/...).
+
 on:
   pull_request:
     branches: [ "develop" ]
-    types: [ synchronize, opened ]
+    types: [ opened, synchronize, reopened ]
     paths:
       - "docs/**"
       - ".github/workflows/link-check.yml"
-  workflow_dispatch:
+
+permissions:
+  contents: read
+  statuses: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  LINKCHECKER_VERSION: "10.6.0"
 
 jobs:
   check_links:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       DEPLOY_PREVIEW_LS: https://deploy-preview-${{ github.event.pull_request.number }}--label-studio-docs-new-theme.netlify.app
       DEPLOY_PREVIEW_HS: https://deploy-preview-${{ github.event.pull_request.number }}--heartex-docs.netlify.app
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
       - name: Install linkchecker
-        run: pip install linkchecker
+        run: pip install "linkchecker==${LINKCHECKER_VERSION}"
 
-      - name: Wait for Netlify to deploy current commit
+      - name: Wait for both docs deploy previews
         env:
-          GH_TOKEN: "${{ github.token }}"
-          SHA: "${{ github.event.pull_request.head.sha }}"
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          echo "Waiting for Netlify deploy on commit $SHA ..."
+          set -uo pipefail
+          # Wait for the two docs sites specifically; other Netlify sites (storybook, playground)
+          # report on the same commit and may finish first.
+          contexts=(
+            "netlify/label-studio-docs-new-theme/deploy-preview"
+            "netlify/heartex-docs/deploy-preview"
+          )
+          echo "Waiting for docs deploy previews on commit $SHA ..."
           for i in $(seq 1 60); do
-            netlify_state=$(gh api "repos/${{ github.repository }}/commits/$SHA/status" \
-              --jq '.statuses[] | select(.context | test("netlify"; "i")) | .state' 2>/dev/null | head -1)
-            if [ "$netlify_state" = "success" ]; then
-              echo "Netlify deploy succeeded after $((i * 10))s"
-              break
+            statuses=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/status" --jq '.statuses[] | "\(.context)=\(.state)"' 2>/dev/null || true)
+            pending=0
+            for ctx in "${contexts[@]}"; do
+              state=$(grep -F "${ctx}=" <<<"$statuses" | head -1 | cut -d= -f2)
+              case "$state" in
+                success) ;;
+                failure|error) echo "::error::${ctx} deploy ${state}"; exit 1 ;;
+                *) pending=1; echo "  attempt $i: ${ctx}=${state:-missing}" ;;
+              esac
+            done
+            if [ "$pending" = 0 ]; then
+              echo "Both docs deploy previews are ready after $((i * 10))s"
+              exit 0
             fi
-            echo "  Attempt $i: state=$netlify_state, retrying in 10s..."
             sleep 10
           done
-          if [ "$netlify_state" != "success" ]; then
-            echo "Netlify deploy not ready after 10 minutes"
-            exit 1
-          fi
+          echo "::error::Docs deploy previews not ready after 10 minutes"
+          exit 1
 
       - name: Create linkchecker config
         run: |
-          cat > /tmp/linkcheckerrc <<'LCEOF'
+          cat > "${RUNNER_TEMP}/linkcheckerrc" <<'LCEOF'
           [filtering]
           ignorewarnings=http-redirected
           LCEOF
 
       - name: Check links for Label Studio Docs
+        id: ls
         run: |
           linkchecker \
-            -f /tmp/linkcheckerrc \
+            -f "${RUNNER_TEMP}/linkcheckerrc" \
             --threads 1 \
             --timeout 60 \
             --no-status \
@@ -64,10 +89,12 @@ jobs:
             --ignore-url="\.(png|jpg|jpeg|gif|svg|ico|webp|mp4|webm|ogg|pdf|zip|gz|css|js|woff2?|ttf|eot)$" \
             "$DEPLOY_PREVIEW_LS"
 
-      - name: Check links for Human Signal Docs
+      # Runs even if the Label Studio check failed, so both sites are reported in one run
+      - name: Check links for HumanSignal Docs
+        if: success() || steps.ls.conclusion == 'failure'
         run: |
           linkchecker \
-            -f /tmp/linkcheckerrc \
+            -f "${RUNNER_TEMP}/linkcheckerrc" \
             --threads 1 \
             --timeout 60 \
             --no-status \
