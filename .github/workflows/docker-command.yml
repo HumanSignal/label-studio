@@ -7,18 +7,21 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.client_payload.github.payload.issue.number }}-${{ github.event.client_payload.slash_command.command }}-${{ github.event.client_payload.slash_command.args.unnamed.arg1 || github.event.client_payload.slash_command.args.all }}
 
+permissions:
+  contents: read
+
 jobs:
   create:
-    if: ${{ github.event.client_payload.slash_command.args.unnamed.arg1 == 'build' }}
+    if: github.event.client_payload.slash_command.args.unnamed.arg1 == 'build' && github.event.client_payload.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 3
     outputs:
       error-msg: ${{ steps.check-membership.outputs.error }}
     steps:
-      - uses: hmarr/debug-action@v3.0.0
+      - uses: hmarr/debug-action@cd1afbd7852b7ad7b1b7a9a1b03efebd3b0a1820 # v3.0.0
 
       - name: Add Workflow link to command comment
-        uses: peter-evans/create-or-update-comment@v5
+        uses: peter-evans/create-or-update-comment@e8674b075228eee787fea43ef493e45ece1004c9 # v5
         with:
           token: ${{ secrets.GIT_PAT }}
           repository: ${{ github.event.client_payload.github.payload.repository.full_name }}
@@ -27,7 +30,7 @@ jobs:
             > [Workflow run](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})
 
       - name: Check user's membership
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         id: check-membership
         env:
           ACTOR: ${{ github.actor }}
@@ -60,7 +63,7 @@ jobs:
     secrets: inherit
 
   notification:
-    if: always()
+    if: always() && needs.create.result != 'skipped'
     needs:
       - build-docker
       - create
@@ -70,12 +73,16 @@ jobs:
       - name: Details
         id: details
         shell: bash
+        env:
+          BUILD_RESULT: ${{ needs.build-docker.result }}
+          BUILD_VERSION: ${{ needs.build-docker.outputs.build_version }}
+          COMMAND_ARG: ${{ github.event.client_payload.slash_command.args.unnamed.arg1 }}
         run: |
           set -xeuo pipefail
           
-          case "${{ needs.build-docker.result }}" in
+          case "${BUILD_RESULT}" in
             success)
-              echo "comment=Docker image was pushed with the tag \`${{ needs.build-docker.outputs.build_version }}\`" >> $GITHUB_OUTPUT
+              echo "comment=Docker image was pushed with the tag \`${BUILD_VERSION}\`" >> $GITHUB_OUTPUT
               echo "reaction=+1" >> $GITHUB_OUTPUT
               ;;
             skipped)
@@ -87,13 +94,13 @@ jobs:
               echo "reaction=confused" >> $GITHUB_OUTPUT
               ;;
             *)
-              echo "comment=**Error**: failed to execute \"${{ github.event.client_payload.slash_command.args.unnamed.arg1 }}\" command" >> $GITHUB_OUTPUT
+              echo "comment=**Error**: failed to execute \"${COMMAND_ARG}\" command" >> $GITHUB_OUTPUT
               echo "reaction=-1" >> $GITHUB_OUTPUT
               ;;
           esac
 
       - name: Add reaction to command comment
-        uses: peter-evans/create-or-update-comment@v5
+        uses: peter-evans/create-or-update-comment@e8674b075228eee787fea43ef493e45ece1004c9 # v5
         with:
           token: ${{ secrets.GIT_PAT }}
           repository: ${{ github.event.client_payload.github.payload.repository.full_name }}
@@ -102,13 +109,30 @@ jobs:
             > ${{ steps.details.outputs.comment }}
           reactions: ${{ steps.details.outputs.reaction }}
 
+  # This command runs the PR's own code with repository secrets, so it is refused for fork PRs.
+  refuse-fork:
+    if: github.event.client_payload.slash_command.args.unnamed.arg1 == 'build' && github.event.client_payload.pull_request && github.event.client_payload.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    permissions: {}
+    steps:
+      - name: Explain why the command was refused
+        uses: peter-evans/create-or-update-comment@e8674b075228eee787fea43ef493e45ece1004c9 # v5
+        with:
+          token: ${{ secrets.GIT_PAT }}
+          repository: ${{ github.event.client_payload.github.payload.repository.full_name }}
+          comment-id: ${{ github.event.client_payload.github.payload.comment.id }}
+          body: |
+            > `/docker` is not available for pull requests from forks: it would run the fork's code with repository secrets.
+          reactions: confused
+
   help:
     if: github.event.client_payload.slash_command.args.unnamed.arg1 == 'help'
     runs-on: ubuntu-latest
     timeout-minutes: 1
     steps:
       - name: Update comment
-        uses: peter-evans/create-or-update-comment@v5
+        uses: peter-evans/create-or-update-comment@e8674b075228eee787fea43ef493e45ece1004c9 # v5
         with:
           token: ${{ secrets.GIT_PAT }}
           repository: ${{ github.event.client_payload.github.payload.repository.full_name }}

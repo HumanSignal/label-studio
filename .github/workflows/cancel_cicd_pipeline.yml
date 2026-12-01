@@ -1,13 +1,19 @@
 name: "Cancel PR CI/CD pipeline"
 
+# Cancels a running "CI/CD Pipeline" for a PR by joining its concurrency group.
+# pull_request_target is used so this also works for fork PRs without maintainer approval.
+# It is safe: no checkout, no secrets, no token permissions, nothing from the PR is executed.
 on:
-  pull_request:
+  pull_request_target: # zizmor: ignore[dangerous-triggers] no checkout, no PR code executed
     types:
       - closed
       - converted_to_draft
       - locked
     branches:
       - develop
+      - 'ls-release/**'
+
+permissions: {}
 
 concurrency:
   group: CI/CD Pipeline-${{ github.event.pull_request.number || github.event.pull_request.head.ref || github.ref_name }}
@@ -16,6 +22,9 @@ concurrency:
 jobs:
   cancel:
     runs-on: ubuntu-latest
+    timeout-minutes: 1
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-      - run: echo CI/CD Pipeline-${{ github.event.pull_request.number || github.event.pull_request.head.ref || github.ref_name }}
+      - name: Cancelled pipeline group
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: echo "Cancelled CI/CD Pipeline-${PR_NUMBER}"

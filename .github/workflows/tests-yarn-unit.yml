@@ -6,6 +6,12 @@ on:
       head_sha:
         required: true
         type: string
+    secrets:
+      CODECOV_TOKEN:
+        required: false
+
+permissions:
+  contents: read
 
 env:
   NODE: "22"
@@ -19,7 +25,7 @@ jobs:
     env:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
     steps:
-      - uses: hmarr/debug-action@v3.0.0
+      - uses: hmarr/debug-action@cd1afbd7852b7ad7b1b7a9a1b03efebd3b0a1820 # v3.0.0
 
       - name: Configure git
         shell: bash
@@ -29,9 +35,10 @@ jobs:
           git config --global user.email 'robot-ci-heartex@users.noreply.github.com'
 
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.head_sha }}
+          persist-credentials: false
 
       - name: Setup frontend environment
         uses: ./.github/actions/setup-frontend-environment
@@ -48,7 +55,7 @@ jobs:
 
       - name: Upload coverage to Codecov
         if: ${{ always() && env.CODECOV_TOKEN != '' && github.event.pull_request.user.login != 'dependabot[bot]' }}
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
         with:
           name: lsf-unit
           flags: lsf-unit
@@ -58,7 +65,7 @@ jobs:
           fail_ci_if_error: true
 
       - name: Upload coverage
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: unit coverage

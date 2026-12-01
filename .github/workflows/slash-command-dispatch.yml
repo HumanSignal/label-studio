@@ -6,28 +6,53 @@ on:
 env:
   pull_request_commands_list: |
     help
-    frontend
     ff
     git
     jira
     docker
-    fm
     fmt
 
   issue_commands_list: |
     help
     jira
 
+permissions:
+  contents: read
+
 jobs:
   slashCommandDispatch:
-    if: startsWith(github.event.comment.body, '/')
+    if: startsWith(github.event.comment.body, '/') && github.event.comment.user.type != 'Bot'
     timeout-minutes: 1
     runs-on: ubuntu-latest
     steps:
-      - uses: hmarr/debug-action@v3.0.0
+      - uses: hmarr/debug-action@cd1afbd7852b7ad7b1b7a9a1b03efebd3b0a1820 # v3.0.0
+
+      # Only users with write access may run commands. Check this first, with the read-only
+      # token, so comments from anyone else are never touched with the PAT.
+      - name: "Check commenter permission"
+        id: permission
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          COMMENTER: ${{ github.event.comment.user.login }}
+        with:
+          script: |
+            const { repo, owner } = context.repo;
+            let permission = 'none';
+            try {
+              const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
+                owner, repo, username: process.env.COMMENTER,
+              });
+              permission = data.permission;
+            } catch (e) {
+              core.info(`Could not read permission for ${process.env.COMMENTER}: ${e.message}`);
+            }
+            const allowed = ['admin', 'maintain', 'write'].includes(permission);
+            core.info(`${process.env.COMMENTER} has '${permission}' permission; allowed=${allowed}`);
+            core.setOutput('allowed', allowed ? 'true' : 'false');
 
       - name: "React to comment"
-        uses: peter-evans/create-or-update-comment@v5
+        if: steps.permission.outputs.allowed == 'true'
+        uses: peter-evans/create-or-update-comment@e8674b075228eee787fea43ef493e45ece1004c9 # v5
         with:
           token: ${{ secrets.GIT_PAT }}
           comment-id: ${{ github.event.comment.id }}
@@ -35,11 +60,11 @@ jobs:
 
       - name: "Validate command"
         id: determine_command
-        uses: actions/github-script@v8
+        if: steps.permission.outputs.allowed == 'true'
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           COMMANDS_LIST: ${{ github.event.issue.pull_request && env.pull_request_commands_list || env.issue_commands_list }}
         with:
-          github-token: ${{ secrets.GIT_PAT }}
           script: |
             const body = context.payload.comment.body.toLowerCase().trim();
             const commands_list = process.env.COMMANDS_LIST.split("\n");
@@ -51,7 +76,7 @@ jobs:
       - name: "Slash Command Dispatch"
         id: scd_issues
         if: steps.determine_command.outputs.command-state == 'known'
-        uses: peter-evans/slash-command-dispatch@v5
+        uses: peter-evans/slash-command-dispatch@0683e68ce8b375f2dc24214e065a3ae1ef93040e # v5
         with:
           token: ${{ secrets.GIT_PAT }}
           reaction-token: ${{ secrets.GIT_PAT }}
@@ -60,8 +85,8 @@ jobs:
           commands: ${{ github.event.issue.pull_request && env.pull_request_commands_list || env.issue_commands_list }}
 
       - name: "Edit comment with error message"
-        if: steps.determine_command.outputs.command-state != 'known'
-        uses: peter-evans/create-or-update-comment@v5
+        if: steps.permission.outputs.allowed == 'true' && steps.determine_command.outputs.command-state != 'known'
+        uses: peter-evans/create-or-update-comment@e8674b075228eee787fea43ef493e45ece1004c9 # v5
         with:
           token: ${{ secrets.GIT_PAT }}
           comment-id: ${{ github.event.comment.id }}

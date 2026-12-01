@@ -9,6 +9,9 @@ concurrency:
   group: "CI/CD Pipeline-develop"
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   trufflehog:
     name: "Linter"
@@ -52,35 +55,36 @@ jobs:
     uses: ./.github/workflows/tests.yml
     with:
       head_sha: ${{ github.event.pull_request.head.sha || github.event.after }}
-    secrets: inherit
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   migrations:
     name: "Tests"
     uses: ./.github/workflows/test_migrations.yml
     with:
       head_sha: ${{ github.event.pull_request.head.sha || github.event.after }}
-    secrets: inherit
 
   conda-test:
     name: "Tests"
     uses: ./.github/workflows/test_conda.yml
     with:
       head_sha: ${{ github.event.pull_request.head.sha || github.event.after }}
-    secrets: inherit
 
   tests-yarn-unit:
     name: "Tests"
     uses: ./.github/workflows/tests-yarn-unit.yml
     with:
       head_sha: ${{ github.event.pull_request.head.sha || github.event.after }}
-    secrets: inherit
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   tests-yarn-lsf:
     name: "Tests"
     uses: ./.github/workflows/tests-yarn-lsf.yml
     with:
       head_sha: ${{ github.event.pull_request.head.sha || github.event.after }}
-    secrets: inherit
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   check_gate:
     name: "Ready to ship"
@@ -92,13 +96,14 @@ jobs:
       - biome
       - pytest
       - migrations
+      - conda-test
       - build-docker
       - tests-yarn-unit
       - tests-yarn-lsf
     runs-on: ubuntu-latest
     steps:
       - name: Decide whether the needed jobs succeeded or failed
-        uses: re-actors/alls-green@release/v1
+        uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # release/v1
         with:
           allowed-skips: trufflehog, bandit, ruff, biome, pytest, migrations, conda-test, build-docker, tests-yarn-unit, tests-yarn-lsf
           jobs: ${{ toJSON(needs) }}

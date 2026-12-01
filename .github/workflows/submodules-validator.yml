@@ -15,6 +15,9 @@ on:
       - develop
       - 'ls-release/**'
 
+permissions:
+  contents: read
+
 env:
   ACTIONS_STEP_DEBUG: '${{ secrets.ACTIONS_STEP_DEBUG }}'
 
@@ -23,16 +26,20 @@ jobs:
     name: "Submodules/deps"
     runs-on: ubuntu-latest
     steps:
-      - uses: hmarr/debug-action@v3.0.0
+      - uses: hmarr/debug-action@cd1afbd7852b7ad7b1b7a9a1b03efebd3b0a1820 # v3.0.0
 
       - name: Validate
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.after }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          TARGET_BRANCH: ${{ github.event.pull_request.base.ref || github.event.ref }}
         with:
           script: |
             const {repo, owner} = context.repo;
-            const head_sha = '${{ github.event.pull_request.head.sha || github.event.after }}'
-            const base_sha = '${{ github.event.pull_request.base.sha || github.event.before }}'
-            const targetBranch = '${{ github.event.pull_request.base.ref || github.event.ref }}'.replace('refs/heads/', '')
+            const head_sha = process.env.HEAD_SHA;
+            const base_sha = process.env.BASE_SHA;
+            const targetBranch = process.env.TARGET_BRANCH.replace('refs/heads/', '');
             const strictCheckBranchPrefixes = ['ls-release/'];
             const submodules = [
               {

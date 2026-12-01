@@ -12,6 +12,12 @@ on:
       pr_number:
         required: true
         type: number
+    secrets:
+      CURSOR_API_KEY:
+        required: true
+
+permissions:
+  contents: read
 
 jobs:
   code-review:
@@ -22,10 +28,11 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
           ref: ${{ inputs.head_sha }}
+          persist-credentials: false
 
       - name: Install Cursor CLI
         run: |
@@ -36,14 +43,19 @@ jobs:
         env:
           CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
           GH_TOKEN: ${{ github.token }}
+          # Optional: set the CURSOR_REVIEW_MODEL repo variable to pin a model; otherwise Cursor's default is used.
+          MODEL: ${{ vars.CURSOR_REVIEW_MODEL }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+          BASE_SHA: ${{ inputs.base_sha }}
         run: |
-          cursor-agent --force --model "$MODEL" --output-format=text --print "You are operating in a GitHub Actions runner performing automated code review. The gh CLI is available and authenticated via GH_TOKEN. You may review the pull request.
+          cursor-agent --force ${MODEL:+--model "$MODEL"} --output-format=text --print "You are operating in a GitHub Actions runner performing automated code review. The gh CLI is available and authenticated via GH_TOKEN. You may review the pull request.
 
           Context:
           - Repo: Humansignal/label-studio
-          - PR Number: ${{ inputs.pr_number }}
-          - PR Head SHA: ${{ inputs.head_sha }}
-          - PR Base SHA: ${{ inputs.base_sha }}
+          - PR Number: ${PR_NUMBER}
+          - PR Head SHA: ${HEAD_SHA}
+          - PR Base SHA: ${BASE_SHA}
 
           Objectives:
           1) Re-check existing review comments and reply resolved when addressed

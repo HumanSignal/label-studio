@@ -29,7 +29,7 @@ jobs:
     if: "${{ github.repository_owner == 'HumanSignal' && github.event.commit.message != 'docs: Update tag docs and autocomplete dictionary' }}"
     runs-on: ubuntu-latest
     steps:
-      - uses: hmarr/debug-action@v3.0.0
+      - uses: hmarr/debug-action@cd1afbd7852b7ad7b1b7a9a1b03efebd3b0a1820 # v3.0.0
 
       - name: Configure git
         shell: bash
@@ -39,7 +39,7 @@ jobs:
           git config --global user.email 'robot-ci-heartex@users.noreply.github.com'
 
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           token: ${{ secrets.GIT_PAT }}
           ref: ${{ inputs.ref || github.ref_name }}

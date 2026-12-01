@@ -1,7 +1,7 @@
 name: "Check"
 
 on:
-  pull_request_target:
+  pull_request_target: # zizmor: ignore[dangerous-triggers] no checkout, no PR code executed
     types:
       - opened
       - edited
@@ -14,6 +14,9 @@ on:
       - 'release/**'
       - 'lse-release/**'
       - 'ls-release/**'
+
+# pull_request_target runs with base-repo context: never check out or execute PR code here.
+permissions: {}
 
 env:
   ACTIONS_STEP_DEBUG: '${{ secrets.ACTIONS_STEP_DEBUG }}'
@@ -28,13 +31,13 @@ jobs:
       pull-requests: write
     steps:
       - name: "Validate PR's title"
-        uses: thehanimo/pr-title-checker@v2.0.0
+        uses: thehanimo/pr-title-checker@b69bc3a841cf4e3cfef2d822625d8c90a588e9da # v2.0.0
         with:
           GITHUB_TOKEN: ${{ github.token }}
           pass_on_octokit_error: false
           configuration_path: ".github/pr-title-checker-config.json"
 
       - name: "Set PR's label based on title"
-        uses: release-drafter/release-drafter/autolabeler@v7.11.0
+        uses: release-drafter/release-drafter/autolabeler@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
         with:
           config-name: autolabeler.yml
