@@ -3,7 +3,12 @@
  * so a file's count may only go down and a new file starts at zero.
  */
 import path from "node:path";
-import { type ExpressionItem, type JsxChild, type JsxElement, readJsxElements } from "./jsx";
+import {
+  type ExpressionItem,
+  type JsxChild,
+  type JsxElement,
+  readJsxElements,
+} from "../../libs/ui/src/ds-manifest/jsx";
 import type { Finding } from "./types";
 
 /** The form kit: the only place that may import the form library, and where the `<form>` element lives. */

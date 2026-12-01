@@ -8,6 +8,13 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import {
+  RAW_CONTROL_GUIDANCE,
+  RAW_INPUT_TYPES_ALLOWED,
+  SANDBOX_DIALOG_CALL,
+  SANDBOX_DIALOG_GUIDANCE,
+  isRawAllowed,
+} from "../../libs/ui/src/ds-manifest/editor-ui-guidance";
 import type { Finding } from "./types";
 
 export const TEMPLATE_CATALOG = "services/lse/label_studio_enterprise/lse_interfaces/system_template_catalog";
@@ -17,12 +24,7 @@ export const TEMPLATE_DIALOG_RULE = "template-dialog";
 
 // The template iframe is sandboxed without allow-modals: confirm and prompt return false / null and show nothing.
 const DIALOGS: { pattern: RegExp; message: string }[] = [
-  {
-    pattern:
-      /\b(?:window|globalThis|self)\.(?:confirm|alert|prompt)\(|(?<![\w$.])(?<!\bfunction\s+)(?:confirm|alert|prompt)\(\s*["'`]/g,
-    message:
-      "The sandbox blocks confirm, alert and prompt (they return false / null): render EditorUI.ConfirmDialog, EditorUI.InfoDialog or EditorUI.ModalWindow.",
-  },
+  { pattern: SANDBOX_DIALOG_CALL, message: SANDBOX_DIALOG_GUIDANCE },
   {
     pattern: /["']?aria-modal["']?\s*[:=]\s*(?:\{\s*)?(?!["']?false\b)(?!undefined\b)[^\s,}>]+/g,
     message: "A hand-built modal dialog: render EditorUI.ModalWindow, which draws the scrim.",
@@ -35,39 +37,19 @@ const DIALOGS: { pattern: RegExp; message: string }[] = [
 ];
 
 const RAW_CONTROLS: { pattern: RegExp; message: string }[] = [
-  {
-    pattern: /<button\b|(?:createElement|\bh)\(\s*["']button["']/g,
-    message: "Use EditorUI.Button (look filled, outlined or ghost; aria-label when icon-only), not a raw <button>.",
-  },
-  {
-    pattern: /<select\b|(?:createElement|\bh)\(\s*["']select["']/g,
-    message: "Use EditorUI.Select, not a raw <select>.",
-  },
-  {
-    pattern: /type=["']checkbox["']|type:\s*["']checkbox["']/g,
-    message: "Use EditorUI.Checkbox (EditorUI.Toggle for a setting), not a raw checkbox input.",
-  },
-  {
-    pattern: /<svg\b|(?:createElement|\bh)\(\s*["']svg["']/g,
-    message: "Use an EditorUI.Icons icon, not an inline <svg> (drawings and charts take a ds-allow-raw reason).",
-  },
-  {
-    pattern: /<textarea\b|(?:createElement|\bh)\(\s*["']textarea["']/g,
-    message: "Use EditorUI.TextArea, not a raw <textarea>.",
-  },
-  {
-    pattern: /<table\b|(?:createElement|\bh)\(\s*["']table["']/g,
-    message: "Use EditorUI.DataTable, not a raw <table>.",
-  },
+  { pattern: /<button\b|(?:createElement|\bh)\(\s*["']button["']/g, message: RAW_CONTROL_GUIDANCE.button },
+  { pattern: /<select\b|(?:createElement|\bh)\(\s*["']select["']/g, message: RAW_CONTROL_GUIDANCE.select },
+  { pattern: /type=["']checkbox["']|type:\s*["']checkbox["']/g, message: RAW_CONTROL_GUIDANCE.checkbox },
+  { pattern: /<svg\b|(?:createElement|\bh)\(\s*["']svg["']/g, message: RAW_CONTROL_GUIDANCE.svg },
+  { pattern: /<textarea\b|(?:createElement|\bh)\(\s*["']textarea["']/g, message: RAW_CONTROL_GUIDANCE.textarea },
+  { pattern: /<table\b|(?:createElement|\bh)\(\s*["']table["']/g, message: RAW_CONTROL_GUIDANCE.table },
 ];
 
 /** An input opening, matched on the whole source because its `type` is often on a later line. */
 const INPUT_OPEN = /<input\b|(?:createElement|\bh)\(\s*["']input["']/g;
 const INPUT_TYPE = /\btype(?:=|:)\s*\{?\s*["']([a-z]+)["']/;
 /** Checkboxes have their own rule; sliders, colour pickers, hidden fields and file pickers are out of scope. */
-const INPUT_TYPES_SKIPPED = new Set(["checkbox", "range", "color", "hidden", "file"]);
-const INPUT_MESSAGE =
-  "Use EditorUI.Input, EditorUI.NumberInput or EditorUI.RadioGroup (one size per row, matching Button and Select), not a raw <input>.";
+const INPUT_TYPES_SKIPPED = new Set(["checkbox", ...RAW_INPUT_TYPES_ALLOWED]);
 
 /** The props of the input that starts at `start`: up to the end of the JSX tag or of the createElement props. */
 const inputProps = (source: string, start: number) => {
@@ -75,10 +57,6 @@ const inputProps = (source: string, start: number) => {
   const end = rest.search(/\/>|\}\s*\)|\}\s*,\s*\n/);
   return end === -1 ? rest : rest.slice(0, end);
 };
-
-const ALLOW = /ds-allow-raw:\s*\S/;
-/** A line that holds only a comment, so a marker above a control covers that control and nothing further. */
-const isComment = (line: string) => /^\s*(\/\/|\/\*|\{\/\*)/.test(line);
 
 /**
  * The source files of every template, relative to the repo root. A template built from `src/` (scripts/build.mjs)
@@ -116,7 +94,7 @@ export function scanTemplateSource(file: string, source: string): Finding[] {
   const lines = source.split("\n");
   const findings: Finding[] = [];
   lines.forEach((text, index) => {
-    const allowed = ALLOW.test(text) || (index > 0 && isComment(lines[index - 1]) && ALLOW.test(lines[index - 1]));
+    const allowed = isRawAllowed(lines, index);
     for (const { pattern, message } of RAW_CONTROLS) {
       for (const _ of text.matchAll(pattern)) {
         if (allowed) continue;
@@ -128,16 +106,19 @@ export function scanTemplateSource(file: string, source: string): Finding[] {
     const type = INPUT_TYPE.exec(inputProps(source, match.index ?? 0))?.[1];
     if (type && INPUT_TYPES_SKIPPED.has(type)) continue;
     const index = source.slice(0, match.index ?? 0).split("\n").length - 1;
-    const text = lines[index];
-    if (ALLOW.test(text) || (index > 0 && isComment(lines[index - 1]) && ALLOW.test(lines[index - 1]))) continue;
-    findings.push({ file, line: index + 1, rule: TEMPLATE_RULE, message: `[ds/${TEMPLATE_RULE}] ${INPUT_MESSAGE}` });
+    if (isRawAllowed(lines, index)) continue;
+    findings.push({
+      file,
+      line: index + 1,
+      rule: TEMPLATE_RULE,
+      message: `[ds/${TEMPLATE_RULE}] ${RAW_CONTROL_GUIDANCE.input}`,
+    });
   }
   // Dialogs are matched on the whole source: a call's message can start on the next line.
   for (const { pattern, message } of DIALOGS) {
     for (const match of source.matchAll(pattern)) {
       const index = source.slice(0, match.index ?? 0).split("\n").length - 1;
-      const text = lines[index];
-      if (ALLOW.test(text) || (index > 0 && isComment(lines[index - 1]) && ALLOW.test(lines[index - 1]))) continue;
+      if (isRawAllowed(lines, index)) continue;
       findings.push({
         file,
         line: index + 1,
