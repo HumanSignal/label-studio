@@ -55,8 +55,6 @@ jobs:
     uses: ./.github/workflows/tests.yml
     with:
       head_sha: ${{ github.event.pull_request.head.sha || github.event.after }}
-    secrets:
-      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   migrations:
     name: "Tests"
@@ -75,16 +73,12 @@ jobs:
     uses: ./.github/workflows/tests-yarn-unit.yml
     with:
       head_sha: ${{ github.event.pull_request.head.sha || github.event.after }}
-    secrets:
-      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   tests-yarn-lsf:
     name: "Tests"
     uses: ./.github/workflows/tests-yarn-lsf.yml
     with:
       head_sha: ${{ github.event.pull_request.head.sha || github.event.after }}
-    secrets:
-      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   check_gate:
     name: "Ready to ship"
