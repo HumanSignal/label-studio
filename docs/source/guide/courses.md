@@ -7,7 +7,7 @@ order: 0
 order_enterprise: 391
 meta_title: Courses overview
 meta_description: Train and assess annotators and reviewers with courses that they must complete before they can start working on a project.
-section: "Courses"
+section: "Train & Certify Annotators"
 ---
 
 !!! error Enterprise

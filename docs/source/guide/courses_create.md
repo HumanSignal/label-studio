@@ -7,7 +7,7 @@ order: 0
 order_enterprise: 392
 meta_title: Create a course
 meta_description: Create, import, edit, preview, publish, and manage courses in Label Studio Enterprise.
-section: "Courses"
+section: "Train & Certify Annotators"
 parent_enterprise: "courses"
 ---
 

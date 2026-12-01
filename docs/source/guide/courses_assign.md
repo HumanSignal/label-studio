@@ -7,7 +7,7 @@ order: 0
 order_enterprise: 394
 meta_title: Require courses for a project
 meta_description: Switch a project to the Courses instruction format, assign courses to it, and control which roles are required to complete them.
-section: "Courses"
+section: "Train & Certify Annotators"
 parent_enterprise: "courses"
 ---
 
