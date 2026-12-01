@@ -14,10 +14,15 @@
   &__description {
     margin-top: 5px;
     font-size: 14px;
+    font-weight: 400;
     line-height: 22px;
     display: block;
 
     @apply text-neutral-content-subtler;
+  }
+
+  &_bold &__text {
+    font-weight: 500;
   }
 
   &__field {
