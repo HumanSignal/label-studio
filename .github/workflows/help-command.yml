@@ -22,8 +22,6 @@ jobs:
             > Command | Description
             > --- | ---
             > /git merge [\<base branch\>] | Merge the base branch into the PR branch
-            > /fmt | Apply linters to the PR branch (not available for fork PRs)
-            > /jira create [\<type\>] [\<project\>] | Create a Jira ticket from an issue
             >
             > Type `/<command> help` for details.
           reactions: hooray

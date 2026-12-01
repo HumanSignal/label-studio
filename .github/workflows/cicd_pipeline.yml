@@ -58,7 +58,6 @@ jobs:
               - 'scripts/*.py'
               - '.github/workflows/bandit.yml'
               - '.github/workflows/tests.yml'
-              - '.github/workflows/test_conda.yml'
               - '.github/workflows/test_migrations.yml'
             frontend:
               - 'web/**'
@@ -170,15 +169,6 @@ jobs:
       - changed_files
     if: needs.changed_files.outputs.src == 'true'
     uses: ./.github/workflows/test_migrations.yml
-    with:
-      head_sha: ${{ github.event.pull_request.head.sha || github.event.after }}
-
-  conda-test:
-    name: "Tests"
-    needs:
-      - changed_files
-    if: needs.changed_files.outputs.src == 'true'
-    uses: ./.github/workflows/test_conda.yml
     with:
       head_sha: ${{ github.event.pull_request.head.sha || github.event.after }}
 
@@ -446,7 +436,6 @@ jobs:
       - biome
       - pytest
       - migrations
-      - conda-test
       - build-docker
       - tests-yarn-unit
       - tests-yarn-lsf
@@ -455,5 +444,5 @@ jobs:
       - name: Decide whether the needed jobs succeeded or failed
         uses: re-actors/alls-green@release/v1
         with:
-          allowed-skips: trufflehog, bandit, ruff, biome, pytest, migrations, conda-test, build-docker, tests-yarn-unit, tests-yarn-lsf
+          allowed-skips: trufflehog, bandit, ruff, biome, pytest, migrations, build-docker, tests-yarn-unit, tests-yarn-lsf
           jobs: ${{ toJSON(needs) }}

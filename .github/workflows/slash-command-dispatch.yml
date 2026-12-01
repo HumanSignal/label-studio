@@ -3,23 +3,18 @@ on:
   issue_comment:
     types: [created]
 
+# Commands are only available on pull requests.
 env:
-  pull_request_commands_list: |
+  commands_list: |
     help
     git
-    jira
-    fmt
-
-  issue_commands_list: |
-    help
-    jira
 
 permissions:
   contents: read
 
 jobs:
   slashCommandDispatch:
-    if: startsWith(github.event.comment.body, '/') && github.event.comment.user.type != 'Bot'
+    if: github.event.issue.pull_request && startsWith(github.event.comment.body, '/') && github.event.comment.user.type != 'Bot'
     timeout-minutes: 1
     runs-on: ubuntu-latest
     steps:
@@ -61,7 +56,7 @@ jobs:
         if: steps.permission.outputs.allowed == 'true'
         uses: actions/github-script@v8
         env:
-          COMMANDS_LIST: ${{ github.event.issue.pull_request && env.pull_request_commands_list || env.issue_commands_list }}
+          COMMANDS_LIST: ${{ env.commands_list }}
         with:
           script: |
             const body = context.payload.comment.body.toLowerCase().trim();
@@ -78,9 +73,9 @@ jobs:
         with:
           token: ${{ secrets.GIT_PAT }}
           reaction-token: ${{ secrets.GIT_PAT }}
-          issue-type: ${{ github.event.issue.pull_request && 'pull-request' || 'issue' }}
+          issue-type: pull-request
           reactions: true
-          commands: ${{ github.event.issue.pull_request && env.pull_request_commands_list || env.issue_commands_list }}
+          commands: ${{ env.commands_list }}
 
       - name: "Edit comment with error message"
         if: steps.permission.outputs.allowed == 'true' && steps.determine_command.outputs.command-state != 'known'
@@ -89,6 +84,6 @@ jobs:
           token: ${{ secrets.GIT_PAT }}
           comment-id: ${{ github.event.comment.id }}
           body: |
-            > '/${{ steps.determine_command.outputs.command }}' is an unknown ${{ github.event.issue.pull_request && 'pull-request' || 'issue' }} command.
+            > '/${{ steps.determine_command.outputs.command }}' is an unknown pull-request command.
             > See '/help'
           reactions: confused

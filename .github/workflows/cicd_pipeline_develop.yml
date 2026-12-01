@@ -62,12 +62,6 @@ jobs:
     with:
       head_sha: ${{ github.event.pull_request.head.sha || github.event.after }}
 
-  conda-test:
-    name: "Tests"
-    uses: ./.github/workflows/test_conda.yml
-    with:
-      head_sha: ${{ github.event.pull_request.head.sha || github.event.after }}
-
   tests-yarn-unit:
     name: "Tests"
     uses: ./.github/workflows/tests-yarn-unit.yml
@@ -90,7 +84,6 @@ jobs:
       - biome
       - pytest
       - migrations
-      - conda-test
       - build-docker
       - tests-yarn-unit
       - tests-yarn-lsf
@@ -99,5 +92,5 @@ jobs:
       - name: Decide whether the needed jobs succeeded or failed
         uses: re-actors/alls-green@release/v1
         with:
-          allowed-skips: trufflehog, bandit, ruff, biome, pytest, migrations, conda-test, build-docker, tests-yarn-unit, tests-yarn-lsf
+          allowed-skips: trufflehog, bandit, ruff, biome, pytest, migrations, build-docker, tests-yarn-unit, tests-yarn-lsf
           jobs: ${{ toJSON(needs) }}
