@@ -25,7 +25,7 @@ runs:
         bun-version-file: "${{ inputs.directory }}/package.json"
 
     - name: Cache node_modules
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       id: node-modules-cache
       with:
         path: |
@@ -35,7 +35,7 @@ runs:
 
     - name: Configure bun cache
       if: steps.node-modules-cache.outputs.cache-hit != 'true'
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ~/.bun/install/cache
         key: ${{ runner.os }}-node-${{ inputs.node-version }}-bun-v1-${{ hashFiles(format('{0}/bun.lock', inputs.directory)) }}
