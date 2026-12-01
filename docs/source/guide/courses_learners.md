@@ -4,7 +4,7 @@ short: Annotator progress
 type: guide
 tier: enterprise
 order: 0
-order_enterprise: 514
+order_enterprise: 395
 meta_title: Review Annotator Progress and Quiz Answers
 meta_description: Track who has started, completed, or failed a course, export or import progress, reset progress, and review quiz answers.
 section: "Courses"

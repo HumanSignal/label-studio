@@ -4,7 +4,7 @@ short: Annotator experience
 type: guide
 tier: enterprise
 order: 0
-order_enterprise: 515
+order_enterprise: 396
 meta_title: Annotator Experience
 meta_description: What annotators and reviewers see when a project requires a course, how they take quizzes and finish, and how My Courses works.
 section: "Courses"

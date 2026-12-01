@@ -4,7 +4,7 @@ short: Add quizzes
 type: guide
 tier: enterprise
 order: 0
-order_enterprise: 512
+order_enterprise: 393
 meta_title: Add quizzes to a course
 meta_description: Add quizzes to a course, choose question types and correct answers, and control passing scores, attempts, and retries.
 section: "Courses"

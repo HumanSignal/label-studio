@@ -4,7 +4,7 @@ short: Create a course
 type: guide
 tier: enterprise
 order: 0
-order_enterprise: 511
+order_enterprise: 392
 meta_title: Create a course
 meta_description: Create, import, edit, preview, publish, and manage courses in Label Studio Enterprise.
 section: "Courses"

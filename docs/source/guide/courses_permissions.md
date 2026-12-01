@@ -4,7 +4,7 @@ short: Permissions and availability
 type: guide
 tier: enterprise
 order: 0
-order_enterprise: 516
+order_enterprise: 397
 meta_title: Courses permissions and availability
 meta_description: Learn which permissions control access to Courses, their defaults, and how to turn on My Courses for annotators and reviewers.
 section: "Courses"
