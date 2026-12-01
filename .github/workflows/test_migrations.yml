@@ -22,7 +22,7 @@ env:
 jobs:
   sqlite-migrations:
     name: "sqlite-migrations"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     env:
       DJANGO_DB: sqlite
@@ -64,7 +64,7 @@ jobs:
 
   pgsql-migrations:
     name: "pgsql-migrations"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     env:
       SENTRY_ENVIRONMENT: tests-ubuntu-pgsql

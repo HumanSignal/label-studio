@@ -21,7 +21,7 @@ env:
 jobs:
   bump-helm-chart:
     name: "Bump Helm Chart"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
       - name: Configure git
         shell: bash

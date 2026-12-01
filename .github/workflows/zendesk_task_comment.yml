@@ -24,7 +24,7 @@ on:
 
 jobs:
   process_comment_and_labels:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
       - uses: actions/github-script@v8
         env:
