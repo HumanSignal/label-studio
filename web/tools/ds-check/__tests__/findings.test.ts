@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "bun:test";
 import { annotate } from "../findings";
@@ -50,7 +51,10 @@ describe("annotate", () => {
   });
 });
 
-describe("ds:check --all --json", () => {
+// ds:check only runs in the monorepo.
+const inMonorepo = fs.existsSync(path.resolve(import.meta.dir, "../../../../../../services/lso/web"));
+
+describe.skipIf(!inMonorepo)("ds:check --all --json", () => {
   test("lists every finding with its annotations", () => {
     const webRoot = path.resolve(import.meta.dir, "../../..");
     const result = Bun.spawnSync(["bun", "tools/ds-check/cli.ts", "--web", "lso", "--all", "--json"], {
