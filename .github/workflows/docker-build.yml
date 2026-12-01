@@ -41,6 +41,8 @@ jobs:
       build_version: ${{ steps.version.outputs.build_version }}
       pretty_branch_name: ${{ steps.version.outputs.pretty_branch_name }}
       sha: ${{ steps.version.outputs.sha }}
+      commit_date: ${{ steps.version.outputs.commit_date }}
+      commit_message: ${{ steps.version.outputs.commit_message }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -78,6 +80,9 @@ jobs:
           current_time_length="$(echo $current_time | awk '{print length}')"
           version="${current_time}$(echo $branch | cut -c1-$((50 - short_sha_length - current_time_length)))-${short_sha}"
           echo "build_version=$version" >> $GITHUB_OUTPUT
+          # Commit details baked into label_studio/core/version_.py by the Dockerfile (COMMIT_* build args)
+          echo "commit_date=$(git log -1 --format='%cd' --date='format:%Y-%m-%d %H:%M:%S')" >> $GITHUB_OUTPUT
+          echo "commit_message=$(git log -1 --format='%s' | tr -d "'\"\`\$\\\\" | sed 's/[^[:print:]]//g')" >> $GITHUB_OUTPUT
 
   docker_build:
     name: "Docker image (${{ matrix.platform }})"
@@ -155,8 +160,11 @@ jobs:
           cache-to: type=gha,mode=min
           outputs: type=image,push-by-digest=true,name-canonical=true,push=true
           build-args: |
-            BRANCH_OVERRIDE=${{ inputs.branch_name }}
-            VERSION_OVERRIDE=${{ needs.calculate_version.outputs.build_version }}
+            COMMIT_VERSION=${{ needs.calculate_version.outputs.build_version }}
+            COMMIT_BRANCH=${{ inputs.branch_name }}
+            COMMIT_SHA=${{ needs.calculate_version.outputs.sha }}
+            COMMIT_DATE=${{ needs.calculate_version.outputs.commit_date }}
+            COMMIT_MESSAGE=${{ needs.calculate_version.outputs.commit_message }}
 
       - name: Export digest
         run: |
