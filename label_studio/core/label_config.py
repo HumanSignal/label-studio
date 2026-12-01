@@ -397,7 +397,10 @@ def _get_smallest_time_freq(time_format):
         ('%H', 'h'),  # hour
         ('%d', 'D'),  # day
         ('%m', 'MS'),  # month start
+        ('%b', 'MS'),  # month start
+        ('%B', 'MS'),  # month start
         ('%Y', 'YS'),  # year start
+        ('%y', 'YS'),  # year start
     ]
 
     # Find the smallest time component present in the format
@@ -422,16 +425,14 @@ def generate_time_series_json(time_column, value_columns, time_format=None):
         freq = _get_smallest_time_freq(time_format)
         times = pd.date_range('2020-01-01', periods=n, freq=freq)
         new_times = []
-        prev_time_str = None
         for time in times:
             time_str = time.strftime(time_format)
 
-            # Check if formatted string is monotonic (to handle cycling due to format truncation)
-            if prev_time_str is not None and time_str <= prev_time_str:
+            # Stop when the formatted string repeats (to handle cycling due to format truncation)
+            if time_str in new_times:
                 break
 
             new_times.append(time_str)
-            prev_time_str = time_str  # Update prev_time_str for next iteration
 
         times = new_times
 
