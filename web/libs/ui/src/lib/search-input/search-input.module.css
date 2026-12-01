@@ -73,6 +73,7 @@
   color: inherit;
   font-family: inherit;
   font-size: var(--search-font-size);
+  font-weight: var(--font-weight-regular);
   line-height: var(--search-line-height);
 }
 
@@ -103,7 +104,8 @@
 }
 
 .input::placeholder {
-  color: var(--color-neutral-content-subtle);
+  color: var(--color-neutral-content-subtler);
+  font-weight: var(--font-weight-regular);
 }
 
 .container:has(:disabled) {
