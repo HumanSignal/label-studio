@@ -224,6 +224,8 @@ def get_not_solved_tasks_qs(
             and lse_project.agreement_threshold is not None
             and get_tasks_agreement_queryset
             and user.is_project_annotator(project)
+            # Once the project used up its extra annotations, it behaves as if it had no agreement threshold
+            and not lse_project.extra_annotations_cap_reached()
         ):
             qs = annotate_current_overlap(get_tasks_agreement_queryset(not_solved_tasks))
 

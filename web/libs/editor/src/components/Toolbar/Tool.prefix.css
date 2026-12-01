@@ -31,14 +31,17 @@
   &__icon {
     width: 32px;
     height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     opacity: 0.5;
     color: var(--text-color-hover);
-    border-radius: var(--corner-radius-smaller);
+    border-radius: var(--corner-radius-small);
     transition: all 150ms ease-out;
 
     & svg {
-      width: 100%;
-      height: 100%;
+      width: 24px;
+      height: 24px;
     }
   }
 
@@ -69,7 +72,7 @@
     }
 
     & .tool_expanded {
-      border-radius: 5px;
+      border-radius: var(--corner-radius-small);
       background-color: var(--color-neutral-background);
     }
 
@@ -81,7 +84,7 @@
     }
 
     .tool_smart {
-      border-radius: 5px;
+      border-radius: var(--corner-radius-small);
     }
 
     & .tool__label {
@@ -95,7 +98,7 @@
     > &__icon {
       background: var(--color-neutral-surface-active);
       box-shadow: inset 0 0 0 1px var(--color-primary-border-subtle);
-      border-radius: 5px;
+      border-radius: var(--corner-radius-small);
     }
   }
 

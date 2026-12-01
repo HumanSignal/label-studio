@@ -1362,13 +1362,19 @@ def annotated_completed_at_considering_agreement_threshold(queryset):
 
     lse_project = fast_first(
         LseProject.objects.filter(project_id=project_id).values(
-            'agreement_threshold', 'max_additional_annotators_assignable'
+            'agreement_threshold', 'max_additional_annotators_assignable', 'max_extra_annotations'
         )
     )
 
     agreement_threshold = lse_project['agreement_threshold'] if lse_project else None
     if not lse_project or not agreement_threshold:
         # This project doesn't use task_agreement so don't consider it when determining completed_at
+        return base_annotate_completed_at(queryset)
+    # Once the project used up its extra annotations, it behaves as if it had no agreement threshold
+    if (
+        lse_project['max_extra_annotations'] is not None
+        and queryset.project.lse_project.extra_annotations_cap_reached()
+    ):
         return base_annotate_completed_at(queryset)
 
     queryset = get_tasks_agreement_queryset(queryset)

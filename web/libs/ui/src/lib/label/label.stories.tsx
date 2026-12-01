@@ -29,3 +29,7 @@ export const WithDescription: Story = {
 export const Small: Story = {
   args: { text: "Page size", size: "small" },
 };
+
+export const Bold: Story = {
+  args: { text: "Sampling", description: "How tasks are handed out to annotators", bold: true },
+};

@@ -23,18 +23,21 @@
   &__icon {
     width: 32px;
     height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     opacity: 0.5;
     color: var(--text-color-hover);
+    border-radius: var(--corner-radius-small);
 
     & svg {
-      width: 100%;
-      height: 100%;
+      width: 24px;
+      height: 24px;
     }
 
     &.isClicked {
       background: var(--color-primary-emphasis-subtle);
       box-shadow: inset 0 0 2px var(--color-primary-border-subtle);
-      border-radius: 5px;
       opacity: 1;
     }
   }

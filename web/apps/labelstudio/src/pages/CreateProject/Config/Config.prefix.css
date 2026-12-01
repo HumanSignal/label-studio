@@ -68,14 +68,14 @@
   grid-template: 1fr auto / 224px auto;
 
   &__sidebar {
-    padding: var(--spacing-base) var(--spacing-tight) var(--spacing-base) var(--spacing-wider);
+    padding: 0 var(--spacing-tight) var(--spacing-base) var(--spacing-wider);
 
     & h3:not(:first-child) {
       margin-top: var(--spacing-wide);
     }
 
     .templates-list__custom-template {
-      margin-top: 20px;
+      margin-top: 10px;
       padding-left: var(--spacing-tight);
       font-weight: 500;
       border: none;

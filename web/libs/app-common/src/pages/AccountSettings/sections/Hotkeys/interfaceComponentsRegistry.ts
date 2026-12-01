@@ -1,3 +1,4 @@
+import { DataLiteralError, readDataLiteral } from "./dataLiteral";
 import {
   clearDynamicHotkeySections,
   type ComponentManifestLike,
@@ -82,39 +83,18 @@ export interface ProjectInterfaceConfig {
   custom_interface_params?: Record<string, unknown> | null;
 }
 
-function extractMatchingBraceBlock(str: string, startIndex: number): string | null {
-  let depth = 0;
-  let inString: string | null = null;
-  let escape = false;
-
-  for (let i = startIndex; i < str.length; i++) {
-    const char = str[i];
-    if (escape) {
-      escape = false;
-      continue;
-    }
-    if (char === "\\") {
-      escape = true;
-      continue;
-    }
-    if (inString) {
-      if (char === inString) inString = null;
-      continue;
-    }
-    if (char === '"' || char === "'" || char === "`") {
-      inString = char;
-      continue;
-    }
-    if (char === "{") {
-      depth++;
-    } else if (char === "}") {
-      depth--;
-      if (depth === 0) {
-        return str.slice(startIndex, i + 1);
-      }
-    }
+/**
+ * Reads the object literal that opens at `braceIndex`. Interface code is untrusted, so manifests are
+ * only ever read as plain data; anything that would need evaluation yields `null`.
+ */
+function readManifestAt(code: string, braceIndex: number): Record<string, any> | null {
+  try {
+    const { value } = readDataLiteral(code, braceIndex);
+    return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, any>) : null;
+  } catch (error) {
+    if (error instanceof DataLiteralError) return null;
+    throw error;
   }
-  return null;
 }
 
 function normalizeActions(rawActions: unknown): Record<string, any> | null {
@@ -175,25 +155,18 @@ export function extractBespokeHotkeys(
       let match: RegExpExecArray | null;
       while ((match = hotkeyKeyRegex.exec(code)) !== null) {
         const braceIndex = match.index + match[0].indexOf("{");
-        const block = extractMatchingBraceBlock(code, braceIndex);
-        if (block) {
-          try {
-            const evaluated = new Function(`return (${block});`)();
-            const actions = evaluated && typeof evaluated === "object" ? normalizeActions(evaluated.actions) : null;
-            if (actions) {
-              const name = evaluated.name || "CustomInterface";
-              if (!seenNames.has(name)) {
-                seenNames.add(name);
-                manifests.push({
-                  name,
-                  title: evaluated.title || "Custom Interface Shortcuts",
-                  description: evaluated.description || "Custom interface keyboard shortcuts",
-                  actions,
-                });
-              }
-            }
-          } catch {
-            // If direct eval fails, proceed
+        const manifest = readManifestAt(code, braceIndex);
+        const actions = manifest ? normalizeActions(manifest.actions) : null;
+        if (manifest && actions) {
+          const name = manifest.name || "CustomInterface";
+          if (!seenNames.has(name)) {
+            seenNames.add(name);
+            manifests.push({
+              name,
+              title: manifest.title || "Custom Interface Shortcuts",
+              description: manifest.description || "Custom interface keyboard shortcuts",
+              actions,
+            });
           }
         }
       }
@@ -206,29 +179,23 @@ export function extractBespokeHotkeys(
         if (identifier === "null" || identifier === "undefined" || identifier === "false") continue;
 
         // Search for const/let/var IDENTIFIER = {
-        const declRegex = new RegExp(`(?:const|let|var)\\s+${identifier}\\s*=\\s*\\{`, "g");
+        const escapedIdentifier = identifier.replace(/\$/g, "\\$");
+        const declRegex = new RegExp(`(?:const|let|var)\\s+${escapedIdentifier}\\s*=\\s*\\{`, "g");
         const declMatch = declRegex.exec(code);
         if (declMatch) {
           const braceIndex = declMatch.index + declMatch[0].indexOf("{");
-          const block = extractMatchingBraceBlock(code, braceIndex);
-          if (block) {
-            try {
-              const evaluated = new Function(`return (${block});`)();
-              const actions = evaluated && typeof evaluated === "object" ? normalizeActions(evaluated.actions) : null;
-              if (actions) {
-                const name = evaluated.name || identifier;
-                if (!seenNames.has(name)) {
-                  seenNames.add(name);
-                  manifests.push({
-                    name,
-                    title: evaluated.title || "Custom Interface Shortcuts",
-                    description: evaluated.description || "Custom interface keyboard shortcuts",
-                    actions,
-                  });
-                }
-              }
-            } catch {
-              // Ignore eval errors
+          const manifest = readManifestAt(code, braceIndex);
+          const actions = manifest ? normalizeActions(manifest.actions) : null;
+          if (manifest && actions) {
+            const name = manifest.name || identifier;
+            if (!seenNames.has(name)) {
+              seenNames.add(name);
+              manifests.push({
+                name,
+                title: manifest.title || "Custom Interface Shortcuts",
+                description: manifest.description || "Custom interface keyboard shortcuts",
+                actions,
+              });
             }
           }
         }
