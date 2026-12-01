@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: hmarr/debug-action@cd1afbd7852b7ad7b1b7a9a1b03efebd3b0a1820 # v3.0.0
+      - uses: hmarr/debug-action@v3.0.0
 
       - name: Configure git
         shell: bash
@@ -34,7 +34,7 @@ jobs:
           git config --global user.email 'robot-ci-heartex@users.noreply.github.com'
 
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.head_sha }}
           persist-credentials: false
@@ -50,7 +50,7 @@ jobs:
         run: bun run lsf:build:coverage
 
       - name: Upload editor build
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@v7
         with:
           name: editor-build
           path: ${{ env.FRONTEND_MONOREPO_DIR }}/dist/libs/editor
@@ -60,7 +60,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.head_sha }}
           persist-credentials: false
@@ -91,7 +91,7 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJson(needs.prepare-chunks.outputs.matrix) }}
     steps:
-      - uses: hmarr/debug-action@cd1afbd7852b7ad7b1b7a9a1b03efebd3b0a1820 # v3.0.0
+      - uses: hmarr/debug-action@v3.0.0
 
       - name: Configure git
         shell: bash
@@ -101,7 +101,7 @@ jobs:
           git config --global user.email 'robot-ci-heartex@users.noreply.github.com'
 
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.head_sha }}
           persist-credentials: false
@@ -113,7 +113,7 @@ jobs:
           directory: "${{ env.FRONTEND_MONOREPO_DIR }}"
 
       - name: Cache Cypress binary
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        uses: actions/cache@v6
         id: cypress-binary
         with:
           path: ~/.cache/Cypress
@@ -125,7 +125,7 @@ jobs:
         run: npx cypress install
 
       - name: Download editor build
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        uses: actions/download-artifact@v8
         with:
           name: editor-build
           path: ${{ env.FRONTEND_MONOREPO_DIR }}/dist/libs/editor
@@ -192,14 +192,14 @@ jobs:
           done
           [ -f "coverage-chunks/${CHUNK}.json" ] || touch "coverage-chunks/${CHUNK}.json"
       - name: Upload coverage artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: cypress-coverage-${{ matrix.chunk }}
           path: ${{ env.FRONTEND_MONOREPO_DIR }}/coverage-chunks/${{ matrix.chunk }}.json
 
       - name: Upload test results and screenshots
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: cypress-output-${{ matrix.chunk }}
@@ -223,7 +223,7 @@ jobs:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.head_sha }}
           persist-credentials: false
@@ -237,7 +237,7 @@ jobs:
       # Download to workspace root so artifact paths like web/coverage-chunks/core.json
       # extract to web/coverage-chunks/ (merge step runs with working-directory: web).
       - name: Download all coverage chunks
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        uses: actions/download-artifact@v8
         with:
           pattern: cypress-coverage-*
           path: .
@@ -259,7 +259,7 @@ jobs:
 
       - name: Upload coverage to Codecov
         if: ${{ env.CODECOV_TOKEN != '' && github.event.pull_request.user.login != 'dependabot[bot]' }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        uses: codecov/codecov-action@v7
         with:
           name: lsf-integration
           flags: lsf-integration

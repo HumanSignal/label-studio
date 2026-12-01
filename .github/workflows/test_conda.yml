@@ -43,10 +43,10 @@ jobs:
         shell: bash -el {0}
 
     steps:
-      - uses: hmarr/debug-action@cd1afbd7852b7ad7b1b7a9a1b03efebd3b0a1820 # v3.0.0
+      - uses: hmarr/debug-action@v3.0.0
 
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
           ref: ${{ inputs.head_sha }}
@@ -54,7 +54,7 @@ jobs:
 
       # uv is only used to export the locked requirements; installation happens with the conda env's pip
       - name: Set up uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: false
 
@@ -63,7 +63,7 @@ jobs:
         run: uv export --frozen --group test --no-hashes --no-emit-project --output-file "${RUNNER_TEMP}/requirements.txt"
 
       - name: Setup Conda (conda-forge only)
-        uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
+        uses: conda-incubator/setup-miniconda@v4.1.0
         with:
           miniforge-version: latest
           channels: conda-forge
@@ -73,7 +73,7 @@ jobs:
           auto-activate-base: false
 
       - name: Cache pip
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        uses: actions/cache@v6
         with:
           path: ${{ matrix.pip-cache-path }}
           key: conda-pip-${{ runner.os }}-py${{ matrix.python-version }}-${{ hashFiles('uv.lock') }}

@@ -25,10 +25,10 @@ jobs:
       release_version: ${{ steps.calculate_branch_name_and_version.outputs.release_version }}
       release_branch: ${{ steps.calculate_branch_name_and_version.outputs.release_branch }}
     steps:
-      - uses: hmarr/debug-action@cd1afbd7852b7ad7b1b7a9a1b03efebd3b0a1820 # v3.0.0
+      - uses: hmarr/debug-action@v3.0.0
 
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@v7
         with:
           token: ${{ secrets.GIT_PAT }}
           ref: ${{ inputs.ref }}

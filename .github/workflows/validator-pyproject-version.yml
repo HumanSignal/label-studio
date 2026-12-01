@@ -23,10 +23,10 @@ jobs:
     name: "PyProject Package Version"
     runs-on: ubuntu-latest
     steps:
-      - uses: hmarr/debug-action@cd1afbd7852b7ad7b1b7a9a1b03efebd3b0a1820 # v3.0.0
+      - uses: hmarr/debug-action@v3.0.0
 
       - name: Validate
-        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        uses: actions/github-script@v8
         env:
           HEAD_SHA: ${{ github.event.pull_request.merge_commit_sha || github.event.pull_request.head.sha }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}

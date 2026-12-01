@@ -13,7 +13,7 @@ jobs:
     steps:
       - name: Update comment if empty
         if: ${{ github.event.client_payload.slash_command.args.all == '' }}
-        uses: peter-evans/create-or-update-comment@e8674b075228eee787fea43ef493e45ece1004c9 # v5
+        uses: peter-evans/create-or-update-comment@v5
         with:
           token: ${{ secrets.GIT_PAT }}
           repository: ${{ github.event.client_payload.github.payload.repository.full_name }}
@@ -23,8 +23,6 @@ jobs:
             > --- | ---
             > /git merge [\<base branch\>] | Merge the base branch into the PR branch
             > /fmt | Apply linters to the PR branch (not available for fork PRs)
-            > /docker build | Build and push a custom docker image (not available for fork PRs)
-            > /ff update | Update feature flags (not available for fork PRs)
             > /jira create [\<type\>] [\<project\>] | Create a Jira ticket from an issue
             >
             > Type `/<command> help` for details.
