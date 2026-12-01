@@ -1,5 +1,6 @@
 """This file and its contents are licensed under the Apache License 2.0. Please see the included NOTICE for copyright information and LICENSE for a copy of the license."""
 
+import codecs
 import logging
 import os
 import uuid
@@ -71,7 +72,7 @@ class FileUpload(models.Model):
         if hasattr(self, '_file_body'):
             body = getattr(self, '_file_body')
         else:
-            body = self.file.read().decode('utf-8')
+            body = self.file.read().decode('utf-8-sig')
             setattr(self, '_file_body', body)
         return body
 
@@ -174,6 +175,8 @@ class FileUpload(models.Model):
             with self.file.open('rb') as file_handle:
                 # Peek a small prefix to detect top-level container ('[' array or '{' object)
                 sniff = file_handle.read(4096) or b''
+                bom_length = len(codecs.BOM_UTF8) if sniff.startswith(codecs.BOM_UTF8) else 0
+                sniff = sniff[bom_length:]
                 # Find first non-whitespace byte
                 first_byte = None
                 for b in sniff:
@@ -182,7 +185,7 @@ class FileUpload(models.Model):
                         break
 
                 # Rewind after sniffing
-                file_handle.seek(0)
+                file_handle.seek(bom_length)
 
                 batch = []
 
