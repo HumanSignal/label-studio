@@ -673,11 +673,13 @@ export const Tab = types
 
       if (self.saved) {
         yield self.dataStore.reload({ id: self.id, interaction });
+        if (!isAlive(self)) return;
       }
       if (self.virtual) {
         yield self.dataStore.reload({ query: self.query, interaction });
       }
 
+      if (!isAlive(self)) return;
       getRoot(self).SDK?.invoke?.("tabReloaded", self);
     }),
 

@@ -1,4 +1,4 @@
-import { getRoot, types } from "mobx-state-tree";
+import { getRoot, isAlive, types } from "mobx-state-tree";
 import { StringOrNumber } from "../types";
 
 export const TabSelectedItems = types
@@ -130,6 +130,8 @@ export const TabSelectedItems = types
     },
 
     _invokeChangeEvent() {
+      // A dead node has no parent, so getRoot() would return this node (no SDK).
+      if (!isAlive(self)) return;
       getRoot(self).SDK.invoke("taskSelectionChanged", self);
     },
   }))
