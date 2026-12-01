@@ -29,7 +29,7 @@ jobs:
       matrix:
         include:
           - platform: linux/amd64
-            runner: ubuntu-latest
+            runner: ubuntu-26.04
           - platform: linux/arm64
             runner: ubuntu-24.04-arm
     outputs:
@@ -212,7 +212,7 @@ jobs:
           retention-days: 1
 
   merge_docker_manifest:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs:
       - docker_release_retag
     steps:
@@ -253,7 +253,7 @@ jobs:
 
   copy_static_files:
     name: "Copy compiled static from built Docker image"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [docker_release_retag, merge_docker_manifest]
     steps:
       - name: Copy compiled static from builded Docker image

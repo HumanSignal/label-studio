@@ -25,7 +25,7 @@ jobs:
   commit-feature-flags:
     name: "Commit Feature Flags"
     if: github.repository_owner == 'HumanSignal'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
       - name: Add Workflow link to chat ops command comment
         if: github.event.client_payload.github.payload.comment.id && github.event.client_payload.github.payload.repository.full_name

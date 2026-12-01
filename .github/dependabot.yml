@@ -1,15 +1,22 @@
 version: 2
 updates:
+  # GitHub Actions — all bumps grouped into a single PR
   - package-ecosystem: "github-actions"
     # "/" only covers .github/workflows; composite actions need their own entries
     directories:
       - "/"
       - "/.github/actions/*"
+    cooldown:
+      default-days: 4
     schedule:
       interval: "weekly"
       timezone: "Europe/London"
       time: "09:00"
       day: "monday"
+    groups:
+      github-actions-updates:
+        patterns:
+          - "*"
     labels:
       - "actions-update"
       - "bot"

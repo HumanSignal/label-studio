@@ -10,7 +10,7 @@ env:
 
 jobs:
   check_link:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
       - name: Check if the invite link is valid
         id: invite_link_is_active
@@ -27,7 +27,7 @@ jobs:
             text: "Our <${{ env.INVITE_LINK }}|public invite link> has expired and needs to be manually updated:\n1. <https://slack.com/intl/en-es/help/articles/201330256-Invite-new-members-to-your-workspace#share-an-invite-link|Generate a new link> without expiry date; you may need to deactivate the previous one first.\n2. Update the permanent redirect link <https://s3.console.aws.amazon.com/s3/bucket/slack.labelstud.io/property/website/edit?region=us-east-1|on the S3 dashboard> with newly generated link WITHOUT URL SCHEME."
 
 #  check_domains:
-#    runs-on: ubuntu-latest
+#    runs-on: ubuntu-26.04
 #    steps:
 #      - name: Check if the invite link has teamDomains arg
 #        id: invite_link_has_teamdomains

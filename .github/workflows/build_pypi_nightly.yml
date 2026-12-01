@@ -8,7 +8,7 @@ on:
 jobs:
   calculate-version:
     name: "Calculate Version"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     if: github.repository_owner == 'HumanSignal'
     outputs:
       version: ${{ steps.set-nightly-version.outputs.version }}
@@ -23,7 +23,7 @@ jobs:
 
   create-nightly-release:
     name: "Create Nightly Release"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     if: github.repository_owner == 'HumanSignal'
     needs: calculate-version
     outputs:
@@ -134,7 +134,7 @@ jobs:
       needs:
         - build-pypi
         - create-nightly-release
-      runs-on: ubuntu-latest
+      runs-on: ubuntu-slim
       if: failure()
       steps:
         - name: Send Notification to Slack

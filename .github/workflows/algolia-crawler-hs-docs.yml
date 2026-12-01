@@ -10,7 +10,7 @@ on:
 jobs:
   algolia_indexer:
     if: github.repository_owner == 'HumanSignal'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     env:
       APPLICATION_ID: "M7RXTHKYPM"
       API_KEY: ${{ secrets.ALGOLIA_ADMIN_API_KEY }}

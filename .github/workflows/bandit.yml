@@ -19,7 +19,7 @@ jobs:
   bandit:
     name: "Bandit"
     timeout-minutes: 10
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
       - name: Checkout
         uses: actions/checkout@v7

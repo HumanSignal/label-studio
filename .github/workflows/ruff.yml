@@ -13,7 +13,7 @@ permissions:
 jobs:
   ruff:
     name: Ruff
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -38,7 +38,7 @@ jobs:
 
   uv-lock:
     name: uv lock
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
       - name: Checkout

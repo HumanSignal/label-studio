@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   cancel:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 1
     steps:
       - name: Cancelled pipeline group

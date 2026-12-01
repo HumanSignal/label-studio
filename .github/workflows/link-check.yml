@@ -25,7 +25,7 @@ env:
 
 jobs:
   check_links:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     env:
       DEPLOY_PREVIEW_LS: https://deploy-preview-${{ github.event.pull_request.number }}--label-studio-docs-new-theme.netlify.app
@@ -35,6 +35,7 @@ jobs:
         run: pip install "linkchecker==${LINKCHECKER_VERSION}"
 
       - name: Wait for both docs deploy previews
+        id: wait
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.pull_request.head.sha }}
@@ -42,25 +43,36 @@ jobs:
           set -uo pipefail
           # Wait for the two docs sites specifically; other Netlify sites (storybook, playground)
           # report on the same commit and may finish first.
-          contexts=(
-            "netlify/label-studio-docs-new-theme/deploy-preview"
-            "netlify/heartex-docs/deploy-preview"
+          declare -A sites=(
+            [ls]="netlify/label-studio-docs-new-theme/deploy-preview"
+            [hs]="netlify/heartex-docs/deploy-preview"
           )
           echo "Waiting for docs deploy previews on commit $SHA ..."
           for i in $(seq 1 60); do
-            statuses=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/status" --jq '.statuses[] | "\(.context)=\(.state)"' 2>/dev/null || true)
+            statuses=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/status" \
+              --jq '.statuses[] | "\(.context)\t\(.state)\t\(.description // "")"' 2>/dev/null || true)
             pending=0
-            for ctx in "${contexts[@]}"; do
-              # Status may not be posted yet; a missing match must not abort the step (bash -e)
-              state=$(grep -F "${ctx}=" <<<"$statuses" | head -1 | cut -d= -f2 || true)
+            for site in "${!sites[@]}"; do
+              ctx=${sites[$site]}
+              # Status may not be posted yet; a missing match must not abort the step
+              line=$(awk -F'\t' -v c="$ctx" '$1 == c { print; exit }' <<<"$statuses")
+              state=$(cut -f2 <<<"$line")
+              desc=$(cut -f3 <<<"$line")
               case "$state" in
-                success) ;;
-                failure|error) echo "::error::${ctx} deploy ${state}"; exit 1 ;;
+                success)
+                  # Netlify's ignore rule skips the build when no docs changed, but still reports
+                  # "success" ("Deploy Preview canceled."); no preview exists, so there is nothing to check.
+                  if [[ "$desc" == *[Cc]anceled* ]]; then
+                    echo "::notice::${ctx}: ${desc} Skipping link check for this site."
+                    echo "skip_${site}=true" >> "$GITHUB_OUTPUT"
+                  fi
+                  ;;
+                failure|error) echo "::error::${ctx} deploy ${state}: ${desc}"; exit 1 ;;
                 *) pending=1; echo "  attempt $i: ${ctx}=${state:-missing}" ;;
               esac
             done
             if [ "$pending" = 0 ]; then
-              echo "Both docs deploy previews are ready after $((i * 10))s"
+              echo "Both docs deploy previews are settled after $((i * 10))s"
               exit 0
             fi
             sleep 10
@@ -77,6 +89,7 @@ jobs:
 
       - name: Check links for Label Studio Docs
         id: ls
+        if: steps.wait.outputs.skip_ls != 'true'
         run: |
           linkchecker \
             -f "${RUNNER_TEMP}/linkcheckerrc" \
@@ -92,7 +105,7 @@ jobs:
 
       # Runs even if the Label Studio check failed, so both sites are reported in one run
       - name: Check links for HumanSignal Docs
-        if: success() || steps.ls.conclusion == 'failure'
+        if: (success() || steps.ls.conclusion == 'failure') && steps.wait.outputs.skip_hs != 'true'
         run: |
           linkchecker \
             -f "${RUNNER_TEMP}/linkcheckerrc" \

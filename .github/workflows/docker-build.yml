@@ -35,7 +35,7 @@ env:
 jobs:
   calculate_version:
     name: "Calculate version"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     outputs:
       image_version: ${{ steps.version.outputs.image_version }}
       build_version: ${{ steps.version.outputs.build_version }}
@@ -94,7 +94,7 @@ jobs:
       matrix:
         include:
           - platform: linux/amd64
-            runner: ubuntu-latest
+            runner: ubuntu-26.04
           - platform: linux/arm64
             runner: ubuntu-24.04-arm
     steps:
@@ -181,7 +181,7 @@ jobs:
           retention-days: 1
 
   merge_docker_manifest:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs:
       - docker_build
       - calculate_version
@@ -223,7 +223,7 @@ jobs:
           
   create_check:
     name: "Create Docker image tag Check"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     needs: [calculate_version, docker_build, merge_docker_manifest]
     if: success()
     steps:
@@ -259,7 +259,7 @@ jobs:
 
   notify_slack:
     name: "Notify Slack"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     needs: [calculate_version, docker_build, create_check, merge_docker_manifest]
     if: failure() && github.event_name == 'push' && inputs.branch_name == 'develop'
     steps:

@@ -24,7 +24,7 @@ env:
 jobs:
   validate_submodules_and_dependencies:
     name: "Submodules/deps"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
       - name: Validate
         uses: actions/github-script@v8
