@@ -456,8 +456,4 @@ jobs:
         uses: re-actors/alls-green@release/v1
         with:
           allowed-skips: trufflehog, bandit, ruff, biome, pytest, migrations, conda-test, build-docker, tests-yarn-unit, tests-yarn-lsf
-          allowed-failures: |
-            [
-              "trufflehog"
-            ]
           jobs: ${{ toJSON(needs) }}
