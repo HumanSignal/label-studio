@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-slim
     steps:
       - name: Validate
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.after }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
