@@ -7,7 +7,7 @@ import ToolMixin from "../mixins/Tool";
 
 import { Tool } from "../components/Toolbar/Tool";
 import { Range } from "../common/Range/Range";
-import { IconContrastTool } from "@humansignal/icons";
+import { CircleHalfIcon } from "@humansignal/icons";
 
 const ToolView = observer(({ item }) => {
   return (
@@ -22,8 +22,8 @@ const ToolView = observer(({ item }) => {
           align="vertical"
           reverse
           continuous
-          minIcon={<IconContrastTool style={{ width: 22, height: 22, opacity: 0.2 }} />}
-          maxIcon={<IconContrastTool style={{ width: 22, height: 22, opacity: 0.8 }} />}
+          minIcon={<CircleHalfIcon style={{ width: 22, height: 22, opacity: 0.2 }} />}
+          maxIcon={<CircleHalfIcon style={{ width: 22, height: 22, opacity: 0.8 }} />}
           value={item.contrast}
           max={Constants.CONTRAST_MAX}
           onChange={(val) => {
@@ -31,7 +31,7 @@ const ToolView = observer(({ item }) => {
           }}
         />,
       ]}
-      icon={<IconContrastTool />}
+      icon={<CircleHalfIcon />}
     />
   );
 });
