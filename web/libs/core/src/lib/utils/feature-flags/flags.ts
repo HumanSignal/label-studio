@@ -318,3 +318,9 @@ export const FF_UNIFIED_REVIEWED_STATUS = "fflag_fix_utc_1339_unified_reviewed_s
  * same name.
  */
 export const FF_UTC_1724_LOW_AGREEMENT_BY_DIMENSION = "fflag_feat_utc_1724_low_agreement_by_dimension";
+
+/**
+ * Data Manager Reviews filter with reviewer, result and current-verdict children. Ships with the backend flag of
+ * the same name.
+ */
+export const FF_REVIEW_CHILD_FILTERS = "fflag_feat_utc_1368_review_child_filters";
