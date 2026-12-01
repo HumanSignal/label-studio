@@ -64,6 +64,11 @@ describe("NumberInput", () => {
     expect(onValueChange).not.toHaveBeenCalled();
   });
 
+  it("allows callers to override inputMode", () => {
+    render(<NumberInput aria-label="Score" defaultValue={3.123} inputMode="decimal" />);
+    expect(field().getAttribute("inputmode")).toBe("decimal");
+  });
+
   it("rounds to precision when the field is left", () => {
     render(<NumberInput aria-label="Rate" defaultValue={0} precision={2} step={0.05} />);
     fireEvent.change(field(), { target: { value: "0.256" } });

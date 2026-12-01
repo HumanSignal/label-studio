@@ -37,6 +37,12 @@ export interface RadioGroupProps extends Omit<FieldChromeProps, "layout"> {
   className?: string;
   /** Names the group when there is no visible label. */
   "aria-label"?: string;
+  /** Names the group from another element (a question title) when there is no visible label. */
+  "aria-labelledby"?: string;
+  /** Points at help or an error message rendered outside the group, when there is no visible label. */
+  "aria-describedby"?: string;
+  /** Marks the group as needing an answer, when there is no visible label to carry `required`. */
+  "aria-required"?: boolean;
   children: ReactNode;
 }
 
@@ -56,6 +62,9 @@ export const RadioGroup = ({
   className,
   children,
   "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
+  "aria-describedby": ariaDescribedBy,
+  "aria-required": ariaRequired,
   label,
   description,
   info,
@@ -85,7 +94,10 @@ export const RadioGroup = ({
       data-orientation={orientation}
       data-variant={variant}
       role={label ? undefined : "radiogroup"}
-      aria-label={label ? undefined : ariaLabel}
+      aria-label={label || ariaLabelledBy ? undefined : ariaLabel}
+      aria-labelledby={label ? undefined : ariaLabelledBy}
+      aria-describedby={label ? undefined : ariaDescribedBy}
+      aria-required={!label && ariaRequired ? true : undefined}
       aria-invalid={!label && context.invalid ? true : undefined}
     >
       {children}

@@ -63,6 +63,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
       onFocus,
       onKeyDown,
       leading,
+      inputMode,
       className,
       wrapperClassName,
       ...props
@@ -141,7 +142,9 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
         size={size}
         type="number"
         step="any"
-        inputMode={precision === 0 || (precision === undefined && Number.isInteger(step)) ? "numeric" : "decimal"}
+        inputMode={
+          inputMode ?? (precision === 0 || (precision === undefined && Number.isInteger(step)) ? "numeric" : "decimal")
+        }
         role="spinbutton"
         aria-valuenow={current ?? undefined}
         aria-valuemin={min}
