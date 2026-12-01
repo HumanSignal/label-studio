@@ -144,7 +144,8 @@ jobs:
         working-directory: ${{ env.FRONTEND_MONOREPO_DIR }}
         run: |
           set -xeuo pipefail
-          npx serve dist/libs/editor -l 3000 &
+          # Bun static server with HTTP byte-range support (needed for audio/video seeking in Chromium)
+          bun libs/editor/server.mjs &
           pid=$!
           echo "pid=${pid}" >> $GITHUB_OUTPUT
           while ! curl -s -o /dev/null -L "http://localhost:3000"; do
