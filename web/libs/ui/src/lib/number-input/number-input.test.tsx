@@ -40,6 +40,30 @@ describe("NumberInput", () => {
     expect(onValueChange.mock.calls.at(-1)?.[0]).toBe(100);
   });
 
+  it("is the browser's number field, so the browser reads and shows decimals in the user's format", () => {
+    render(<NumberInput aria-label="Score" defaultValue={95.5} step={0.1} />);
+    expect(field().type).toBe("number");
+    expect(field().getAttribute("step")).toBe("any");
+    expect(field().value).toBe("95.5");
+  });
+
+  it("keeps the value while the browser cannot read the text, and goes back to it when the field is left", () => {
+    const onValueChange = mock();
+    render(<NumberInput aria-label="Score" defaultValue={95} onValueChange={onValueChange} />);
+    const unreadable = (bad: boolean) =>
+      Object.defineProperty(field(), "validity", { value: { badInput: bad }, configurable: true });
+
+    fireEvent.focus(field());
+    // The browser reports text it cannot read, such as `1,2,3`, as an empty value with badInput.
+    unreadable(true);
+    fireEvent.change(field(), { target: { value: "" } });
+    expect(onValueChange).not.toHaveBeenCalled();
+    fireEvent.blur(field());
+    unreadable(false);
+    expect(field().value).toBe("95");
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
   it("rounds to precision when the field is left", () => {
     render(<NumberInput aria-label="Rate" defaultValue={0} precision={2} step={0.05} />);
     fireEvent.change(field(), { target: { value: "0.256" } });

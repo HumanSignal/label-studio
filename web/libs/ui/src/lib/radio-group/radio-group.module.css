@@ -147,13 +147,11 @@
   min-width: 0;
 }
 
+/* One label size for every control: the same as a field's label. */
 .label {
-  font-size: var(--font-size-body-medium);
-  line-height: var(--line-height-body-medium);
-
-  [data-variant="card"] > .text > & {
-    font-weight: var(--font-weight-medium);
-  }
+  font-size: var(--font-size-label-small);
+  line-height: var(--line-height-label-small);
+  font-weight: var(--font-weight-medium);
 }
 
 .description {

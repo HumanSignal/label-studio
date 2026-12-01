@@ -39,12 +39,17 @@ export type SnapshotInput = {
    * and goal, and stay out of the rule counts the PR gate compares.
    */
   templates?: TemplateMeasure;
+  /** The forms built on the form kit, counted apart: they are adoption, not violations. */
+  forms?: FormMeasure;
   /** The rules the tool measured this checkout with (`DS_RULES` of ds-check). */
   measuredRules: readonly string[];
 };
 
 /** The raw controls found in the template sources. */
 export type TemplateMeasure = { rawControls: number };
+
+/** Call sites of the form kit's `useAppForm` in both webs. */
+export type FormMeasure = { onKit: number };
 
 /** The dashboard area of the template catalog. */
 export const TEMPLATES_AREA = "lse/templates";
@@ -83,6 +88,12 @@ export const TARGETS = {
   total_90d: 1000,
   /** Raw controls left in the built-in Custom Interface templates. */
   raw_controls_templates: 0,
+  /** Every form counted in the forms census of 2026-11-19 (about 137) built on the form kit. */
+  forms_on_kit: 137,
+  /** Files that still import one of the old form engines or SettingsSection. */
+  files_importing_form_engine: 0,
+  /** Plain <input> and <textarea> used for text entry. */
+  raw_inputs: 0,
 } as const;
 
 /** The dashboard area a web-relative file belongs to. */
@@ -143,6 +154,12 @@ export function buildSnapshot(input: SnapshotInput): Snapshot {
     ...(templates
       ? { raw_controls_templates: { value: templates.rawControls, target: TARGETS.raw_controls_templates } }
       : {}),
+    ...(input.forms ? { forms_on_kit: { value: input.forms.onKit, target: TARGETS.forms_on_kit } } : {}),
+    files_importing_form_engine: {
+      value: new Set(findings.filter((f) => f.rule === "form-engine-import").map((f) => `${f.web}:${f.file}`)).size,
+      target: TARGETS.files_importing_form_engine,
+    },
+    raw_inputs: { value: rules["raw-input"] ?? 0, target: TARGETS.raw_inputs },
   };
 
   return {

@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { controlSizeFindings, heightVariableFindings } from "./control-size";
+import { formFindings } from "./forms";
 import type { Finding, ManifestSlice } from "./types";
 
 export type ScanContext = {
@@ -475,6 +476,7 @@ export function scanSource(absPath: string, source: string, ctx: ScanContext): F
     ...heightVariableFindings(file, source),
     ...namedImports(file, source, ctx),
     ...moduleImports(file, source, ctx),
+    ...formFindings(file, source),
   ];
 }
 

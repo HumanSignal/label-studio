@@ -183,7 +183,11 @@ describe("ds-check scanner", () => {
       scanSource(file, source, formCtx).map((f) => `${f.rule} ${f.message.split(" ")[0]}`);
 
     test("export * into a barrel that re-exports the copy as a default", () => {
-      expect(found(`import { Label, Input, Form } from "../components/Form";`)).toEqual(["replaced-import Label"]);
+      // Form itself is the engine, counted by its own rule; the copy it re-exports is Label.
+      expect(found(`import { Label, Input, Form } from "../components/Form";`)).toEqual([
+        "replaced-import Label",
+        "form-engine-import ../components/Form",
+      ]);
     });
 
     test("the barrel reached through the @/ and baseUrl aliases", () => {

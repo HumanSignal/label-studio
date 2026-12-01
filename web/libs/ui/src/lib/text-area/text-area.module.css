@@ -11,7 +11,10 @@
   font-family: var(--font-family-base);
   font-size: var(--textarea-font-size);
   line-height: var(--textarea-line-height);
+  box-shadow: var(--shadow-input-inset);
   transition: border-color 150ms ease-out;
+
+  --textarea-placeholder-color: var(--color-neutral-content-subtler);
 
   /*
    * One row is as tall as the Input of the same size (40, 32, 24px): the vertical padding is what is
@@ -39,23 +42,59 @@
     --textarea-padding-end: var(--spacing-100);
   }
 
+  /* States follow the Text Field component in the design system file. */
   &:hover:not([data-disabled]),
   &:focus-within {
+    --textarea-placeholder-color: var(--color-neutral-content-subtle);
+
     border-color: var(--color-neutral-border-bold);
   }
 
-  &[data-focus-visible] {
-    outline: 2px solid var(--color-primary-focus-outline);
-    outline-offset: 1px;
+  /* Keyboard focus: a ring that touches the frame, in the colour of the field's state. */
+  &[data-focus-visible],
+  &[data-focus-visible]:hover {
+    border-color: var(--color-primary-border-bold);
+    outline: 4px solid var(--color-primary-focus-outline);
+    outline-offset: 0;
   }
 
+  /* Invalid: tinted, with the text and the placeholder in the error colour. */
   &[data-invalid],
-  &[data-invalid]:hover,
-  &[data-invalid]:focus-within {
+  &[data-invalid]:hover {
+    --textarea-placeholder-color: var(--color-negative-content-subtle);
+
     border-color: var(--color-negative-border);
+    background: var(--color-negative-background);
+    color: var(--color-negative-content);
   }
 
-  &[data-disabled] {
+  &[data-invalid]:hover:not([data-disabled], :focus-within) {
+    --textarea-placeholder-color: var(--color-negative-content);
+
+    border-color: var(--color-negative-border-bold);
+  }
+
+  /* While the user types in it, the field is plain again so the text reads normally; the border keeps the error. */
+  &[data-invalid]:focus-within,
+  &[data-invalid]:focus-within:hover {
+    --textarea-placeholder-color: var(--color-neutral-content-subtle);
+
+    border-color: var(--color-negative-border-bold);
+    background: var(--color-neutral-background);
+    color: var(--color-neutral-content);
+  }
+
+  &[data-invalid][data-focus-visible],
+  &[data-invalid][data-focus-visible]:hover {
+    background: var(--color-negative-background);
+    box-shadow: none;
+    outline-color: var(--color-negative-focus-outline);
+  }
+
+  &[data-disabled],
+  &[data-disabled]:hover {
+    --textarea-placeholder-color: var(--color-neutral-content-subtlest);
+
     background: var(--color-neutral-surface);
     color: var(--color-neutral-content-subtlest);
     cursor: not-allowed;
@@ -91,7 +130,7 @@
   }
 
   &::placeholder {
-    color: var(--color-neutral-content-subtle);
+    color: var(--textarea-placeholder-color);
   }
 
   &:disabled {

@@ -161,8 +161,18 @@
     align-items: center;
     gap: var(--spacing-tight);
 
+    /* One label size for every control: the same as a field's label. */
+    font-size: var(--font-size-label-small);
+    line-height: var(--line-height-label-small);
+    font-weight: var(--font-weight-medium);
+
     /* the UA stylesheet gives label its own cursor, which beats inheriting the root's pointer */
     cursor: inherit;
+
+    /* With a description the box stays at the top, level with the title: the box is as tall as the title's line. */
+    &:has(.checkbox__text) {
+      align-items: flex-start;
+    }
   }
 
   &:not(.checkbox_disabled) {
@@ -211,6 +221,7 @@
 
 .checkbox__description {
   color: var(--color-neutral-content-subtler);
+  font-weight: var(--font-weight-regular);
   font-size: var(--font-size-body-small);
   line-height: var(--line-height-body-small);
 }

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { CalendarBlankIcon, MagnifyingGlassIcon } from "@humansignal/icons";
 import { useState } from "react";
+import { Button } from "../button/button";
 import { Typography } from "../typography/typography";
 import { Input } from "./input";
 
@@ -115,6 +116,48 @@ export const Clearable: Story = {
 export const Password: Story = {
   decorators: [fieldWidth],
   args: { "aria-label": "Password", type: "password", revealable: true, defaultValue: "correct-horse-battery" },
+};
+
+function StoredSecretForm() {
+  const [value, setValue] = useState("");
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const save = () => {
+    // What a form does after a successful save: the secret is stored and the field's value goes back to empty.
+    setValue("");
+    setSavedAt(new Date().toLocaleTimeString());
+  };
+  return (
+    <div className="flex flex-col items-start gap-base">
+      <Input
+        label="Token"
+        type="password"
+        storedSecret
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        wrapperClassName="w-full"
+      />
+      <div className="flex items-center gap-base">
+        <Button size="small" disabled={value === ""} onClick={save}>
+          Save
+        </Button>
+        {savedAt && (
+          <Typography variant="body" size="small" className="text-neutral-content-subtler">
+            New token saved at {savedAt}
+          </Typography>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A secret the API never sends back: shown as saved and not editable, with Change. Change opens an empty field;
+ * Cancel, or leaving it empty, keeps the saved one. A new value stays until the form saves, then the field is saved
+ * again.
+ */
+export const StoredSecret: Story = {
+  decorators: [fieldWidth],
+  render: () => <StoredSecretForm />,
 };
 
 export const Copyable: Story = {

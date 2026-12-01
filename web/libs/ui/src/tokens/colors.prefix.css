@@ -122,6 +122,8 @@
   --project-title-icon-primary-color: rgba(var(--black-raw), 0.35);
   --project-title-icon-alternate-color: rgba(var(--white-raw), 0.35);
   --shadow-intensity: 1;
+  /* Effect styles from the design system file; its variable export does not carry them. */
+  --shadow-input-inset: inset 0 1px 2px 1px rgb(0 0 0 / 6%);
   --color-accent-gradient-subtle:
     rgba(var(--color-accent-canteloupe-base-raw) / 10%) 0%, rgba(var(--color-accent-persimmon-base-raw) / 10%) 50%,
     rgba(var(--color-accent-plum-base-raw) / 10%) 100%;

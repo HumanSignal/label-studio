@@ -3,6 +3,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--spacing-tighter);
+  /* In a row of fields the tallest one sets the height (it has an error): the others keep their rows together
+     at the top, so every control stays on the same line. */
+  align-content: start;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -30,6 +33,11 @@
   &:empty {
     display: none;
   }
+}
+
+/* The label and description sit a little further from the control than the message under it does. */
+.field:not([data-layout="horizontal"]) > .text {
+  padding-bottom: var(--spacing-tighter);
 }
 
 .head {

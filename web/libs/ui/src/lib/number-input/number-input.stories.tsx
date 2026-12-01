@@ -65,3 +65,25 @@ export const Controlled: Story = {
     );
   },
 };
+
+/** The browser reads a comma or a dot as the decimal separator and shows the value in the user's regional format. Try `0,5`. */
+export const DecimalSeparators: Story = {
+  render: function DecimalNumber() {
+    const [value, setValue] = useState<number | null>(95);
+    return (
+      <div className="flex flex-col gap-tight" style={{ width: 220 }}>
+        <NumberInput
+          label="Minimum score"
+          value={value}
+          onValueChange={setValue}
+          min={0.1}
+          max={100}
+          step={0.1}
+          unit="%"
+          stepper="none"
+        />
+        <span>Value: {value === null ? "empty" : value}</span>
+      </div>
+    );
+  },
+};

@@ -13,6 +13,15 @@
 
 .field input {
   font-variant-numeric: tabular-nums;
+
+  /* The field has its own step buttons, so the browser's are hidden. */
+  appearance: textfield;
+
+  &::-webkit-outer-spin-button,
+  &::-webkit-inner-spin-button {
+    margin: 0;
+    appearance: none;
+  }
 }
 
 .side.side {
@@ -89,4 +98,14 @@
   &:last-child {
     border-bottom-right-radius: calc(var(--corner-radius-small) - 1px);
   }
+}
+
+/* In a form field, a number has one width whatever its stepper or unit, so numbers line up and none stretches. */
+[data-layout] .field.field {
+  width: calc(4 * var(--spacing-wider));
+}
+
+/* A side stepper with a unit next to its plus button needs room for both. */
+[data-layout] .field.side:has(> span > span) {
+  width: calc(5 * var(--spacing-wider));
 }

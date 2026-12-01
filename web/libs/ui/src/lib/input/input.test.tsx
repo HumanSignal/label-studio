@@ -122,6 +122,93 @@ describe("Input", () => {
     });
   });
 
+  describe("storedSecret", () => {
+    function Secret({ onValue }: { onValue?: (value: string) => void }) {
+      const [value, setValue] = useState("");
+      return (
+        <>
+          <Input
+            label="Token"
+            type="password"
+            storedSecret
+            value={value}
+            onChange={(event) => {
+              setValue(event.target.value);
+              onValue?.(event.target.value);
+            }}
+          />
+          <button type="button">Elsewhere</button>
+        </>
+      );
+    }
+
+    const savedSecret = () => screen.queryByRole("textbox", { name: "Token" });
+
+    it("shows the saved secret as masked text, not a field, with Change", () => {
+      const onValue = mock();
+      render(<Secret onValue={onValue} />);
+
+      expect(savedSecret()).toHaveAttribute("aria-readonly", "true");
+      expect(savedSecret()?.tagName).toBe("SPAN");
+      expect(document.querySelector("input")).toBeNull();
+      expect(screen.getByRole("button", { name: "Change" })).toBeInTheDocument();
+      expect(onValue).not.toHaveBeenCalled();
+    });
+
+    it("cannot be focused or edited while saved", () => {
+      render(<Secret />);
+      const shown = savedSecret() as HTMLElement;
+
+      shown.focus();
+      expect(shown).not.toHaveFocus();
+      expect(shown.tabIndex).toBe(-1);
+      expect(screen.getByRole("button", { name: "Change" })).toBeEnabled();
+    });
+
+    it("opens an empty field on Change, and Cancel drops what was typed and goes back to saved", () => {
+      const onValue = mock();
+      render(<Secret onValue={onValue} />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Change" }));
+      const input = screen.getByLabelText(/Token/) as HTMLInputElement;
+      expect(input.readOnly).toBe(false);
+      expect(input.value).toBe("");
+      expect(input).toHaveFocus();
+
+      fireEvent.change(input, { target: { value: "new-token" } });
+      expect(onValue).toHaveBeenLastCalledWith("new-token");
+
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(onValue).toHaveBeenLastCalledWith("");
+      expect(savedSecret()).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Change" })).toBeInTheDocument();
+    });
+
+    it("goes back to saved when the field is left with nothing typed", () => {
+      render(<Secret />);
+      fireEvent.click(screen.getByRole("button", { name: "Change" }));
+      const input = screen.getByLabelText(/Token/) as HTMLInputElement;
+
+      fireEvent.blur(input, { relatedTarget: screen.getByRole("button", { name: "Elsewhere" }) });
+      expect(savedSecret()).toBeInTheDocument();
+    });
+
+    it("opens empty on Change when it is uncontrolled too", () => {
+      render(<Input label="Token" type="password" storedSecret />);
+      fireEvent.click(screen.getByRole("button", { name: "Change" }));
+      expect((screen.getByLabelText(/Token/) as HTMLInputElement).value).toBe("");
+    });
+
+    it("leaves a field with no stored secret alone", () => {
+      render(<Input label="Token" type="password" placeholder="Enter a token" />);
+      const input = screen.getByLabelText(/Token/) as HTMLInputElement;
+
+      expect(input.placeholder).toBe("Enter a token");
+      expect(input.readOnly).toBe(false);
+      expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
+    });
+  });
+
   describe("revealable", () => {
     it("shows and hides a password", () => {
       render(<Input aria-label="Password" type="password" revealable defaultValue="hunter2" />);

@@ -28,6 +28,22 @@ describe("Toggle", () => {
   it("puts the label first when aligned to the end", () => {
     const { container } = render(<Toggle label="Reveal names" align="end" />);
     const label = container.querySelector("label") as HTMLElement;
-    expect(label.className).toContain("placement_left");
+    const words = label.firstElementChild as HTMLElement;
+    expect(words.textContent).toBe("Reveal names");
+    expect(words.nextElementSibling?.querySelector("input")).not.toBeNull();
+  });
+});
+
+describe("Toggle label", () => {
+  it("is a native label that toggles the switch, with its description", () => {
+    const { container, getByLabelText, getByText } = render(
+      <Toggle label="Send payload" description="With every request" />,
+    );
+    const input = getByLabelText(/Send payload/) as HTMLInputElement;
+    expect(input.type).toBe("checkbox");
+    fireEvent.click(getByText("Send payload"));
+    expect(input.checked).toBe(true);
+    expect(getByText("With every request")).toBeInTheDocument();
+    expect(container.querySelectorAll("label")).toHaveLength(1);
   });
 });

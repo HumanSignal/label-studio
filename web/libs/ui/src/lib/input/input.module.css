@@ -26,7 +26,10 @@
   font-family: var(--font-family-base);
   font-size: var(--field-font-size);
   line-height: var(--field-line-height);
+  box-shadow: var(--shadow-input-inset);
   transition: border-color 150ms ease-out;
+
+  --field-placeholder-color: var(--color-neutral-content-subtler);
 
   &[data-size="small"] {
     --field-height: var(--spacing-800);
@@ -46,23 +49,59 @@
     gap: var(--spacing-tighter);
   }
 
-  &:hover:not([data-disabled]),
-  &:focus-within {
+  /* States follow the Text Field component in the design system file. */
+  &:hover:not([data-disabled], [data-saved]),
+  &:focus-within:not([data-saved]) {
+    --field-placeholder-color: var(--color-neutral-content-subtle);
+
     border-color: var(--color-neutral-border-bold);
   }
 
-  &[data-focus-visible] {
-    outline: 2px solid var(--color-primary-focus-outline);
-    outline-offset: 1px;
+  /* Keyboard focus: a ring that touches the frame, in the colour of the field's state. */
+  &[data-focus-visible],
+  &[data-focus-visible]:hover {
+    border-color: var(--color-primary-border-bold);
+    outline: 4px solid var(--color-primary-focus-outline);
+    outline-offset: 0;
   }
 
+  /* Invalid: tinted, with the text and the placeholder in the error colour. */
   &[data-invalid],
-  &[data-invalid]:hover,
-  &[data-invalid]:focus-within {
+  &[data-invalid]:hover {
+    --field-placeholder-color: var(--color-negative-content-subtle);
+
     border-color: var(--color-negative-border);
+    background: var(--color-negative-background);
+    color: var(--color-negative-content);
   }
 
-  &[data-disabled] {
+  &[data-invalid]:hover:not([data-disabled], :focus-within) {
+    --field-placeholder-color: var(--color-negative-content);
+
+    border-color: var(--color-negative-border-bold);
+  }
+
+  /* While the user types in it, the field is plain again so the text reads normally; the border keeps the error. */
+  &[data-invalid]:focus-within,
+  &[data-invalid]:focus-within:hover {
+    --field-placeholder-color: var(--color-neutral-content-subtle);
+
+    border-color: var(--color-negative-border-bold);
+    background: var(--color-neutral-background);
+    color: var(--color-neutral-content);
+  }
+
+  &[data-invalid][data-focus-visible],
+  &[data-invalid][data-focus-visible]:hover {
+    background: var(--color-negative-background);
+    box-shadow: none;
+    outline-color: var(--color-negative-focus-outline);
+  }
+
+  &[data-disabled],
+  &[data-disabled]:hover {
+    --field-placeholder-color: var(--color-neutral-content-subtlest);
+
     background: var(--color-neutral-surface);
     color: var(--color-neutral-content-subtlest);
     cursor: not-allowed;
@@ -95,7 +134,7 @@
   font: inherit;
 
   &::placeholder {
-    color: var(--color-neutral-content-subtle);
+    color: var(--field-placeholder-color);
   }
 
   &:disabled {
@@ -131,6 +170,25 @@
 
 .field:has(> .action:last-child) {
   --field-padding-end: calc(var(--spacing-tight) - var(--spacing-tightest));
+}
+
+/* A text button at the end of the field (Change, Cancel): the same distance from the edge as an icon. */
+/* A saved secret is not a text field: the same discs as a password, as plain text, with only its Change button. */
+.savedSecret {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+  -webkit-text-security: disc;
+}
+
+.field:has(> .textAction:last-child) {
+  --field-padding-end: var(--spacing-tight);
+}
+
+.field .textAction {
+  flex: none;
 }
 
 .field .action {

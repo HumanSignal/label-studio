@@ -148,6 +148,8 @@ describe("buildSnapshot", () => {
       "ds_components",
       "raw_controls_lse_app",
       "legacy_icons",
+      "files_importing_form_engine",
+      "raw_inputs",
     ]);
   });
 
@@ -192,6 +194,30 @@ describe("buildSnapshot with retired copies", () => {
     const snap = buildSnapshot(withRetired);
     expect(snap.clusters.ModalWindow).toBeUndefined();
     expect(snap.goals.primitive_implementations_outside_ds.value).toBe(2);
+  });
+});
+
+describe("buildSnapshot form goals", () => {
+  const engine = (file: string) => ({ file, line: 1, rule: "form-engine-import", message: "x is an old form engine" });
+  const rawInput = (file: string) => ({ file, line: 1, rule: "raw-input", message: "Use Input from @humansignal/ui" });
+  const withForms = buildSnapshot({
+    ...input,
+    forms: { onKit: 6 },
+    webs: {
+      lso: check("lso", [engine("apps/labelstudio/src/a.jsx"), engine("apps/labelstudio/src/a.jsx")]),
+      lse: check("lse", [engine("apps/labelstudio/src/a.jsx"), rawInput("apps/labelstudio/src/b.tsx")]),
+    },
+  });
+
+  test("counts the forms on the kit, the files that import an engine and the raw inputs", () => {
+    expect(withForms.goals.forms_on_kit).toEqual({ value: 6, target: TARGETS.forms_on_kit });
+    // Two imports in one file are one file; the same path in the other web is another.
+    expect(withForms.goals.files_importing_form_engine).toEqual({ value: 2, target: 0 });
+    expect(withForms.goals.raw_inputs).toEqual({ value: 1, target: 0 });
+  });
+
+  test("a checkout measured without the forms count has no forms_on_kit goal", () => {
+    expect(buildSnapshot(input).goals.forms_on_kit).toBeUndefined();
   });
 });
 

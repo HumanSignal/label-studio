@@ -46,6 +46,9 @@ describe.skipIf(!bothWebs)("ds:metrics", () => {
       "raw_controls_lse_app",
       "legacy_icons",
       "raw_controls_templates",
+      "forms_on_kit",
+      "files_importing_form_engine",
+      "raw_inputs",
     ]);
     expect(snap.areas["lse/app"]).toEqual({ violations: expect.any(Number) });
     expect(snap.areas["lse/app"].violations).toBeGreaterThan(0);

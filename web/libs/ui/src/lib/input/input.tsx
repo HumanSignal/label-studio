@@ -8,6 +8,7 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
   useCallback,
+  useEffect,
   useId,
   useImperativeHandle,
   useRef,
@@ -34,9 +35,22 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
   revealable?: boolean;
   /** Shows a button that copies the value, for read-only values such as URLs and ids. */
   copyable?: boolean;
+  /**
+   * For a secret the API never sends back (a password, a token) when one is stored. The field shows it as a saved,
+   * read-only value with a Change button; Change opens an empty field, and Cancel goes back to the saved one. The
+   * form's value stays empty until something is typed, so the stored secret is kept.
+   */
+  storedSecret?: boolean;
   /** Class for the field's frame. `className` goes to the native input. */
   wrapperClassName?: string;
 }
+
+/**
+ * What a saved secret shows, masked with the same discs a password field uses. It is never the secret and never
+ * reaches the form.
+ */
+// Bullets as text too, for a browser without -webkit-text-security; the others draw them as password discs.
+const SAVED_SECRET_MASK = "••••••••••••";
 
 const setNativeValue = (input: HTMLInputElement, value: string) => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
@@ -57,6 +71,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       clearable = false,
       revealable = false,
       copyable = false,
+      storedSecret = false,
       wrapperClassName,
       className,
       label,
@@ -106,6 +121,30 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const isInvalid = invalid || Boolean(error);
     const generatedId = useId();
     const controlId = props.id ?? `field-${generatedId}`;
+    // A stored secret starts saved; Change opens the field to type a new one.
+    const [replacing, setReplacing] = useState(false);
+    const saved = storedSecret && !replacing;
+    const focusAfterChange = useRef(false);
+    useEffect(() => {
+      if (!replacing || !focusAfterChange.current) return;
+      focusAfterChange.current = false;
+      const input = inputRef.current;
+      input?.focus();
+    }, [replacing, controlled]);
+    // Back to saved once the field is empty again and the user is elsewhere: a save that went through, a reset.
+    useEffect(() => {
+      if (replacing && empty && document.activeElement !== inputRef.current) setReplacing(false);
+    }, [replacing, empty]);
+    const startReplacing = () => {
+      focusAfterChange.current = true;
+      setReplacing(true);
+    };
+    const cancelReplacing = () => {
+      const input = inputRef.current;
+      if (input && input.value !== "") setNativeValue(input, "");
+      setReplacing(false);
+    };
+
     const chrome = { label, description, info, hint, error, layout };
     const wiring = hasFieldChrome(chrome) ? fieldIds(chrome, controlId) : {};
     const editable = !disabled && !readOnly;
@@ -119,25 +158,66 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         data-size={size}
         data-invalid={isInvalid || undefined}
         data-disabled={disabled || undefined}
-        data-readonly={readOnly || undefined}
+        data-readonly={readOnly || saved || undefined}
+        data-saved={saved || undefined}
         data-focus-visible={focusVisible || undefined}
         onPointerDown={handlers.onPointerDown}
       >
         {leading && <span className={styles.affix}>{leading}</span>}
-        <input
-          {...props}
-          {...wiring}
-          ref={inputRef}
-          type={isPassword && revealed ? "text" : type}
-          disabled={disabled}
-          readOnly={readOnly}
-          aria-invalid={isInvalid || undefined}
-          className={clsx(styles.input, className)}
-          onChange={handleChange}
-          onFocus={handlers.onFocus}
-          onBlur={handlers.onBlur}
-        />
-        {showClear && (
+        {saved ? (
+          // A saved secret is shown, not edited: no input at all, so no browser can focus it or put a caret in it.
+          // biome-ignore lint/a11y/useFocusableInteractive: like a disabled input, it is read but takes no focus
+          <span
+            id={controlId}
+            {...wiring}
+            role="textbox"
+            aria-readonly="true"
+            aria-disabled="true"
+            aria-roledescription="saved secret"
+            aria-label={typeof label === "string" ? label : props["aria-label"]}
+            data-testid={(props as Record<string, unknown>)["data-testid"] as string | undefined}
+            className={clsx(styles.input, styles.savedSecret, className)}
+          >
+            {SAVED_SECRET_MASK}
+          </span>
+        ) : (
+          <input
+            {...props}
+            {...wiring}
+            ref={inputRef}
+            type={isPassword && revealed ? "text" : type}
+            disabled={disabled}
+            readOnly={readOnly}
+            aria-invalid={isInvalid || undefined}
+            className={clsx(styles.input, className)}
+            onChange={handleChange}
+            onFocus={handlers.onFocus}
+            onBlur={(event) => {
+              handlers.onBlur(event);
+              // Change, then nothing typed: leaving the field puts the saved secret back.
+              if (
+                replacing &&
+                event.target.value === "" &&
+                !event.currentTarget.parentElement?.contains(event.relatedTarget as Node)
+              )
+                setReplacing(false);
+            }}
+          />
+        )}
+        {storedSecret && !disabled && !readOnly && (
+          <Button
+            type="button"
+            look="ghost"
+            variant="primary"
+            size="smaller"
+            className={styles.textAction}
+            onClick={saved ? startReplacing : cancelReplacing}
+            data-testid={saved ? "stored-secret-change" : "stored-secret-cancel"}
+          >
+            {saved ? "Change" : "Cancel"}
+          </Button>
+        )}
+        {showClear && !saved && (
           <Button
             type="button"
             look="ghost"
@@ -149,7 +229,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             onClick={clear}
           />
         )}
-        {isPassword && revealable && (
+        {isPassword && revealable && !saved && (
           <Button
             type="button"
             look="ghost"
@@ -169,7 +249,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             disabled={disabled}
           />
         )}
-        {copyable && (
+        {copyable && !saved && (
           <Button
             type="button"
             look="ghost"

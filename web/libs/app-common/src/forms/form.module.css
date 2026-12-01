@@ -1,0 +1,51 @@
+/* The form owns the rhythm: its fields stack with one gap, which sections and field groups inside it reuse. */
+.form {
+  --form-gap: var(--spacing-wide);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--form-gap);
+
+  &[data-gap="tight"] {
+    --form-gap: var(--spacing-tight);
+  }
+
+  &[data-gap="base"] {
+    --form-gap: var(--spacing-base);
+  }
+
+  &[data-gap="wider"] {
+    --form-gap: var(--spacing-wider);
+  }
+}
+
+/* A column of fields inside a form (a section's body, a fieldset) at the form's gap. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--form-gap, var(--spacing-wide));
+}
+
+/* Sections are spaced wider than fields: a column that holds sections separates its children by the widest gap. */
+.form:has(> .section),
+.stack:has(> .section) {
+  gap: var(--spacing-widest);
+}
+
+/* A section only spaces its own parts; the column it sits in spaces it from its neighbours. */
+.section {
+  display: flex;
+  flex-direction: column;
+}
+
+.nested {
+  gap: var(--spacing-base);
+}
+
+/* A control with no label of its own beside a labelled field: as tall as that field's control, so the two line up. */
+.controlCell {
+  display: flex;
+  align-items: center;
+  align-self: end;
+  min-height: var(--spacing-1000);
+}
