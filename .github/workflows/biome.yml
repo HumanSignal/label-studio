@@ -20,8 +20,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Checkout
         uses: actions/checkout@v7
         with:

@@ -26,8 +26,6 @@ jobs:
     name: "Submodules/deps"
     runs-on: ubuntu-latest
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Validate
         uses: actions/github-script@v8
         env:

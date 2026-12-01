@@ -37,8 +37,6 @@ jobs:
       ubuntu_tags: ${{ steps.generate-tags.outputs.ubuntu-tags }}
       sha: ${{ steps.get_info.outputs.sha }}
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Get an artifact from check suite
         uses: actions/github-script@v8
         id: get_info

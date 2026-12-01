@@ -21,8 +21,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Configure git
         shell: bash
         run: |
@@ -88,8 +86,6 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJson(needs.prepare-chunks.outputs.matrix) }}
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Configure git
         shell: bash
         run: |

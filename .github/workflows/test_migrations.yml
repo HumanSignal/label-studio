@@ -29,8 +29,6 @@ jobs:
       SENTRY_ENVIRONMENT: tests-ubuntu-sqlite
 
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: "Checkout"
         uses: actions/checkout@v7
         with:
@@ -89,8 +87,6 @@ jobs:
           - 5432:5432
 
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: "Checkout"
         uses: actions/checkout@v7
         with:

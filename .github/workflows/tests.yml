@@ -46,8 +46,6 @@ jobs:
       DJANGO_DB: sqlite
 
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -103,8 +101,6 @@ jobs:
         ports:
           - 5432:5432
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -147,8 +143,6 @@ jobs:
       SENTRY_ENVIRONMENT: tests-windows-sqlite
       DJANGO_DB: sqlite
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Checkout
         uses: actions/checkout@v7
         with:

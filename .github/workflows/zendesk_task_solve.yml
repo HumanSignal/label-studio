@@ -12,8 +12,6 @@ jobs:
   close_issue:
     runs-on: ubuntu-latest
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - uses: actions/github-script@v8
         with:
           github-token: ${{ secrets.GIT_PAT_HEIDI }}

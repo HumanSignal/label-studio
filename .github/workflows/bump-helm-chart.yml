@@ -23,8 +23,6 @@ jobs:
     name: "Bump Helm Chart"
     runs-on: ubuntu-latest
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Configure git
         shell: bash
         run: |

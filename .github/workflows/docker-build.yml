@@ -93,8 +93,6 @@ jobs:
           - platform: linux/arm64
             runner: ubuntu-24.04-arm
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Prepare
         run: |
           platform=${{ matrix.platform }}

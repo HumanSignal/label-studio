@@ -27,8 +27,6 @@ jobs:
     if: github.repository_owner == 'HumanSignal'
     runs-on: ubuntu-latest
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Add Workflow link to chat ops command comment
         if: github.event.client_payload.github.payload.comment.id && github.event.client_payload.github.payload.repository.full_name
         uses: peter-evans/create-or-update-comment@v5

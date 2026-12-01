@@ -51,8 +51,6 @@ jobs:
       - promote_docker_image
     runs-on: ubuntu-latest
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Checkout Actions Hub
         uses: actions/checkout@v7
         with:
@@ -88,8 +86,6 @@ jobs:
     needs:
       - build-pypi
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Delete Release Candidate Assets
         uses: actions/github-script@v8
         env:
@@ -123,8 +119,6 @@ jobs:
     needs:
       - build-pypi
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: DispatchEvent
         uses: actions/github-script@v8
         with:
