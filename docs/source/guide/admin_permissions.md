@@ -33,6 +33,7 @@ Note the following:
 |------------|-------------------|---------|-------------|
 | **Invite members to organization** | Administrators, Managers | Administrator+ | Controls who can invite organization members at the project level (Managers) and the organization and project level (Administrators).<br><br>If enabled for Managers, they get the **Invite Members** action on the **Members** page of a project. Invited members are added to the organization and automatically added to the project. Managers can only invite users to projects that they created or have been invited to. This permission does not give Managers access to the **Organization** page.<br><br>**On-prem:** If you haven't configured an email server, this setting controls who can generate an invite link. |
 | **Assign same-level roles** | Administrators, Managers | Manager+ | Controls whether a role can invite or create members with the same role as their own. When unchecked, they can only assign roles below their own level. |
+| **Act as a lower role** | Administrators, Managers | Manager+ | Controls who can [act as a different role](act_as_role) to see what a lower role experiences. Members can only act as roles below their own, and their real role never changes.<br><br>If you turn it off for a role, members of that role can no longer start acting as another role, and those who are currently acting return to their own role. |
 
 ## Integrations & APIs
 

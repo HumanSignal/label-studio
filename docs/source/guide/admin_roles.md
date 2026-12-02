@@ -17,6 +17,7 @@ Your user role determines your level of access to actions and information in Lab
 
 * Access for Annotators, Reviewers, and Managers is restricted based on which projects and workspaces they have access to. For more information, see [Project setup](setup_project). 
 * Owners can further restrict permissions within their organization using the [Permissions page](admin_permissions). 
+* Owners, Administrators, and Managers can temporarily act as a lower role to see what that role experiences, without changing anyone's actual role. For more information, see [Act as a different role](act_as_role).
 
 ## Roles in Label Studio Enterprise
 
@@ -67,6 +68,14 @@ For information on how to assign users to roles, see [Manage user accounts](admi
     <td></td>
     <td></td>
     <td style="text-align:center">✅</td>
+    <td style="text-align:center">✅</td>
+  </tr>
+  <tr>
+    <td>Act as a lower role</td>
+    <td></td>
+    <td></td>
+    <td style="text-align:center">[^7]</td>
+    <td style="text-align:center">[^7]</td>
     <td style="text-align:center">✅</td>
   </tr>
   <tr>
@@ -301,3 +310,4 @@ For information on how to assign users to roles, see [Manage user accounts](admi
 [^4]: For their own work/history
 [^5]: Configurable in the [Permissions page](admin_permissions). Default: on for Manager, Administrator, and Owner. See [Courses permissions and availability](courses_permissions).
 [^6]: Off for every role, including Owner, until an Owner turns it on. Courses required by a project are always available to the members who must take them, regardless of this setting. See [Courses permissions and availability](courses_permissions).
+[^7]: Configurable in the [Permissions page](admin_permissions). Default: on for Manager, Administrator, and Owner. Each role can only act as roles below its own. See [Act as a different role](act_as_role).
