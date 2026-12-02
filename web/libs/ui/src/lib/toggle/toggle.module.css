@@ -26,6 +26,7 @@
     width: 100%;
     height: 100%;
     position: absolute;
+    cursor: inherit;
   }
 
   &__indicator {
@@ -91,4 +92,69 @@
     transition: none;
     background-color: var(--color-neutral-border);
   }
+}
+
+.toggle_invalid .toggle__indicator {
+  box-shadow: 0 0 0 1px var(--color-negative-border);
+}
+
+/* The same label as Checkbox: full-strength text at the body size, a tight gap to the switch. */
+/* One label size for every control: the same as a field's label. */
+.toggle_label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-tight);
+  color: var(--color-neutral-content);
+  font-size: var(--font-size-label-small);
+  line-height: var(--line-height-label-small);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+
+  /* Off the text baseline: the knob changes size when toggled, which moved the baseline and the line height. */
+  vertical-align: top;
+
+  &:has(:disabled) {
+    cursor: not-allowed;
+  }
+}
+
+.toggle__text {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--spacing-tightest);
+}
+
+.toggle__title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-tighter);
+}
+
+/* With a description the switch stays at the top, level with the title, however long the description is: the title
+   takes the switch's height (24px and its border) and centres in it. */
+.toggle_label:has(.toggle__description) {
+  align-items: flex-start;
+
+  & .toggle__title {
+    min-height: calc(24px + 2px);
+  }
+}
+
+.toggle__info {
+  display: inline-flex;
+  color: var(--color-neutral-content-subtlest);
+}
+
+.toggle__description {
+  color: var(--color-neutral-content-subtler);
+  font-weight: var(--font-weight-regular);
+  font-size: var(--font-size-body-small);
+  line-height: var(--line-height-body-small);
+}
+
+/* Label first, toggle at the right edge of the row. */
+.toggle_alignEnd {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
 }

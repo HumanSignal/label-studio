@@ -8,7 +8,7 @@ on:
 jobs:
   calculate-version:
     name: "Calculate Version"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     if: github.repository_owner == 'HumanSignal'
     outputs:
       version: ${{ steps.set-nightly-version.outputs.version }}
@@ -23,7 +23,7 @@ jobs:
 
   create-nightly-release:
     name: "Create Nightly Release"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     if: github.repository_owner == 'HumanSignal'
     needs: calculate-version
     outputs:
@@ -31,7 +31,7 @@ jobs:
     steps:
       - name: Get previous nightly release
         id: previous-nightly
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         with:
           github-token: ${{ secrets.GIT_PAT }}
           script: |
@@ -61,7 +61,7 @@ jobs:
             }
 
       - name: Generate Changelog
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         with:
           github-token: ${{ secrets.GIT_PAT }}
           script: |
@@ -103,7 +103,7 @@ jobs:
 
       - name: Create Nightly Release
         id: create_release
-        uses: softprops/action-gh-release@v2.6.1
+        uses: softprops/action-gh-release@v3.0.4
         with:
           token: ${{ secrets.GIT_PAT }}
           body_path: ${{ github.workspace }}-CHANGELOG.txt
@@ -134,12 +134,12 @@ jobs:
       needs:
         - build-pypi
         - create-nightly-release
-      runs-on: ubuntu-latest
+      runs-on: ubuntu-slim
       if: failure()
       steps:
         - name: Send Notification to Slack
           id: slack_notify_ops_release
-          uses: slackapi/slack-github-action@v3.0
+          uses: slackapi/slack-github-action@v4.1
           with:
             method: chat.postMessage
             token: ${{ secrets.SLACK_LSE_BOT_TOKEN }}

@@ -8,6 +8,9 @@ on:
         required: true
         type: string
 
+permissions:
+  contents: read
+
 env:
   NODE: "22"
   FRONTEND_MONOREPO_DIR: "web"
@@ -15,11 +18,9 @@ env:
 jobs:
   build-editor:
     name: "Build editor"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Configure git
         shell: bash
         run: |
@@ -28,9 +29,10 @@ jobs:
           git config --global user.email 'robot-ci-heartex@users.noreply.github.com'
 
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.head_sha }}
+          persist-credentials: false
 
       - name: Setup frontend environment
         uses: ./.github/actions/setup-frontend-environment
@@ -38,19 +40,9 @@ jobs:
           node-version: "${{ env.NODE }}"
           directory: "${{ env.FRONTEND_MONOREPO_DIR }}"
 
-      # Nx cache is restored/saved here. With Nx's db cache, artifacts from other runners are not used
-      # (machine ID mismatch). For shared CI cache, use Nx Cloud (Nx Replay) instead.
-      - name: Cache Nx
-        uses: actions/cache@v5
-        with:
-          path: ${{ env.FRONTEND_MONOREPO_DIR }}/.nx/cache
-          key: nx-v2-lsf-${{ runner.os }}-${{ env.NODE }}-${{ hashFiles('web/package.json', 'web/yarn.lock') }}
-          restore-keys: |
-            nx-v2-lsf-${{ runner.os }}-${{ env.NODE }}-
-
       - name: Build editor (production)
         working-directory: ${{ env.FRONTEND_MONOREPO_DIR }}
-        run: BABEL_ENV=test MODE=standalone yarn nx run editor:build:production
+        run: bun run lsf:build
 
       - name: Upload editor build
         uses: actions/upload-artifact@v7
@@ -60,12 +52,13 @@ jobs:
 
   prepare-chunks:
     name: "Prepare Cypress chunks"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.head_sha }}
+          persist-credentials: false
 
       - name: Setup frontend environment
         uses: ./.github/actions/setup-frontend-environment
@@ -87,14 +80,12 @@ jobs:
   cypress:
     name: "Cypress (${{ matrix.chunk }})"
     needs: [build-editor, prepare-chunks]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.prepare-chunks.outputs.matrix) }}
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Configure git
         shell: bash
         run: |
@@ -103,9 +94,10 @@ jobs:
           git config --global user.email 'robot-ci-heartex@users.noreply.github.com'
 
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.head_sha }}
+          persist-credentials: false
 
       - name: Setup frontend environment
         uses: ./.github/actions/setup-frontend-environment
@@ -114,11 +106,11 @@ jobs:
           directory: "${{ env.FRONTEND_MONOREPO_DIR }}"
 
       - name: Cache Cypress binary
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cypress-binary
         with:
           path: ~/.cache/Cypress
-          key: cypress-${{ runner.os }}-${{ hashFiles('web/yarn.lock') }}
+          key: cypress-${{ runner.os }}-${{ hashFiles('web/bun.lock') }}
 
       - name: Install Cypress binary
         if: steps.cypress-binary.outputs.cache-hit != 'true'
@@ -138,8 +130,8 @@ jobs:
           echo "Build output:"
           ls -la dist/libs/editor/
           test -f dist/libs/editor/index.html || (echo "Missing index.html" && exit 1)
-          # Ensure CSS is present (webpack emits main.css or similar)
-          if ! find dist/libs/editor -maxdepth 1 -name "*.css" -print -quit | grep -q .; then
+          # Ensure CSS is present (vite emits hashed CSS under assets/)
+          if ! find dist/libs/editor -name "*.css" -print -quit | grep -q .; then
             echo "No CSS file in build - styles may not load. Contents:"
             ls dist/libs/editor/
             exit 1
@@ -152,7 +144,8 @@ jobs:
         working-directory: ${{ env.FRONTEND_MONOREPO_DIR }}
         run: |
           set -xeuo pipefail
-          npx serve dist/libs/editor -l 3000 &
+          # Bun static server with HTTP byte-range support (needed for audio/video seeking in Chromium)
+          bun libs/editor/server.mjs &
           pid=$!
           echo "pid=${pid}" >> $GITHUB_OUTPUT
           while ! curl -s -o /dev/null -L "http://localhost:3000"; do
@@ -172,20 +165,9 @@ jobs:
 
       - name: Run Cypress (chunk ${{ matrix.chunk }})
         working-directory: ${{ env.FRONTEND_MONOREPO_DIR }}
-        run: COLLECT_COVERAGE=1 npx nx run editor:integration -- --spec "${{ matrix.specs }}"
-
-      - name: Upload coverage chunk
-        if: always()
-        working-directory: ${{ env.FRONTEND_MONOREPO_DIR }}
-        run: |
-          mkdir -p coverage-chunks
-          cp libs/editor/.nyc_output/out.json coverage-chunks/${{ matrix.chunk }}.json 2>/dev/null || touch coverage-chunks/${{ matrix.chunk }}.json
-      - name: Upload coverage artifact
-        uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: cypress-coverage-${{ matrix.chunk }}
-          path: ${{ env.FRONTEND_MONOREPO_DIR }}/coverage-chunks/${{ matrix.chunk }}.json
+        env:
+          SPECS: ${{ matrix.specs }}
+        run: bun run lsf:integration --spec "${SPECS}"
 
       - name: Upload test results and screenshots
         uses: actions/upload-artifact@v7
@@ -193,62 +175,12 @@ jobs:
         with:
           name: cypress-output-${{ matrix.chunk }}
           path: |
-            ${{ env.FRONTEND_MONOREPO_DIR }}/dist/cypress/libs/frontend-test/src/screenshots
-            ${{ env.FRONTEND_MONOREPO_DIR }}/dist/cypress/libs/frontend-test/src/videos
+            ${{ env.FRONTEND_MONOREPO_DIR }}/libs/editor/output/screenshots
+            ${{ env.FRONTEND_MONOREPO_DIR }}/libs/editor/output/video
 
       - name: Kill server
         if: always()
         continue-on-error: true
-        run: kill -9 "${{ steps.run-server.outputs.pid }}" 2>/dev/null || true
-
-  merge-coverage:
-    name: "Merge coverage and upload to Codecov"
-    needs: cypress
-    runs-on: ubuntu-latest
-    if: always() && needs.cypress.result != 'failure'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ inputs.head_sha }}
-
-      - name: Setup frontend environment
-        uses: ./.github/actions/setup-frontend-environment
-        with:
-          node-version: "${{ env.NODE }}"
-          directory: "${{ env.FRONTEND_MONOREPO_DIR }}"
-
-      # Download to workspace root so artifact paths like web/coverage-chunks/core.json
-      # extract to web/coverage-chunks/ (merge step runs with working-directory: web).
-      - name: Download all coverage chunks
-        uses: actions/download-artifact@v8
-        with:
-          pattern: cypress-coverage-*
-          path: .
-          merge-multiple: true
-
-      # If artifacts flattened to workspace root (chunk_*.json), place them in web/coverage-chunks
-      - name: Ensure coverage chunks in expected dir
-        run: |
-          mkdir -p ${{ env.FRONTEND_MONOREPO_DIR }}/coverage-chunks
-          for f in chunk_*.json; do
-            [ -f "$f" ] && mv "$f" ${{ env.FRONTEND_MONOREPO_DIR }}/coverage-chunks/
-          done
-
-      - name: Merge coverage
-        working-directory: ${{ env.FRONTEND_MONOREPO_DIR }}
-        run: |
-          mkdir -p libs/editor/.nyc_output
-          node scripts/merge-cypress-coverage.js --chunks-dir coverage-chunks --out libs/editor/.nyc_output/out.json
-
-      - name: Upload coverage to Codecov
-        if: github.event.pull_request.head.repo.fork == false && github.event.pull_request.user.login != 'dependabot[bot]'
-        uses: codecov/codecov-action@v5
-        with:
-          name: lsf-integration
-          flags: lsf-integration
-          files: ${{ env.FRONTEND_MONOREPO_DIR }}/libs/editor/.nyc_output/out.json
-          token: ${{ secrets.CODECOV_TOKEN }}
-          verbose: true
-          fail_ci_if_error: false
-
+        env:
+          SERVER_PID: ${{ steps.run-server.outputs.pid }}
+        run: kill -9 "${SERVER_PID}" 2>/dev/null || true

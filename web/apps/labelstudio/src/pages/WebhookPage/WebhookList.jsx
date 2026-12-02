@@ -1,18 +1,19 @@
 import { IconCross, IconExternal, IconPencil, IconWebhook } from "@humansignal/icons";
-import { Button, EmptyState, SimpleCard, Typography } from "@humansignal/ui";
+import { Button, Card, ConfirmDialog, EmptyState, Typography } from "@humansignal/ui";
 import clsx from "clsx";
 import { format } from "date-fns";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { Toggle } from "../../components/Form";
 import { useAPI } from "../../providers/ApiProvider";
-import { WebhookDeleteModal } from "./WebhookDeleteModal";
 import { ABILITY, useAuth } from "@humansignal/core/providers/AuthProvider";
 
 const WebhookListItem = ({ webhook, onSelectActive, onActiveChange, onDelete, canChangeWebhooks }) => {
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+
   return (
     <li
       className={clsx(
-        "flex justify-between items-center p-2 text-base border border-neutral-border rounded-lg group",
+        "flex justify-between items-center p-tight text-base border border-neutral-border rounded-lg group",
         canChangeWebhooks && "hover:bg-neutral-surface",
       )}
     >
@@ -28,7 +29,7 @@ const WebhookListItem = ({ webhook, onSelectActive, onActiveChange, onDelete, ca
           </div>
           <div
             className={clsx(
-              "max-w-[370px] overflow-hidden text-ellipsis font-medium ml-2",
+              "max-w-[370px] overflow-hidden text-ellipsis font-medium ml-tight",
               canChangeWebhooks && "cursor-pointer",
             )}
             onClick={canChangeWebhooks ? () => onSelectActive(webhook.id) : undefined}
@@ -36,29 +37,31 @@ const WebhookListItem = ({ webhook, onSelectActive, onActiveChange, onDelete, ca
             {webhook.url}
           </div>
         </div>
-        <div className="text-neutral-content-subtler text-sm mt-1">
+        <div className="text-neutral-content-subtler text-sm mt-tighter">
           Created {format(new Date(webhook.created_at), "dd MMM yyyy, HH:mm")}
         </div>
       </div>
       {canChangeWebhooks && (
-        <div className="hidden group-hover:flex gap-2">
+        <div className="hidden group-hover:flex gap-tight">
           <Button variant="primary" look="outlined" onClick={() => onSelectActive(webhook.id)} icon={<IconPencil />}>
             Edit
           </Button>
-          <Button
-            variant="negative"
-            look="outlined"
-            onClick={() =>
-              WebhookDeleteModal({
-                onDelete,
-              })
-            }
-            icon={<IconCross />}
-          >
+          <Button variant="negative" look="outlined" onClick={() => setConfirmDeleteOpen(true)} icon={<IconCross />}>
             Delete
           </Button>
         </div>
       )}
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onOpenChange={setConfirmDeleteOpen}
+        title="Delete"
+        okText="Delete Webhook"
+        buttonLook="negative"
+        onOk={onDelete}
+        dataTestId="webhook-delete-modal"
+      >
+        Are you sure you want to delete the webhook? This action cannot be undone.
+      </ConfirmDialog>
     </li>
   );
 };
@@ -99,7 +102,7 @@ const WebhookList = ({ onSelectActive, onAddWebhook, webhooks, fetchWebhooks }) 
       </header>
       <div className="w-full">
         {webhooks.length === 0 ? (
-          <SimpleCard title="" className="bg-primary-background border-primary-border-subtler p-base">
+          <Card size="compact" title="" className="bg-primary-background border-primary-border-subtler p-base">
             <EmptyState
               size="medium"
               variant="primary"
@@ -124,7 +127,7 @@ const WebhookList = ({ onSelectActive, onAddWebhook, webhooks, fetchWebhooks }) 
                       href="https://docs.humansignal.com/guide/webhooks.html"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 hover:underline"
+                      className="inline-flex items-center gap-tighter hover:underline"
                       aria-label="Learn more about webhooks (opens in new window)"
                     >
                       Learn more
@@ -134,9 +137,9 @@ const WebhookList = ({ onSelectActive, onAddWebhook, webhooks, fetchWebhooks }) 
                 )
               }
             />
-          </SimpleCard>
+          </Card>
         ) : (
-          <ul className="space-y-4 mt-wide">
+          <ul className="space-y-base mt-wide">
             {webhooks.map((obj) => (
               <WebhookListItem
                 key={obj.id}

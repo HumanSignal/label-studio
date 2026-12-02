@@ -11,6 +11,8 @@ type LabelProps = PropsWithChildren<{
   style?: React.CSSProperties;
   simple?: boolean;
   flat?: boolean;
+  /** Medium-weight text; the description keeps the regular weight. */
+  bold?: boolean;
 }>;
 
 export const Label = ({
@@ -24,6 +26,7 @@ export const Label = ({
   style: inlineStyle,
   simple,
   flat,
+  bold,
 }: LabelProps) => {
   const TagName = simple ? "div" : "label";
 
@@ -35,6 +38,7 @@ export const Label = ({
         [styles.label_size_small]: size === "small",
         [styles.label_size_large]: size === "large",
         [styles.label_flat]: flat,
+        [styles.label_bold]: bold,
         [styles.label_placement_left]: placement === "left",
         [styles.label_placement_right]: placement === "right",
         [styles.label_withDescription]: !!description,

@@ -1,17 +1,19 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { cnm, IconChevronDown, Skeleton } from "@humansignal/ui";
+import { cnm, Skeleton } from "@humansignal/ui";
+import { IconChevronDown } from "@humansignal/icons";
 import type { Header } from "@tanstack/react-table";
 import { useQuery } from "@tanstack/react-query";
 import type { RawResult } from "../../stores/types";
 import { Chip } from "./Chip";
 import type { AnnotationSummary, ControlTag } from "./types";
 import { getLabelCounts } from "./utils";
-import { isActive, FF_FIT_720_LAZY_LOAD_ANNOTATIONS } from "@humansignal/core/lib/utils/feature-flags";
 
 import styles from "./TaskSummary.module.css";
 
-type DistributionData = {
+export type DistributionData = {
   total_annotations: number;
+  /** Overall task agreement in percent (0–100), when the backend provides it (e.g. precomputed_agreement). */
+  agreement?: number | null;
   distributions: Record<
     string,
     {
@@ -23,17 +25,18 @@ type DistributionData = {
   >;
 };
 
-const fetchDistribution = async (taskId: number | string): Promise<DistributionData> => {
+/** Shared with Task Summary headline so React Query dedupes with the distribution row. */
+export async function fetchTaskAgreementDistribution(taskId: number | string): Promise<DistributionData> {
   const response = await fetch(`/api/tasks/${taskId}/agreement/`);
   if (!response.ok) {
     throw new Error("Failed to load distribution");
   }
   return response.json();
-};
+}
 
 /** Wrapper to prevent caching lexical scopes in React Query */
 const fetchTaskAgreement = async ({ queryKey }: any): Promise<DistributionData> => {
-  return fetchDistribution(queryKey[1] as string | number);
+  return fetchTaskAgreementDistribution(queryKey[1] as string | number);
 };
 
 const resultValue = (result: RawResult) => {
@@ -202,7 +205,7 @@ export const AggregationCell = ({
 };
 
 const DistributionSkeleton = () => (
-  <div className="flex items-center gap-2">
+  <div className="flex items-center gap-tight">
     <Skeleton className="h-5 w-16 rounded-small" />
     <Skeleton className="h-5 w-12 rounded-small" />
   </div>
@@ -287,28 +290,31 @@ export const AggregationTableRow = ({
   headers,
   controls,
   annotations,
+  aggregationContentKey,
   taskId,
 }: {
   headers: Header<AnnotationSummary, unknown>[];
   controls: ControlTag[];
   annotations: AnnotationSummary[];
+  /** Content signature from parent — avoids layout effect on every new `annotations` array reference. */
+  aggregationContentKey: string;
   taskId?: number | string;
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [hasOverflow, setHasOverflow] = useState(false);
   const rowRef = useRef<HTMLTableRowElement>(null);
 
-  // For non-lazy loading mode, compute from annotations as before
-  const useApiData = isActive(FF_FIT_720_LAZY_LOAD_ANNOTATIONS) && taskId;
+  // Without a task id, compute from annotations instead
+  const useApiData = !!taskId;
 
   const {
     data: distributionData,
-    isLoading,
+    isFetching,
     error,
   } = useQuery({
     queryKey: ["task-agreement", taskId],
     queryFn: fetchTaskAgreement,
-    enabled: useApiData && !!taskId,
+    enabled: useApiData,
     staleTime: 30000, // Consider data fresh for 30 seconds
     cacheTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
   });
@@ -317,13 +323,16 @@ export const AggregationTableRow = ({
     if (!rowRef.current) return;
 
     const tr = rowRef.current;
-    const hasOverflowingCells = [...tr.childNodes].some((td) => {
-      const node = td as HTMLElement;
-      return node.firstChild && (node.firstChild as HTMLElement).scrollHeight > tr.scrollHeight;
+    // Skip the first column: it switches between a plain label and a <button> when hasOverflow
+    // changes, which alters row height and can flip overflow on every layout → infinite updates.
+    const dataCells = [...tr.childNodes].slice(1) as HTMLElement[];
+    const hasOverflowingCells = dataCells.some((td) => {
+      const node = td.firstChild as HTMLElement | null;
+      return node && node.scrollHeight > tr.scrollHeight;
     });
 
-    setHasOverflow(hasOverflowingCells);
-  }, [annotations, controls, distributionData]);
+    setHasOverflow((prev) => (prev === hasOverflowingCells ? prev : hasOverflowingCells));
+  }, [aggregationContentKey, controls, distributionData, isFetching]);
 
   return (
     <tr ref={rowRef} className={cnm("relative z-2", styles["aggregation-row"])}>
@@ -332,7 +341,7 @@ export const AggregationTableRow = ({
           <td
             key={header.id}
             className={cnm(
-              "px-4 py-2.5 overflow-hidden border-r border-r-neutral-border border-l border-y-2 border-neutral-border-bold bg-neutral-background",
+              "px-base py-2.5 overflow-hidden border-r border-r-neutral-border border-l border-y-2 border-neutral-border-bold bg-neutral-background",
               "sticky left-0 z-20",
             )}
             style={{ width: header.getSize() }}
@@ -342,7 +351,7 @@ export const AggregationTableRow = ({
                 <button
                   type="button"
                   onClick={() => setIsExpanded(!isExpanded)}
-                  className="flex items-center gap-2 font-semibold text-neutral-content hover:text-neutral-content transition-colors cursor-pointer"
+                  className="flex items-center gap-tight font-semibold text-neutral-content hover:text-neutral-content transition-colors cursor-pointer"
                 >
                   <IconChevronDown size={16} className={cnm("transition-transform", isExpanded && "rotate-180")} />
                   Distribution
@@ -351,20 +360,22 @@ export const AggregationTableRow = ({
                 <span className="font-semibold text-neutral-content">Distribution</span>
               )}
               {/* Show total count from API */}
-              {useApiData && distributionData && (
+              {useApiData && isFetching ? (
+                <Skeleton className="h-3.5 w-36 rounded-small mt-tightest" />
+              ) : useApiData && distributionData ? (
                 <span className="text-xs text-neutral-content-subtle">
                   {distributionData.total_annotations} annotations
                 </span>
-              )}
+              ) : null}
             </div>
           </td>
         ) : (
           <td
             key={header.id}
-            className="px-4 py-2.5 overflow-hidden border-y-2 border-neutral-border-bold"
+            className="px-base py-2.5 overflow-hidden border-y-2 border-neutral-border-bold"
             style={{ width: header.getSize() }}
           >
-            {useApiData && isLoading ? (
+            {useApiData && isFetching ? (
               <DistributionSkeleton />
             ) : useApiData && error ? (
               <span className="text-neutral-content-subtler text-xs italic">Failed to load</span>

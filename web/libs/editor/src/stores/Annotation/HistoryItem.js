@@ -34,6 +34,11 @@ export const HistoryItem = types
        * True when this item was returned as a stub (no result); frontend hydrates on click (FIT-720).
        */
       is_stub: types.optional(types.boolean, false),
+
+      /**
+       * 2-char code of the role the user was acting as when the entry was made (null for normal work).
+       */
+      acting_role: types.optional(types.maybeNull(types.string), null),
     }),
   )
   .preProcessSnapshot((snapshot) => {
@@ -45,6 +50,7 @@ export const HistoryItem = types
       createdDate: snapshot.created_at,
       actionType: snapshot.action ?? snapshot.action_type ?? snapshot.actionType,
       is_stub: snapshot.is_stub ?? false,
+      acting_role: snapshot.acting_role ?? null,
       readonly: true,
       editable: false,
     };

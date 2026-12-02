@@ -5,7 +5,7 @@ import BaseTool from "./Base";
 import ToolMixin from "../mixins/Tool";
 import { clamp, findClosestParent } from "../utils/utilities";
 import { DrawingTool } from "../mixins/DrawingTool";
-import { IconEraserTool } from "@humansignal/icons";
+import { EraserIcon } from "@humansignal/icons";
 import { Tool } from "../components/Toolbar/Tool";
 import { Range } from "../common/Range/Range";
 import { BrushCursorMixin } from "./Brush";
@@ -63,7 +63,7 @@ const _Tool = types
       return () => <ToolView item={self} />;
     },
     get iconComponent() {
-      return IconEraserTool;
+      return EraserIcon;
     },
     get controls() {
       return [
@@ -153,6 +153,7 @@ const _Tool = types
         if (!brush) return;
 
         if (brush && brush.type === "brushregion") {
+          if (brush.isReadOnly() || brush.hidden) return;
           self.mode = "drawing";
           brush.beginPath({
             type: "eraser",

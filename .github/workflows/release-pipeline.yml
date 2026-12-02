@@ -49,12 +49,10 @@ jobs:
     name: "Set Jira fix version"
     needs:
       - promote_docker_image
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Checkout Actions Hub
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           token: ${{ secrets.GIT_PAT }}
           repository: HumanSignal/actions-hub
@@ -84,14 +82,12 @@ jobs:
 
   delete-rc-assets:
     name: "Delete Release Candidate Assets"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     needs:
       - build-pypi
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Delete Release Candidate Assets
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         env:
           RELEASE_ID: "${{ inputs.release_id || github.event.release.id }}"
         with:
@@ -119,14 +115,12 @@ jobs:
 
   update-homebrew-tap:
     name: "Update Homebrew Tap"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     needs:
       - build-pypi
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: DispatchEvent
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         with:
           github-token: ${{ secrets.GIT_PAT }}
           script: |
@@ -162,12 +156,12 @@ jobs:
       - delete-rc-assets
       - update-homebrew-tap
       - update-helm-chart
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     if: failure()
     steps:
       - name: Send Notification to Slack
         id: slack_notify_ops_release
-        uses: slackapi/slack-github-action@v3.0
+        uses: slackapi/slack-github-action@v4.1
         with:
           method: chat.postMessage
           token: ${{ secrets.SLACK_LSE_BOT_TOKEN }}

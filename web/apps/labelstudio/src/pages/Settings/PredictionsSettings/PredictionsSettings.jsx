@@ -1,12 +1,14 @@
 import { useCallback, useContext, useEffect, useState } from "react";
 import { Divider } from "../../../components/Divider/Divider";
-import { EmptyState, SimpleCard } from "@humansignal/ui";
-import { IconPredictions, Typography, IconExternal } from "@humansignal/ui";
+import { EmptyState, Card } from "@humansignal/ui";
+import { Typography } from "@humansignal/ui";
+import { IconExternal, IconPredictions } from "@humansignal/icons";
 import { useUpdatePageTitle, createTitleFromSegments } from "@humansignal/core";
 import { useAPI } from "../../../providers/ApiProvider";
 import { ProjectContext } from "../../../providers/ProjectProvider";
 import { Spinner } from "../../../components/Spinner/Spinner";
 import { PredictionsList } from "./PredictionsList";
+import { ImportPredictionsExample } from "./ImportPredictionsExample";
 
 export const PredictionsSettings = () => {
   const api = useAPI();
@@ -51,18 +53,13 @@ export const PredictionsSettings = () => {
               Predictions List
             </Typography>
             <Typography size="small" className="text-neutral-content-subtler mt-base mb-wider">
-              List of predictions available in the project. Each card is associated with a separate model version. To
-              learn about how to import predictions,{" "}
-              <a href="https://labelstud.io/guide/predictions.html" target="_blank" rel="noreferrer">
-                see&nbsp;the&nbsp;documentation
-              </a>
-              .
+              List of predictions available in the project. Each card is associated with a separate model version.
             </Typography>
           </>
         )}
 
         {loaded && versions.length === 0 && (
-          <SimpleCard title="" className="bg-primary-background border-primary-border-subtler p-base">
+          <Card size="compact" title="" className="bg-primary-background border-primary-border-subtler p-base">
             <EmptyState
               size="medium"
               variant="primary"
@@ -78,7 +75,7 @@ export const PredictionsSettings = () => {
                       rel="noopener noreferrer"
                       data-testid="predictions-help-link"
                       aria-label="Learn more about predictions (opens in new window)"
-                      className="inline-flex items-center gap-1 hover:underline"
+                      className="inline-flex items-center gap-tighter hover:underline"
                     >
                       Learn more
                       <IconExternal width={16} height={16} />
@@ -87,10 +84,12 @@ export const PredictionsSettings = () => {
                 )
               }
             />
-          </SimpleCard>
+          </Card>
         )}
 
         <PredictionsList project={project} versions={versions} fetchVersions={fetchVersions} />
+
+        <ImportPredictionsExample />
 
         <Divider height={32} />
       </div>

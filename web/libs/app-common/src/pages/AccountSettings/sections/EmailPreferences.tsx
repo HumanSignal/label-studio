@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Checkbox, Spinner } from "@humansignal/ui";
 import { useAuth } from "@humansignal/core/providers/AuthProvider";
-import { ff, useAPI } from "@humansignal/core";
+import { useAPI } from "@humansignal/core";
 
 /**
  * FIXME: This is legacy imports. We're not supposed to use such statements
@@ -20,7 +20,7 @@ const NotificationCheckbox = ({ id, label, checked, onToggle }: NotificationChec
   const [isLoading, setIsLoading] = useState(false);
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-tight">
       <Checkbox checked={checked} disabled={isLoading} onChange={(e) => onToggle(e, id, setIsLoading)}>
         {label}
       </Checkbox>
@@ -30,8 +30,7 @@ const NotificationCheckbox = ({ id, label, checked, onToggle }: NotificationChec
 };
 
 export const EmailPreferences = () => {
-  const isEnterpriseEmailNotificationsEnabled =
-    ff.isActive(ff.FF_ENTERPRISE_EMAIL_NOTIFICATIONS) && window.APP_SETTINGS?.billing?.enterprise;
+  const isEnterpriseEmailNotificationsEnabled = window.APP_SETTINGS?.billing?.enterprise;
   const config = useConfig();
   const { user, refetch } = useAuth();
   const api = useAPI();
@@ -73,7 +72,7 @@ export const EmailPreferences = () => {
   }, []);
 
   return (
-    <div id="email-preferences" className="flex flex-col gap-4">
+    <div id="email-preferences" className="flex flex-col gap-base">
       <NotificationCheckbox
         id="allow_newsletters"
         label={message}
