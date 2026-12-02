@@ -45,6 +45,7 @@
 
   &:hover:not(.isDisabled) {
     border: 1px solid var(--color-neutral-border-bold);
+    background: var(--color-primary-emphasis-subtle);
   }
 
   /* Same focus rule as the text fields: darker border on any focus, outline only after keyboard focus. */
@@ -77,7 +78,9 @@
     outline-color: var(--color-negative-focus-outline);
   }
 
-  &.isOpen {
+  /* `:hover` repeats here so the hover fill above (higher specificity) never replaces the open state. */
+  &.isOpen,
+  &.isOpen:hover {
     border: 1px solid var(--color-neutral-border-bold);
     background: var(--color-neutral-surface-active);
     box-shadow: var(--shadow-input-inset);
