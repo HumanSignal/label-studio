@@ -386,8 +386,14 @@ class Task(TaskMixin, FsmHistoryStateModel):
             except (ModuleNotFoundError, ImportError):
                 return
 
-            agreement = get_task_agreement(self)
-            if agreement is not None and agreement < self.project.lse_project.agreement_threshold:
+            dimension_rule_for = load_func(settings.LOW_AGREEMENT_BY_DIMENSION)
+            dimension_rule = dimension_rule_for(self.project) if dimension_rule_for else None
+            if dimension_rule:
+                is_low = dimension_rule.is_low(self)
+            else:
+                agreement = get_task_agreement(self)
+                is_low = agreement is not None and agreement < self.project.lse_project.agreement_threshold
+            if is_low:
                 return (
                     min(self.overlap + self.project.lse_project.max_additional_annotators_assignable, num + 1)
                     if num_locks == 0

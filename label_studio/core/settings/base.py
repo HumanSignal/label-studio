@@ -833,6 +833,8 @@ PROJECT_MIXIN = 'projects.mixins.ProjectMixin'
 TASK_MIXIN = 'tasks.mixins.TaskMixin'
 LSE_PROJECT = None
 GET_TASKS_AGREEMENT_QUERYSET = None
+# Enterprise: Low Agreement Resolution triggered by dimension scores (project -> rule or None)
+LOW_AGREEMENT_BY_DIMENSION = None
 SHOULD_ATTEMPT_GROUND_TRUTH_FIRST = None
 IS_USER_IN_GT_EVALUATION_WINDOW = None
 ANNOTATE_CURRENT_OVERLAP = None

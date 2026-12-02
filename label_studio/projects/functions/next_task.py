@@ -23,6 +23,8 @@ def _lso_should_attempt_gt_first(user: User, project: Project) -> bool:
 
 
 get_tasks_agreement_queryset = load_func(settings.GET_TASKS_AGREEMENT_QUERYSET)
+# Enterprise: the rule for projects whose Low Agreement Resolution triggers from dimension scores
+low_agreement_by_dimension = load_func(settings.LOW_AGREEMENT_BY_DIMENSION)
 should_attempt_ground_truth_first = (
     load_func(settings.SHOULD_ATTEMPT_GROUND_TRUTH_FIRST) or _lso_should_attempt_gt_first
 )
@@ -221,13 +223,20 @@ def get_not_solved_tasks_qs(
         if _is_low_agreement_resolution_active(project, user, assigned_flag):
             lse_project = project.lse_project
             qs = annotate_current_overlap(get_tasks_agreement_queryset(not_solved_tasks))
-
-            low_agreement_pred = Q(_agreement__lt=lse_project.agreement_threshold, is_labeled=True) | Q(
-                is_labeled=False
-            )
             capacity_pred = Q(
                 current_overlap__lt=F('overlap') + (lse_project.max_additional_annotators_assignable or 0)
             )
+
+            dimension_rule = low_agreement_by_dimension(project) if low_agreement_by_dimension else None
+            if dimension_rule:
+                # Low tasks are those with a candidate row, and only the fresh ones among the lowest are served
+                qs = dimension_rule.annotate_score(qs)
+                fresh_task_ids = dimension_rule.fresh_candidate_task_ids(qs.filter(capacity_pred), project)
+                low_agreement_pred = Q(pk__in=fresh_task_ids) | Q(is_labeled=False)
+            else:
+                low_agreement_pred = Q(_agreement__lt=lse_project.agreement_threshold, is_labeled=True) | Q(
+                    is_labeled=False
+                )
 
             if include_gt:
                 qs = _annotate_has_ground_truths(qs)
@@ -236,7 +245,9 @@ def get_not_solved_tasks_qs(
             else:
                 not_solved_tasks = qs.filter(low_agreement_pred & capacity_pred)
 
-            prioritized_on_agreement, not_solved_tasks = _prioritize_low_agreement_tasks(not_solved_tasks, lse_project)
+            prioritized_on_agreement, not_solved_tasks = _prioritize_low_agreement_tasks(
+                not_solved_tasks, lse_project, dimension_rule
+            )
 
         # otherwise, filtering out completed tasks is sufficient
         else:
@@ -290,9 +301,15 @@ def get_not_solved_tasks_qs(
     return not_solved_tasks, user_solved_tasks_array, queue_info, prioritized_on_agreement
 
 
-def _prioritize_low_agreement_tasks(tasks, lse_project):
+def _prioritize_low_agreement_tasks(tasks, lse_project, dimension_rule=None):
     # if there are any tasks with agreement below the threshold which are labeled, prioritize them over the rest
     # and return all tasks to be considered for sampling in order by least agreement
+    if dimension_rule:
+        # tasks keep only the fresh candidates; order by the candidate's lowest dimension score
+        if tasks.filter(_low_agreement_score__isnull=False, is_labeled=True).exists():
+            return True, tasks.order_by('-is_labeled', '_low_agreement_score')
+        return False, tasks
+
     prioritized_low_agreement = tasks.filter(_agreement__lt=lse_project.agreement_threshold, is_labeled=True)
 
     if prioritized_low_agreement.exists():

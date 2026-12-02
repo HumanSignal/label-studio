@@ -1377,6 +1377,11 @@ def annotated_completed_at_considering_agreement_threshold(queryset):
     ):
         return base_annotate_completed_at(queryset)
 
+    # Low Agreement Resolution triggering from dimensions: met when the task has no candidate row
+    low_agreement_by_dimension = load_func(settings.LOW_AGREEMENT_BY_DIMENSION)
+    dimension_rule = low_agreement_by_dimension(queryset.project) if low_agreement_by_dimension else None
+    agreement_met = dimension_rule.met_q() if dimension_rule else Q(_agreement__gte=agreement_threshold)
+
     queryset = get_tasks_agreement_queryset(queryset)
     max_additional_annotators_assignable = lse_project['max_additional_annotators_assignable']
 
@@ -1384,10 +1389,7 @@ def annotated_completed_at_considering_agreement_threshold(queryset):
         When(
             # If agreement_threshold is set, evaluate all conditions
             Q(is_labeled=True)
-            & (
-                Q(_agreement__gte=agreement_threshold)
-                | Q(annotator_count__gte=(F('overlap') + max_additional_annotators_assignable))
-            ),
+            & (agreement_met | Q(annotator_count__gte=(F('overlap') + max_additional_annotators_assignable))),
             # get_tasks_agreement_queryset already groups by task over the annotations join.
             then=newest_annotation_created_at_from_join(),
         ),
