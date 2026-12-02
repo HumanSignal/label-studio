@@ -11,6 +11,7 @@ const meta: Meta<typeof Pagination> = {
     pageSize: { control: "number" },
     totalItems: { control: "number" },
     label: { control: "text" },
+    size: { control: "inline-radio", options: ["medium", "small", "smaller"] },
     allowInput: { control: "boolean" },
     allowRewind: { control: "boolean" },
     disabled: { control: "boolean" },
@@ -157,4 +158,23 @@ export const Minimal: Story = {
     showLabel: false,
     showPageSize: false,
   },
+};
+
+export const Sizes: Story = {
+  render: (args) => (
+    <div className="flex flex-col gap-4">
+      {(["medium", "small", "smaller"] as const).map((size) => (
+        <Pagination
+          key={size}
+          {...args}
+          size={size}
+          currentPage={3}
+          totalPages={10}
+          pageSize={20}
+          totalItems={200}
+          label="Items"
+        />
+      ))}
+    </div>
+  ),
 };

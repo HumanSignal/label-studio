@@ -1,107 +1,89 @@
 .container {
-  @apply h-10 inline-flex items-center gap-0;
-
-  &.size-small {
-    @apply h-6;
-  }
-
-  &.size-large {
-    @apply h-12;
-  }
-
-  &.disabled {
-    @apply pointer-events-none opacity-50;
-  }
+  @apply inline-flex items-center gap-0;
 }
 
 .labels {
   @apply flex items-center gap-tight px-base;
 }
 
-.navigation {
-  @apply flex h-full items-center rounded-small border border-neutral-border bg-neutral-background;
-
-  .container.disabled & {
-    @apply pointer-events-none;
-  }
-}
-
-.divider {
-  @apply w-px h-[30px] bg-neutral-border;
-
-  .size-small & {
-    @apply h-5;
-  }
-}
-
 .bullet-divider {
   @apply px-2 text-neutral-content-subtler;
+}
 
-  .size-small & {
-    @apply px-1;
+/*
+ * The outer corners of the group use the small radius, like the field they sit beside. The group
+ * square-cuts the inner corners; a disabled button with a tooltip sits inside a span wrapper.
+ */
+.navigation > div > button:first-child,
+.navigation > div > span:first-child > button {
+  border-top-left-radius: var(--corner-radius-small);
+  border-bottom-left-radius: var(--corner-radius-small);
+}
+
+.navigation > div > button:last-child,
+.navigation > div > span:last-child > button {
+  border-top-right-radius: var(--corner-radius-small);
+  border-bottom-right-radius: var(--corner-radius-small);
+}
+
+/*
+ * The page field sits between two buttons inside a collapsed ButtonGroup, which only rounds and
+ * un-borders `button` elements. The slot lets the field overlap the previous button's right border
+ * so the group reads as one control. Selectors carry two classes to win over the single-class
+ * rules in input.module.css regardless of stylesheet order.
+ */
+.navigation .page-slot {
+  @apply relative -ml-px flex w-32 flex-none;
+
+  &:hover,
+  &:focus-within {
+    @apply z-10;
   }
 }
 
-.button {
-  @apply w-[37px] h-full;
-  @apply disabled:pointer-events-none disabled:opacity-50 p-0;
-
-  border-radius: 0;
-
-  .size-small & {
-    @apply w-6;
-  }
-
-  &.disabled {
-    @apply pointer-events-none text-neutral-content-subtlest;
-  }
-
-  &.button-first {
-    border-top-left-radius: calc(var(--corner-radius-small) - 1px);
-    border-bottom-left-radius: calc(var(--corner-radius-small) - 1px);
-  }
-
-  &.button-last {
-    border-top-right-radius: calc(var(--corner-radius-small) - 1px);
-    border-bottom-right-radius: calc(var(--corner-radius-small) - 1px);
-  }
+/* Read-only field: nothing to edit, so it ignores clicks and does not take focus. */
+.navigation .page-slot.page-slot-static {
+  @apply pointer-events-none;
 }
 
-.input {
-  @apply w-[100px] h-[38px] text-center flex items-center justify-center;
-  @apply border-x border-neutral-border bg-neutral-surface;
-  @apply my-[1px] text-neutral-content;
+/*
+ * Keyboard focus ring: it follows the element's own corners, which are square inside the group.
+ * A focused control takes the small radius on every corner and rises above its neighbours, so the
+ * ring matches the radius of a standalone button. `!important` beats ButtonGroup's collapsed
+ * corner rules, which out-specify any selector scoped to this component.
+ */
+.navigation > div > button:focus-visible,
+.navigation .page-slot .page-input[data-focus-visible] {
+  @apply relative z-10;
 
-  .size-small & {
-    @apply h-[30px] text-sm;
-  }
-
-  & input {
-    @apply w-full h-full border-none m-0 p-0 outline-none text-center;
-    @apply bg-transparent font-medium text-base leading-[19px] text-neutral-content;
-
-    .size-small & {
-      @apply text-sm leading-[15px];
-    }
-  }
+  border-radius: var(--corner-radius-small) !important;
 }
 
-.page-indicator {
-  @apply font-medium text-base leading-[19px] flex-1 select-none cursor-pointer;
+.navigation .page-slot .page-input {
+  @apply w-full justify-center rounded-none;
 
-  .size-small & {
-    @apply text-sm leading-[15px];
-  }
+  /* Symmetric padding so the content centers; the field's own start padding is larger than its end. */
+  padding-left: var(--field-padding-end);
+}
 
-  & span {
-    @apply font-normal opacity-40;
-  }
+/* Editing: the bare page number fills the field, centered. */
+.navigation .page-input .page-input-native {
+  @apply text-center;
+}
+
+/* Display: the number hugs its digits (width set inline) so "N of M" centers as one unit. */
+.navigation .page-input .page-input-display {
+  @apply flex-none text-center;
+}
+
+.page-total {
+  @apply select-none whitespace-nowrap font-normal text-neutral-content-subtler;
 }
 
 .page-size {
   @apply min-w-[170px] pl-4;
+}
 
-  .size-small & {
-    @apply min-w-[130px] pl-2;
-  }
+.navigation {
+  @apply inline-flex;
 }

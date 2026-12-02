@@ -4,6 +4,7 @@ export default defineManifest({
   name: "Pagination",
   tier: 1,
   category: "Navigation",
+  sizing: "control",
   exports: ["Pagination"],
   intent: ["Move through pages of a list"],
   use_when: "Page controls for lists and tables, with page size where the list supports it.",

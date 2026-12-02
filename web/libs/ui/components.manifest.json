@@ -775,6 +775,7 @@
       "name": "Pagination",
       "tier": 1,
       "category": "Navigation",
+      "sizing": "control",
       "exports": [
         "Pagination"
       ],
