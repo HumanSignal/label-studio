@@ -35,6 +35,11 @@ export interface AiChatToolActivityProps extends Omit<HTMLAttributes<HTMLDivElem
   defaultExpanded?: boolean;
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
+  /**
+   * Shows the busy loader even when no item is running (e.g. the agent is between tool calls).
+   * Defaults to "some item is running or pending".
+   */
+  busy?: boolean;
   /** Custom body replacing the default item list. */
   children?: ReactNode;
 }
@@ -98,6 +103,7 @@ export function AiChatToolActivity({
   defaultExpanded = false,
   expanded: controlledExpanded,
   onExpandedChange,
+  busy,
   children,
   className,
   ...rest
@@ -105,9 +111,16 @@ export function AiChatToolActivity({
   const [internalExpanded, setInternalExpanded] = useState(defaultExpanded);
   const isControlled = controlledExpanded !== undefined;
   const isExpanded = isControlled ? controlledExpanded : internalExpanded;
-  const isBusy = items.some((item) => isBusyStatus(item.status));
+  const hasBusyItem = items.some((item) => isBusyStatus(item.status));
+  const isBusy = busy ?? hasBusyItem;
+  // Nothing to list: the summary is a status line, not a disclosure, and never opens an empty panel.
+  const hasBody = children != null || items.length > 0;
+  const isOpen = isExpanded && hasBody;
+  // One throbber: on the header unless the open list shows a running row that carries its own.
+  const showHeaderBusyIcon = isBusy && !(isOpen && hasBusyItem);
 
   const setExpanded = (next: boolean) => {
+    if (!hasBody) return;
     if (!isControlled) {
       setInternalExpanded(next);
     }
@@ -119,23 +132,23 @@ export function AiChatToolActivity({
       <button
         type="button"
         className={styles.summary}
-        aria-expanded={isExpanded}
+        aria-expanded={hasBody ? isOpen : undefined}
         aria-busy={isBusy || undefined}
-        onClick={() => setExpanded(!isExpanded)}
+        onClick={() => setExpanded(!isOpen)}
       >
         <CaretDownIcon
           size={12}
           weight="bold"
-          className={cn(styles.chevron, !isExpanded && styles.chevronClosed)}
+          className={cn(styles.chevron, !isOpen && styles.chevronClosed)}
           aria-hidden
         />
-        {isBusy && !isExpanded ? <AiChatLoadingIcon animation="dots" className={styles.statusBusy} /> : null}
+        {showHeaderBusyIcon ? <AiChatLoadingIcon animation="dots" className={styles.statusBusy} /> : null}
         <Typography variant="label" size="small" as="span" className={styles.summaryLabel}>
           {summary}
         </Typography>
       </button>
 
-      {isExpanded ? (
+      {isOpen ? (
         <div className={styles.panel}>
           {children ?? (
             <ul className={styles.list}>
