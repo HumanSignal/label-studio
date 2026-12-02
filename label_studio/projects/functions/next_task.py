@@ -218,15 +218,8 @@ def get_not_solved_tasks_qs(
     if not assigned_flag:
         # low agreement strategy for auto-assigned annotators:
         # Include tasks that have been completed if their agreement is not at threshold
-        lse_project = getattr(project, 'lse_project', None)
-        if (
-            lse_project
-            and lse_project.agreement_threshold is not None
-            and get_tasks_agreement_queryset
-            and user.is_project_annotator(project)
-            # Once the project used up its extra annotations, it behaves as if it had no agreement threshold
-            and not lse_project.extra_annotations_cap_reached()
-        ):
+        if _is_low_agreement_resolution_active(project, user, assigned_flag):
+            lse_project = project.lse_project
             qs = annotate_current_overlap(get_tasks_agreement_queryset(not_solved_tasks))
 
             low_agreement_pred = Q(_agreement__lt=lse_project.agreement_threshold, is_labeled=True) | Q(
@@ -359,6 +352,44 @@ def get_next_task_without_dm_queue(
     return next_task, use_task_lock, queue_info
 
 
+def _is_low_agreement_resolution_active(project: Project, user: User, assigned_flag: Union[bool, None]) -> bool:
+    """Whether Low Agreement Resolution hands labeled tasks below the agreement threshold to this user."""
+    if assigned_flag:
+        return False
+    lse_project = getattr(project, 'lse_project', None)
+    return bool(
+        lse_project
+        and lse_project.agreement_threshold is not None
+        and get_tasks_agreement_queryset
+        and user.is_project_annotator(project)
+        # Once the project used up its extra annotations, it behaves as if it had no agreement threshold
+        and not lse_project.extra_annotations_cap_reached()
+    )
+
+
+def _low_agreement_requeue_q(
+    project: Project, user: User, assigned_flag: Union[bool, None], requeued: QuerySet
+) -> Optional[Q]:
+    """Match the user's postponed or skipped tasks that are labeled and still below the agreement threshold.
+
+    Room for another annotator is left to ``Task.has_lock`` at hand-out. With no extra annotators a labeled
+    task has no room, and ``has_lock`` can't handle a null maximum, so those tasks stay out.
+    """
+    if not _is_low_agreement_resolution_active(project, user, assigned_flag):
+        return None
+    lse_project = project.lse_project
+    if not lse_project.max_additional_annotators_assignable:
+        return None
+    # A skip stays after its annotator submits the task later: don't hand them the task a second time.
+    submitted = user.annotations.filter(project=project, was_cancelled=False).values('task_id')
+    low_agreement_tasks = (
+        get_tasks_agreement_queryset(Task.objects.filter(pk__in=requeued.values('task_id')), annotate=['_agreement'])
+        .filter(is_labeled=True, _agreement__lt=lse_project.agreement_threshold)
+        .exclude(pk__in=submitted)
+    )
+    return Q(task__in=low_agreement_tasks.values('pk'))
+
+
 def _eligible_unfinished_or_gt_q(*, include_gt: bool) -> Q:
     """Match unfinished tasks, and (when in GT eval window) labeled GT tasks too.
 
@@ -375,9 +406,12 @@ def _eligible_unfinished_or_gt_q(*, include_gt: bool) -> Q:
 def skipped_queue(next_task, prepared_tasks, project, user, assigned_flag, queue_info):
     if not next_task and project.skip_queue == project.SkipQueue.REQUEUE_FOR_ME:
         include_gt = is_user_in_gt_evaluation_window(user, project)
-        q = Q(project=project, task__isnull=False, was_cancelled=True) & _eligible_unfinished_or_gt_q(
-            include_gt=include_gt
-        )
+        skipped = Q(project=project, task__isnull=False, was_cancelled=True)
+        eligible = _eligible_unfinished_or_gt_q(include_gt=include_gt)
+        low_agreement = _low_agreement_requeue_q(project, user, assigned_flag, user.annotations.filter(skipped))
+        if low_agreement is not None:
+            eligible |= low_agreement
+        q = skipped & eligible
         skipped_tasks = user.annotations.filter(q).order_by('updated_at').values_list('task__pk', flat=True).distinct()
         if skipped_tasks.exists():
             preserved_order = Case(*[When(pk=pk, then=pos) for pos, pk in enumerate(skipped_tasks)])
@@ -399,9 +433,12 @@ def skipped_queue(next_task, prepared_tasks, project, user, assigned_flag, queue
 def postponed_queue(next_task, prepared_tasks, project, user, assigned_flag, queue_info):
     if not next_task:
         include_gt = is_user_in_gt_evaluation_window(user, project)
-        q = Q(task__project=project, task__isnull=False, was_postponed=True) & _eligible_unfinished_or_gt_q(
-            include_gt=include_gt
-        )
+        postponed = Q(task__project=project, task__isnull=False, was_postponed=True)
+        eligible = _eligible_unfinished_or_gt_q(include_gt=include_gt)
+        low_agreement = _low_agreement_requeue_q(project, user, assigned_flag, user.drafts.filter(postponed))
+        if low_agreement is not None:
+            eligible |= low_agreement
+        q = postponed & eligible
         postponed_tasks = user.drafts.filter(q).order_by('updated_at').values_list('task__pk', flat=True).distinct()
         if postponed_tasks.exists():
             preserved_order = Case(*[When(pk=pk, then=pos) for pos, pk in enumerate(postponed_tasks)])
