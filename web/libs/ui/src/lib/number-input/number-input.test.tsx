@@ -89,6 +89,19 @@ describe("NumberInput", () => {
     expect(onValueChange).not.toHaveBeenCalled();
   });
 
+  it("shows the value again when an emptied field is left and its owner keeps the value", () => {
+    const Kept = () => {
+      const [value, setValue] = useState(20);
+      return <NumberInput aria-label="Maximum" value={value} onValueChange={(next) => setValue(next ?? value)} />;
+    };
+    render(<Kept />);
+
+    fireEvent.change(field(), { target: { value: "" } });
+    expect(field().value).toBe("");
+    fireEvent.blur(field());
+    expect(field().value).toBe("20");
+  });
+
   it("allows callers to override inputMode", () => {
     render(<NumberInput aria-label="Score" defaultValue={3.123} inputMode="decimal" />);
     expect(field().getAttribute("inputmode")).toBe("decimal");

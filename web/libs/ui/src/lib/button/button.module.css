@@ -26,6 +26,16 @@
   }
 
   /*
+   * The control places its own icons: an icon-only button's lone icon passed without a size (Phosphor's 1em default)
+   * takes the size step's icon size, as leading and trailing icons do. An explicit size at the call site is left alone.
+   */
+  & > span > svg[width="1em"]:only-child {
+    flex: none;
+    width: var(--button-icon-size);
+    height: var(--button-icon-size);
+  }
+
+  /*
    * Label and icons follow the control icon rule: text inset without an icon, padding before an icon
    * and the icon-to-text gap per size. The button's own padding stays for icon-only buttons, so the
    * label and icons are offset from it.

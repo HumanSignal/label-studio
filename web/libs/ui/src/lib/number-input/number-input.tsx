@@ -87,9 +87,13 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
     // The value when the field was entered: text that is not a number goes back to it on leave.
     const valueOnFocus = useRef<number | null>(current);
 
+    // Counts the times the field was left, so the text is read again from the value even when the value did not
+    // change (a field emptied over a value its owner keeps shows that value again).
+    const [leaves, setLeaves] = useState(0);
+
     useEffect(() => {
       if (!editing.current) setDraft(format(current));
-    }, [current]);
+    }, [current, leaves]);
 
     const clamp = (n: number) => {
       let next = n;
@@ -218,6 +222,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
             event.target.value = "";
             commit(valueOnFocus.current);
           } else commit(parsed === null ? null : clampTyped ? clamp(parsed) : parsed);
+          setLeaves((count) => count + 1);
           onBlur?.(event);
         }}
       />

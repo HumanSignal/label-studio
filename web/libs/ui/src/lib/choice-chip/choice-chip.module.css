@@ -1,0 +1,127 @@
+/*
+ * The height comes from the size (32 or 24px, as Button, Select and Input) unless the chip wraps a long label. The label
+ * colour (`--choice-chip-color`, annotation data) is an accent: dot, selected border, ring and a light tint, never a fill
+ * unless a legacy `selectedColor` asks for one.
+ */
+.chip {
+  --chip-height: var(--spacing-800);
+  --chip-color: var(--choice-chip-color, var(--color-primary-border));
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-tight);
+  min-width: 0;
+  max-width: 100%;
+  height: var(--chip-height);
+  padding: 0 var(--spacing-tight);
+  box-sizing: border-box;
+  border: 1px solid var(--color-neutral-border);
+  border-radius: var(--corner-radius-small);
+  background-color: var(--color-neutral-background);
+  color: var(--color-neutral-content);
+  font-family: var(--font-family-base);
+  text-align: start;
+  white-space: nowrap;
+  user-select: none;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+
+  &[data-size="medium"] {
+    --chip-height: var(--spacing-1000);
+
+    padding: 0 var(--spacing-base);
+  }
+
+  &[data-size="smaller"] {
+    --chip-height: var(--spacing-600);
+
+    gap: var(--spacing-tighter);
+    padding: 0 var(--spacing-tighter);
+  }
+
+  &:hover:not(:disabled) {
+    border-color: var(--color-neutral-border-bold);
+    background-color: var(--color-neutral-surface);
+  }
+
+  &:active:not(:disabled) {
+    background-color: var(--color-neutral-surface-active);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-focus-outline);
+    outline-offset: 2px;
+  }
+
+  &[data-selected]:not(:disabled) {
+    border-color: var(--chip-color);
+    background-color: color-mix(in srgb, var(--chip-color) 6%, var(--color-neutral-background));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--chip-color) 15%, transparent);
+  }
+
+  &[data-selected]:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--chip-color) 10%, var(--color-neutral-background));
+  }
+
+  &[data-selected]:active:not(:disabled) {
+    background-color: color-mix(in srgb, var(--chip-color) 14%, var(--color-neutral-background));
+  }
+
+  &[data-selected][data-solid]:not(:disabled) {
+    background-color: var(--chip-color);
+    color: var(--choice-chip-selected-color);
+  }
+
+  &[data-selected][data-solid]:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--chip-color) 88%, var(--color-neutral-inverted-surface));
+  }
+
+  &[data-selected][data-solid]:active:not(:disabled) {
+    background-color: color-mix(in srgb, var(--chip-color) 78%, var(--color-neutral-inverted-surface));
+  }
+
+  &:disabled {
+    border-color: var(--color-neutral-border);
+    background-color: var(--color-neutral-surface);
+    color: var(--color-neutral-content-subtlest);
+    cursor: not-allowed;
+  }
+
+  &[data-wrap] {
+    height: auto;
+    min-height: var(--chip-height);
+    padding-block: var(--spacing-tighter);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+.dot {
+  flex-shrink: 0;
+  width: var(--spacing-tight);
+  height: var(--spacing-tight);
+  border-radius: var(--corner-radius-smallest);
+  background-color: var(--chip-color);
+
+  .chip:disabled & {
+    opacity: 0.45;
+  }
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  .chip[data-wrap] & {
+    overflow: visible;
+  }
+}
+
+.hotkey {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}

@@ -212,7 +212,9 @@
   gap: var(--spacing-tight);
   min-width: 0;
 }
-.actionRow > button {
+/* A disabled button with a tooltip sits inside the Tooltip's hover wrapper, so match it there too. */
+.actionRow > button,
+.actionRow > span > button {
   flex: 1 1 0;
   min-width: 0;
   min-height: 28px;
@@ -222,15 +224,18 @@
   font-weight: var(--font-weight-medium);
   box-shadow: none;
 }
-.actionRow > button > span {
+.actionRow > button > span,
+.actionRow > span > button > span {
   flex: 0 1 auto;
   padding: 0;
   white-space: normal;
 }
-.actionRow > button > em {
+.actionRow > button > em,
+.actionRow > span > button > em {
   margin: 0;
 }
-.actionRow > button[aria-pressed="true"] {
+.actionRow > button[aria-pressed="true"],
+.actionRow > span > button[aria-pressed="true"] {
   background: var(--color-primary-background);
   border-color: var(--color-primary-border);
   color: var(--color-primary-content);
