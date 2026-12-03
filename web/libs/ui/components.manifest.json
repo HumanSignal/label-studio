@@ -564,7 +564,12 @@
         "required shows the Required badge; nothing marks optional fields",
         "layout horizontal puts the control at the right and the error full width under the label"
       ],
-      "replaces": [],
+      "replaces": [
+        "services/lso/web/apps/labelstudio/src/components/Form/Elements/Label/Label.jsx",
+        "services/lse/web/apps/labelstudio/src/components/Form/Elements/Label/Label.tsx",
+        "services/lso/web/libs/datamanager/src/components/Common/Form/Elements/Label/Label.jsx",
+        "services/lso/web/libs/editor/src/common/Label/Label.jsx"
+      ],
       "dir": "lib/field"
     },
     "FilterShell": {
@@ -667,29 +672,6 @@
       "never_when": [],
       "replaces": [],
       "dir": "lib/json-viewer"
-    },
-    "Label": {
-      "name": "Label",
-      "tier": 1,
-      "category": "Inputs",
-      "sizing": "none",
-      "exports": [
-        "Label"
-      ],
-      "intent": [
-        "A caption for a form control"
-      ],
-      "use_when": "The text, required marker and description attached to a control.",
-      "never_when": [
-        "A bare <label> or Typography placed next to a control by hand"
-      ],
-      "replaces": [
-        "services/lso/web/apps/labelstudio/src/components/Form/Elements/Label/Label.jsx",
-        "services/lse/web/apps/labelstudio/src/components/Form/Elements/Label/Label.tsx",
-        "services/lso/web/libs/datamanager/src/components/Common/Form/Elements/Label/Label.jsx",
-        "services/lso/web/libs/editor/src/common/Label/Label.jsx"
-      ],
-      "dir": "lib/label"
     },
     "Message": {
       "name": "Message",

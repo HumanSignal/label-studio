@@ -15,6 +15,7 @@ import React, {
   forwardRef,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -27,7 +28,7 @@ import { cn, cnm } from "../../utils/utils";
 import { Badge } from "../badge/badge";
 import { Button } from "../button/button";
 import { Checkbox } from "../checkbox/checkbox";
-import { Label } from "../label/label";
+import { Field } from "../field/field";
 import { Typography } from "../typography/typography";
 import { Tooltip } from "../Tooltip/Tooltip";
 import styles from "./select.module.css";
@@ -259,7 +260,6 @@ const SelectBase = forwardRef(
       validate,
       required,
       skip,
-      labelProps,
       defaultValue,
       searchable,
       creatable = false,
@@ -311,6 +311,9 @@ const SelectBase = forwardRef(
   ) => {
     const ref = _ref ?? useRef<HTMLSelectElement>();
     const triggerRef = useRef<HTMLDivElement>(null);
+    // The label points at the trigger button.
+    const ownTriggerId = useId();
+    const triggerId = triggerProps?.id ?? ownTriggerId;
     const [query, setQuery] = useState<string>(defaultSearchValue);
     const valueRef = useRef<any>();
     let initialValue = defaultValue?.value ?? defaultValue ?? externalValue?.value ?? externalValue;
@@ -816,6 +819,10 @@ const SelectBase = forwardRef(
             aria-invalid={invalid || error || undefined}
             onBlur={onBlur}
             {...triggerProps}
+            id={label ? triggerId : triggerProps?.id}
+            aria-describedby={
+              triggerProps?.["aria-describedby"] ?? (label && description ? `${triggerId}-description` : undefined)
+            }
           >
             <span className="flex flex-1 text-left gap-2 max-w-full overflow-hidden" data-testid="select-display-value">
               {renderSelected ? renderSelected?.(selectedOptions, props?.placeholder) : displayValue}
@@ -1019,9 +1026,9 @@ const SelectBase = forwardRef(
 
     if (label) {
       return (
-        <Label required={required} description={description} text={label} {...labelProps}>
+        <Field id={triggerId} label={label} description={description} required={required} wired>
           {combobox}
-        </Label>
+        </Field>
       );
     }
     return combobox;

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
 import { Button } from "../button/button";
 import { Space } from "../space/space";
-import { Label } from "../label/label";
+import { Typography } from "../typography/typography";
 import { Dropdown } from "./dropdown";
 import { DropdownTrigger } from "./dropdown-trigger";
 import type { Align } from "@humansignal/core/lib/utils/dom";
@@ -463,7 +463,9 @@ export const MultipleDropdowns: Story = {
 export const WithLabels: Story = {
   render: (args) => (
     <Space direction="vertical" size="small" style={{ gridGap: "var(--spacing-base)" }}>
-      <Label>Select an option</Label>
+      <Typography variant="label" size="small">
+        Select an option
+      </Typography>
       <Dropdown.Trigger {...args} content={<MenuContent items={5} />}>
         <Button>Open Menu</Button>
       </Dropdown.Trigger>

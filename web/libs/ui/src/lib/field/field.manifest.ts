@@ -17,5 +17,10 @@ export default defineManifest({
     "required shows the Required badge; nothing marks optional fields",
     "layout horizontal puts the control at the right and the error full width under the label",
   ],
-  replaces: [],
+  replaces: [
+    "services/lso/web/apps/labelstudio/src/components/Form/Elements/Label/Label.jsx",
+    "services/lse/web/apps/labelstudio/src/components/Form/Elements/Label/Label.tsx",
+    "services/lso/web/libs/datamanager/src/components/Common/Form/Elements/Label/Label.jsx",
+    "services/lso/web/libs/editor/src/common/Label/Label.jsx",
+  ],
 });

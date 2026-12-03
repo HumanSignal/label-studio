@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { type StepUpChallenge, stepUpChallengeOf, stepUpChallengeOfResponse } from "@humansignal/core";
 import { sameOriginFetch } from "@humansignal/core/lib/api-proxy/same-origin-fetch";
-import { Button, Label, ModalWindow, Typography } from "@humansignal/ui";
+import { Button, Input, ModalWindow, Typography } from "@humansignal/ui";
 
 /** Asks the user to confirm their identity. Resolves true once confirmed, false when they cancel. */
 export type ConfirmIdentity = (action: string, challenge: StepUpChallenge) => Promise<boolean>;
@@ -105,18 +105,16 @@ export const StepUpDialog = ({ action, challenge, onDone }: StepUpDialogProps) =
             : "Enter your password to continue."}
         </Typography>
         {!signInAgain && (
-          <Label text="Password">
-            <input
-              type="password"
-              name="step-up-password"
-              autoComplete="current-password"
-              autoFocus
-              className="w-full h-9 px-tight bg-neutral-surface border border-neutral-border rounded-md text-body-medium"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              data-testid="step-up-password"
-            />
-          </Label>
+          <Input
+            type="password"
+            label="Password"
+            name="step-up-password"
+            autoComplete="current-password"
+            autoFocus
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            data-testid="step-up-password"
+          />
         )}
         {error && (
           <Typography variant="body" size="small" className="text-negative-content" data-testid="step-up-error">

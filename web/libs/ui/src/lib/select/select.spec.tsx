@@ -1619,3 +1619,25 @@ describe("Select requireApply", () => {
     expect(onChange).toHaveBeenCalledWith("Banana");
   });
 });
+
+describe("Select label", () => {
+  // The label, description and Required badge come from Field, like every other control.
+  it("draws its label through Field and points it at the trigger", () => {
+    render(
+      <Select label="Workspace" description="Where the project lives" required options={["a", "b"]} dataTestid="ws" />,
+    );
+
+    const trigger = screen.getByTestId("ws");
+    expect(screen.getByLabelText(/Workspace/)).toBe(trigger);
+    expect(trigger.getAttribute("aria-describedby")).toBe(`${trigger.id}-description`);
+    expect(document.getElementById(`${trigger.id}-description`)?.textContent).toBe("Where the project lives");
+    expect(screen.getByText("Required")).toBeInTheDocument();
+  });
+
+  it("renders the trigger alone without a label", () => {
+    const { container } = render(<Select options={["a"]} dataTestid="bare" />);
+
+    expect(container.querySelector("label")).toBeNull();
+    expect(screen.getByTestId("bare").getAttribute("aria-describedby")).toBeNull();
+  });
+});

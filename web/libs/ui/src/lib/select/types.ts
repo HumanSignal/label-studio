@@ -71,7 +71,6 @@ export type SelectProps<T, A extends SelectOption<T>[]> = {
   validate?: any;
   required?: boolean;
   skip?: boolean;
-  labelProps?: any;
   placeholder?: ReactNode;
   triggerClassName?: string;
   contentClassName?: string;
