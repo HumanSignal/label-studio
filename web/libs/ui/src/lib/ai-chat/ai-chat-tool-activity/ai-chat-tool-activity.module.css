@@ -106,6 +106,10 @@
   color: var(--color-negative-content);
 }
 
+.statusAttention {
+  color: var(--color-warning-content);
+}
+
 .statusBusy {
   flex-shrink: 0;
   width: 1rem;

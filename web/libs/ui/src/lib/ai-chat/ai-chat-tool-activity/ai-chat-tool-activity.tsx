@@ -9,7 +9,7 @@
  * collapsed highwater shows the throbber; expanded view moves it to the active
  * step so the header and children never animate at the same time.
  */
-import { CaretDownIcon, CheckCircleIcon, XCircleIcon } from "@humansignal/icons";
+import { CaretDownIcon, CheckCircleIcon, WarningIcon, XCircleIcon } from "@humansignal/icons";
 import { type HTMLAttributes, type ReactNode, useState } from "react";
 import { cn } from "../../../utils/utils";
 import { Badge } from "../../badge/badge";
@@ -17,13 +17,16 @@ import { Typography } from "../../typography/typography";
 import { AiChatLoadingIcon } from "../ai-chat-loading";
 import styles from "./ai-chat-tool-activity.module.css";
 
-export type AiChatToolActivityStatus = "pending" | "running" | "completed" | "failed";
+/** `attention`: the step finished but left something to act on (e.g. a check that asked for changes). */
+export type AiChatToolActivityStatus = "pending" | "running" | "completed" | "failed" | "attention";
 
 export interface AiChatToolActivityItem {
   id: string;
   label: string;
   detail?: string;
   status?: AiChatToolActivityStatus;
+  /** Badge text in place of the status's default ("Completed", "Needs attention", …). */
+  statusLabel?: string;
   icon?: ReactNode;
   children?: ReactNode;
 }
@@ -51,6 +54,9 @@ function StatusIcon({ status }: { status?: AiChatToolActivityStatus }) {
   if (status === "failed") {
     return <XCircleIcon size={14} weight="bold" className={styles.statusFailed} aria-hidden />;
   }
+  if (status === "attention") {
+    return <WarningIcon size={14} weight="bold" className={styles.statusAttention} aria-hidden />;
+  }
   if (status === "running" || status === "pending") {
     return <AiChatLoadingIcon animation="dots" className={styles.statusBusy} />;
   }
@@ -69,32 +75,25 @@ function isBusyStatus(status?: AiChatToolActivityStatus) {
   return status === "running" || status === "pending";
 }
 
-function statusBadge(status?: AiChatToolActivityStatus) {
-  if (status === "completed")
-    return (
-      <Badge variant="positive" size="small">
-        Completed
-      </Badge>
-    );
-  if (status === "failed")
-    return (
-      <Badge variant="negative" size="small">
-        Failed
-      </Badge>
-    );
-  if (status === "running")
-    return (
-      <Badge variant="primary" size="small">
-        Running
-      </Badge>
-    );
-  if (status === "pending")
-    return (
-      <Badge variant="warning" size="small">
-        Pending
-      </Badge>
-    );
-  return null;
+const STATUS_BADGES: Record<
+  AiChatToolActivityStatus,
+  { variant: "positive" | "negative" | "primary" | "warning"; label: string }
+> = {
+  completed: { variant: "positive", label: "Completed" },
+  failed: { variant: "negative", label: "Failed" },
+  running: { variant: "primary", label: "Running" },
+  pending: { variant: "warning", label: "Pending" },
+  attention: { variant: "warning", label: "Needs attention" },
+};
+
+function statusBadge(status?: AiChatToolActivityStatus, label?: string) {
+  if (!status) return null;
+  const badge = STATUS_BADGES[status];
+  return (
+    <Badge variant={badge.variant} size="small">
+      {label || badge.label}
+    </Badge>
+  );
 }
 
 export function AiChatToolActivity({
@@ -173,7 +172,7 @@ export function AiChatToolActivity({
                     ) : null}
                     {item.children}
                   </div>
-                  <span className={styles.itemBadge}>{statusBadge(item.status)}</span>
+                  <span className={styles.itemBadge}>{statusBadge(item.status, item.statusLabel)}</span>
                 </li>
               ))}
             </ul>
