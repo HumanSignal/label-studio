@@ -16,7 +16,7 @@ const store = createStore();
 store.set(queryClientAtom, { invalidateQueries } as never);
 
 const stored = { api_tokens_enabled: true, legacy_api_tokens_enabled: false, api_token_ttl_days: 30 };
-const NEVER = 200 * 365;
+const OLD_NEVER = 200 * 365;
 
 const renderForm = (settings: typeof stored, props: { showTTL?: boolean; onSaved?: () => void } = {}) => {
   const recorder = recordRequests({});
@@ -50,18 +50,6 @@ describe("Token settings: sends what the form on the old engine sent", () => {
       api_tokens_enabled: true,
       legacy_api_tokens_enabled: true,
       api_token_ttl_days: 30,
-    });
-    recorder.restore();
-  });
-
-  it("never expires sends the 200-year time-to-live", async () => {
-    const { recorder, save } = renderForm(stored);
-    fireEvent.click(screen.getByLabelText(/^Never expires/));
-    save();
-    expect(await sent(recorder)).toEqual({
-      api_tokens_enabled: true,
-      legacy_api_tokens_enabled: false,
-      api_token_ttl_days: NEVER,
     });
     recorder.restore();
   });
@@ -104,26 +92,35 @@ describe("Token settings form", () => {
     recorder.restore();
   });
 
-  it("hides the days while tokens never expire and shows them again when they do", () => {
-    const { recorder } = renderForm({ ...stored, api_token_ttl_days: NEVER });
-    expect(screen.queryByLabelText(/^Time-to-Live/)).toBeNull();
-
-    fireEvent.click(screen.getByLabelText(/^Never expires/));
-
-    expect(screen.getByLabelText(/^Time-to-Live/)).toBeInTheDocument();
+  it("offers no never-expires option", () => {
+    const { recorder } = renderForm(stored);
+    expect(screen.queryByLabelText(/^Never expires/)).toBeNull();
     recorder.restore();
   });
 
-  it("disables the expiry settings while personal access tokens are off", () => {
+  it("shows the old 200-year time-to-live as the 366-day cap and sends the cap on save", async () => {
+    const { recorder, save } = renderForm({ ...stored, api_token_ttl_days: OLD_NEVER });
+    expect((screen.getByLabelText(/^Time-to-Live/) as HTMLInputElement).value).toBe("366");
+    fireEvent.click(screen.getByLabelText(/^Legacy Tokens/));
+    save();
+    expect(await sent(recorder)).toEqual({
+      api_tokens_enabled: true,
+      legacy_api_tokens_enabled: true,
+      api_token_ttl_days: 366,
+    });
+    recorder.restore();
+  });
+
+  it("disables the time-to-live while personal access tokens are off", () => {
     const { recorder } = renderForm({ ...stored, api_tokens_enabled: false });
-    expect(screen.getByLabelText(/^Never expires/)).toBeDisabled();
     expect(screen.getByLabelText(/^Time-to-Live/)).toBeDisabled();
     recorder.restore();
   });
 
   it.each([
     ["5", "Time-to-live must be at least 10 days"],
-    ["99999999", "Time-to-live cannot exceed 73000 days"],
+    ["367", "Time-to-live cannot exceed 366 days"],
+    ["99999999", "Time-to-live cannot exceed 366 days"],
   ])("refuses %s typed days on the field when the user clicks away, instead of changing them", async (typed, error) => {
     const { recorder, save } = renderForm(stored);
     const days = screen.getByLabelText(/^Time-to-Live/) as HTMLInputElement;
