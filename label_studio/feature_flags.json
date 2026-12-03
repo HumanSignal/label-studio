@@ -3743,7 +3743,7 @@
     },
     "fflag_feat_utc_1657_act_as_role": {
       "key": "fflag_feat_utc_1657_act_as_role",
-      "on": false,
+      "on": true,
       "prerequisites": [],
       "targets": [],
       "contextTargets": [],
@@ -3765,7 +3765,7 @@
       "trackEvents": false,
       "trackEventsFallthrough": false,
       "debugEventsUntilDate": null,
-      "version": 2,
+      "version": 3,
       "deleted": false
     },
     "fflag_feat_utc_1724_low_agreement_by_dimension": {
