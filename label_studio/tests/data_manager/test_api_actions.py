@@ -106,6 +106,37 @@ def test_action_delete_all_annotations(tasks_count, annotations_count, predictio
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
+    'ordering, expected_first',
+    [
+        (['tasks:data.n'], 9),
+        (['-tasks:data.n'], 100),
+    ],
+)
+def test_action_next_task_keeps_numeric_column_order(business_client, project_id, ordering, expected_first):
+    """Label Tasks As Displayed must follow a Number column's numeric order (9 < 10 < 100), not text order."""
+    project = Project.objects.get(pk=project_id)
+    for value in [10, 100, 9]:
+        make_task({'data': {'text': f'task {value}', 'n': value}}, project)
+
+    response = business_client.post(
+        f'/api/dm/actions?project={project_id}&id=next_task',
+        data=json.dumps(
+            {
+                'ordering': ordering,
+                'selectedItems': {'all': True, 'excluded': []},
+                'filters': {'conjunction': 'and', 'items': []},
+                'columnsDisplayType': {'tasks:data.n': 'Number'},
+            }
+        ),
+        content_type='application/json',
+    )
+
+    assert response.status_code == 200, response.content
+    assert response.json()['data']['n'] == expected_first
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
     'storage_model, link_model',
     [
         (AzureBlobImportStorage, AzureBlobImportStorageLink),
