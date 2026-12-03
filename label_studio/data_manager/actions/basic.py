@@ -84,11 +84,7 @@ def delete_tasks(project, queryset, **kwargs):
     # emit webhooks for project
     emit_webhooks_for_instance(project.organization, project, WebhookAction.TASKS_DELETED, tasks_ids)
 
-    # remove all tabs if there are no tasks in project
-    reload = False
-    if not project.tasks.exists():
-        project.views.all().delete()
-        reload = True
+    reload = not project.tasks.exists()
 
     # Execute actions after delete tasks
     Task.after_bulk_delete_actions(tasks_ids_list, project)
