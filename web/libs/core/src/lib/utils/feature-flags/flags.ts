@@ -161,6 +161,12 @@ export const FF_INTERFACES_SCENARIOS = "fflag_feat_interfaces_scenarios";
 export const FF_INTERFACES_VISUAL_REVIEW = "fflag_feat_fit_3504_interface_visual_review_short";
 
 /**
+ * FIT-3628: kill switch for recording Interfaces Agent chat sessions server-side (sync, `agent_session` on Save,
+ * finalize on Discard). Requires FF_INTERFACES_AGENT_WORKFLOW.
+ */
+export const FF_INTERFACE_AGENT_SESSIONS = "fflag_feat_fit_3628_interface_agent_sessions";
+
+/**
  * Dynamic Interface Components (e.g. AudioCanvas) and component-level skills/hotkeys for Custom Interfaces.
  */
 export const FF_INTERFACES_COMPONENTS = "fflag_interfaces_components";
