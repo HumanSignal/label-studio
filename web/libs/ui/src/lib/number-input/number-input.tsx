@@ -37,6 +37,9 @@ export interface NumberInputProps
 /** From five digits on, the largest number would not fit the standard width of a field. */
 const WIDE_FROM = 10000;
 
+/** A unit written as a word ("Minutes", "days") takes most of a standard field, leaving the number no room. */
+const isWordUnit = (unit: ReactNode) => typeof unit === "string" && /[a-z]{3,}/i.test(unit);
+
 const parse = (text: string): number | null => {
   const trimmed = text.trim();
   if (trimmed === "" || trimmed === "-") return null;
@@ -146,7 +149,9 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
       />
     );
 
-    const unitNode = unit !== undefined && <span className={clsx(stepper === "none" && styles.unitSlot)}>{unit}</span>;
+    // A short unit ($, %) takes the plus button's slot; a word keeps the text's own inset from the edge.
+    const shortUnitEnd = stepper === "none" && unit !== undefined && !isWordUnit(unit);
+    const unitNode = unit !== undefined && <span className={clsx(shortUnitEnd && styles.unitSlot)}>{unit}</span>;
 
     return (
       <Input
@@ -169,8 +174,8 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
         wrapperClassName={clsx(
           styles.field,
           stepper === "side" && styles.side,
-          stepper === "none" && unit !== undefined && styles.unitEnd,
-          max !== undefined && Math.abs(Math.trunc(max)) >= WIDE_FROM && styles.wide,
+          shortUnitEnd && styles.unitEnd,
+          ((max !== undefined && Math.abs(Math.trunc(max)) >= WIDE_FROM) || isWordUnit(unit)) && styles.wide,
           wrapperClassName,
         )}
         leading={stepper === "side" ? stepButton(-1) : leading}

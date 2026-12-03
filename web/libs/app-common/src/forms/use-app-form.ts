@@ -95,8 +95,8 @@ export type FormInternals<TIn extends FormValues, TOut> = {
 export type AppForm<TIn extends FormValues, TOut = TIn> = {
   /** Validates and submits. `Form` calls it; call it yourself to submit from outside the form. */
   submit: (event?: BaseSyntheticEvent) => Promise<void>;
-  /** Back to the starting values, or to the given ones. */
-  reset: (values?: TIn) => void;
+  /** Back to the starting values, or to the given ones. `keepErrors` keeps the errors on screen, such as a refused save's. */
+  reset: (values?: TIn, options?: { keepErrors?: boolean }) => void;
   getValues: () => TIn;
   setValue: <N extends FieldName<TIn>>(name: N, value: FieldValue<TIn, N>) => void;
   setError: (name: FieldName<TIn>, message: string) => void;
@@ -168,10 +168,10 @@ export function useAppForm<TIn extends FormValues, TOut = TIn>(options: AppFormO
   // The form follows its record itself, so the changes it makes while doing so are not taken for the user's.
   const following = useRef(false);
   const resetQuietly = useCallback(
-    (next?: TIn, keepValues = false) => {
+    (next?: TIn, keepValues = false, keepErrors = false) => {
       following.current = true;
       try {
-        form.reset(next, { keepValues });
+        form.reset(next, { keepValues, keepErrors });
       } finally {
         following.current = false;
       }
@@ -315,12 +315,12 @@ export function useAppForm<TIn extends FormValues, TOut = TIn>(options: AppFormO
   );
 
   const reset = useCallback(
-    (next?: TIn) => {
-      setFormError(null);
+    (next?: TIn, { keepErrors = false }: { keepErrors?: boolean } = {}) => {
+      if (!keepErrors) setFormError(null);
       setStatus("idle");
       clearTimeout(auto.current.timer);
       auto.current.changed = false;
-      resetQuietly(next);
+      resetQuietly(next, false, keepErrors);
     },
     [resetQuietly],
   );

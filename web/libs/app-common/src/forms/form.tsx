@@ -1,5 +1,6 @@
 import { createContext, type FormHTMLAttributes, type ReactNode, useContext, useEffect, useRef } from "react";
-import { Button, Message, Typography } from "@humansignal/ui";
+import { ClipboardTextIcon, InfoIcon, WarningIcon } from "@humansignal/icons";
+import { Button, Message, Tooltip, Typography } from "@humansignal/ui";
 import sanitizeHtml from "sanitize-html";
 import styles from "./form.module.css";
 import { LeaveGuard } from "./leave-guard";
@@ -42,7 +43,8 @@ export function Form<TIn extends FormValues, TOut>({
     const named = element.current.querySelectorAll<HTMLInputElement>("input[name], textarea[name], select[name]");
     for (const input of named) {
       const name = input.name;
-      if (!name || onScreen.has(name) || warned.current.has(name)) continue;
+      // `data-form-unbound` marks a name kept on purpose outside the form data (a hook test automation reads).
+      if (!name || onScreen.has(name) || warned.current.has(name) || input.hasAttribute("data-form-unbound")) continue;
       warned.current.add(name);
       console.warn(
         `[forms] The input "${name}" is inside a Form but is not bound to it, so its value is not validated or sent. ` +
@@ -141,6 +143,8 @@ export type FormSectionProps = {
   headerActions?: ReactNode;
   /** A line under the header that sums up what the section is set to. */
   summary?: ReactNode;
+  /** More help, behind an info icon after the title, like a field's `info`. */
+  info?: ReactNode;
   /** A group of dependent settings inside another section: a smaller header. */
   nested?: boolean;
   children: ReactNode;
@@ -154,6 +158,7 @@ export function FormSection({
   description,
   headerActions,
   summary,
+  info,
   nested = false,
   children,
   id,
@@ -165,9 +170,16 @@ export function FormSection({
         <div className="flex min-w-0 flex-1 flex-col gap-tighter">
           <Typography variant={nested ? "title" : "headline"} size={nested ? "medium" : "small"}>
             {title}
+            {info && (
+              <Tooltip title={info}>
+                <span className={styles.info} role="img" aria-label="More information">
+                  <InfoIcon size={16} />
+                </span>
+              </Tooltip>
+            )}
           </Typography>
           {description && (
-            <Typography variant="body" className={nested ? "text-neutral-content-subtler" : undefined}>
+            <Typography variant="body" className="text-neutral-content-subtler">
               {description}
             </Typography>
           )}
@@ -186,6 +198,35 @@ export function FormSection({
 
 /** A column of fields inside a form (a fieldset, a group) at the form's gap. */
 export const formStack = styles.stack;
+
+/** Fields that only apply while the toggle above them is on: a column at the form's gap, under the toggle's text. */
+export const formDependent = styles.dependent;
+
+export type FormSummaryProps = {
+  children: ReactNode;
+  /** `warning` when the sentence is about something that will not work as set up. */
+  tone?: "info" | "warning";
+  /** Another icon than the tone's own, at the same size. */
+  icon?: ReactNode;
+  "data-testid"?: string;
+  /** A test id for the sentence alone. */
+  textTestId?: string;
+};
+
+/** The sentence at the start of the actions bar that says what the section is set to. Goes in `FormActions start`. */
+export function FormSummary({ children, tone = "info", icon, "data-testid": testId, textTestId }: FormSummaryProps) {
+  const Icon = tone === "warning" ? WarningIcon : ClipboardTextIcon;
+  return (
+    <div className="flex items-start gap-tight" data-testid={testId}>
+      <span className={tone === "warning" ? styles["summary-warning"] : styles["summary-primary"]}>
+        {icon ?? <Icon size={18} weight="bold" />}
+      </span>
+      <Typography variant="body" size="small" className="text-neutral-content-subtler" data-testid={textTestId}>
+        {children}
+      </Typography>
+    </div>
+  );
+}
 
 /** A cell for a control with no label of its own (a toggle) beside a labelled field: it lines up with that field's control. */
 export const formControlCell = styles.controlCell;

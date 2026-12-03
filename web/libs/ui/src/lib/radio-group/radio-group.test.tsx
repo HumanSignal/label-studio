@@ -112,4 +112,15 @@ describe("RadioGroup", () => {
         ?.getAttribute("data-checked"),
     ).toBe("true");
   });
+
+  it("puts a radio's help behind an info icon after its label", () => {
+    render(
+      <RadioGroup aria-label="Order" defaultValue="a">
+        <Radio value="a" label="By Task ID" />
+        <Radio value="b" label="Prediction Score" info="Used for Active Learning mode." />
+      </RadioGroup>,
+    );
+    expect(screen.getAllByRole("img", { name: "More information" })).toHaveLength(1);
+    expect(screen.getByRole("radio", { name: /Prediction Score/ })).toBeTruthy();
+  });
 });

@@ -896,7 +896,8 @@
       ],
       "props_rules": [
         "label names the group; every Radio has a label",
-        "variant card only for two to four options"
+        "variant card only for two to four options",
+        "info on a Radio puts help behind an icon after its label, as on a Field or Toggle"
       ],
       "replaces": [
         "jsx:<input type=\"radio\">"

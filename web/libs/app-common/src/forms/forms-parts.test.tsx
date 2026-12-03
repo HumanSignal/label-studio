@@ -918,3 +918,16 @@ describe("useFormValues", () => {
     expect(screen.getByTestId("full-name")).toHaveTextContent("Augusta King");
   });
 });
+
+describe("FormSection", () => {
+  // Descriptions are dimmed like every design-system description (Card, Field, Radio, Toggle), nested or not.
+  it("dims the description of a section and of a nested one", () => {
+    render(
+      <FormSection title="Model" description="Where requests go.">
+        <FormSection nested title="Credentials" description="Sent with every request." />
+      </FormSection>,
+    );
+    expect(screen.getByText("Where requests go.").className).toContain("text-neutral-content-subtler");
+    expect(screen.getByText("Sent with every request.").className).toContain("text-neutral-content-subtler");
+  });
+});

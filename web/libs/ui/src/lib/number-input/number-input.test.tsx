@@ -168,4 +168,19 @@ describe("NumberInput", () => {
     expect(wide).not.toBe(frame().className);
     expect(wide.split(" ").length).toBe(frame().className.split(" ").length + 1);
   });
+
+  it("takes the wider width when its unit is a word, and keeps the text inset at the end", () => {
+    const frame = () => field().parentElement as HTMLElement;
+    const classes = () => new Set(frame().className.split(" "));
+    const { rerender } = render(<NumberInput aria-label="Time" defaultValue={50} max={100} stepper="none" />);
+    const plain = classes();
+    rerender(<NumberInput aria-label="Time" defaultValue={50} max={100} unit="Minutes" stepper="none" />);
+    const word = [...classes()].filter((c) => !plain.has(c));
+    rerender(<NumberInput aria-label="Time" defaultValue={50} max={100} unit="%" stepper="none" />);
+    const short = [...classes()].filter((c) => !plain.has(c));
+    // A word gets the wide width only; a short unit gets the slot by the edge only.
+    expect(word).toHaveLength(1);
+    expect(short).toHaveLength(1);
+    expect(word[0]).not.toBe(short[0]);
+  });
 });

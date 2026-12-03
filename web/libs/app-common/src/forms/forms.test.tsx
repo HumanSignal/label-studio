@@ -336,6 +336,18 @@ describe("the form object", () => {
     expect(form.getValues().title).toBe("Sentiment");
   });
 
+  it("keeps the errors on screen when a reset asks to", () => {
+    let form!: AppForm<z.input<typeof backendSchema>, z.output<typeof backendSchema>>;
+    renderWithApi(<BackendForm expose={(current) => (form = current)} />);
+
+    act(() => form.setValue("title", "Set by code"));
+    act(() => form.setError("title", "Already taken"));
+    act(() => form.reset(undefined, { keepErrors: true }));
+
+    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Sentiment");
+    expect(describedBy(screen.getByLabelText("Name"))).toContain("Already taken");
+  });
+
   it("shows a field that depends on another through useFormValue", () => {
     renderWithApi(<BackendForm />);
     expect(screen.queryByLabelText("Username")).toBeNull();
@@ -462,6 +474,32 @@ describe("bound fields", () => {
 
     await act(async () => finish(ok()));
     expect((screen.getByLabelText("Name") as HTMLInputElement).disabled).toBe(false);
+  });
+});
+
+describe("bound fields: ids", () => {
+  function LinkedForm() {
+    const form = useAppForm({
+      schema: z.object({ on: z.boolean(), agree: z.boolean() }),
+      defaultValues: { on: false, agree: false },
+      action: "save",
+    });
+    return (
+      <Form form={form}>
+        <FormToggle form={form} name="on" id="turn-it-on" label="On" />
+        <FormCheckbox form={form} name="agree" id="agree-to-it" label="Agree" />
+        <FormToggle form={form} name="on" label="Unnamed" />
+      </Form>
+    );
+  }
+
+  // Settings pages and the command palette link to a field by its id.
+  it("keeps the id given to a toggle or a checkbox, and labels it", () => {
+    renderWithApi(<LinkedForm />);
+
+    expect(document.getElementById("turn-it-on")).toBe(screen.getByLabelText("On"));
+    expect(document.getElementById("agree-to-it")).toBe(screen.getByLabelText("Agree"));
+    expect(screen.getByLabelText("Unnamed").id).not.toBe("");
   });
 });
 

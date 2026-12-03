@@ -5,14 +5,11 @@ const rules = (file: string, source: string) => formFindings(file, source).map((
 const page = "apps/labelstudio/src/pages/Settings/Page.tsx";
 
 describe("form-engine-import", () => {
-  test("flags the engine through its barrel, a subpath, the alias and SettingsSection", () => {
+  test("flags the engine through its barrel, a subpath and the alias", () => {
     expect(rules(page, 'import { Form, Input } from "../../components/Form";')).toEqual(["form-engine-import"]);
     expect(rules(page, 'import Form from "../../components/Form/Form";')).toEqual(["form-engine-import"]);
     expect(rules(page, 'import { SaveButton } from "@/components/Form";')).toEqual(["form-engine-import"]);
     expect(rules(page, 'import { FormSubmissionContext } from "@/components/Form/FormContext";')).toEqual([
-      "form-engine-import",
-    ]);
-    expect(rules(page, 'import { SettingsSection } from "@/components/SettingsSection";')).toEqual([
       "form-engine-import",
     ]);
     expect(
@@ -26,6 +23,8 @@ describe("form-engine-import", () => {
     expect(rules(page, 'import { RadioGroup } from "@/components/Form/Elements/RadioGroup/RadioGroup";')).toEqual([]);
     expect(rules("apps/labelstudio/src/components/Form/FormBuilder.tsx", 'import Form from "./Form";')).toEqual([]);
     expect(rules(page, 'import { Form } from "@humansignal/app-common/forms";')).toEqual([]);
+    // SettingsSection holds no form any more: it is the layout of sections that save on their own terms.
+    expect(rules(page, 'import { SettingsSection } from "@/components/SettingsSection";')).toEqual([]);
   });
 });
 

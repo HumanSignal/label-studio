@@ -34,6 +34,7 @@
   &[data-variant="card"] {
     position: relative;
     flex-direction: column;
+    gap: var(--spacing-tight);
     min-height: 100px;
     padding: var(--spacing-base);
     box-sizing: border-box;
@@ -77,37 +78,24 @@
   }
 }
 
-/* A native radio drawn with tokens, so keyboard, form and screen-reader behaviour stay the browser's. */
+/* A native radio drawn with tokens, so keyboard, form and screen-reader behaviour stay the browser's.
+   It looks like the app's radio before the design system had one: a circle filled when checked with a ring of
+   background inside. */
 .radio {
   appearance: none;
   flex: none;
-  width: var(--spacing-400);
-  height: var(--spacing-400);
-  margin: 2px 0 0;
-  border: 1px solid var(--color-neutral-border-bold);
+  width: var(--spacing-500);
+  height: var(--spacing-500);
+  margin: calc((var(--line-height-label-small) - var(--spacing-500)) / 2) 0 0;
+  border: 1px solid var(--color-neutral-border);
   border-radius: 50%;
   background: var(--color-neutral-background);
-  display: grid;
-  place-content: center;
   cursor: inherit;
-
-  &::before {
-    content: "";
-    width: var(--spacing-tight);
-    height: var(--spacing-tight);
-    border-radius: 50%;
-    background: var(--color-primary-surface-content);
-    transform: scale(0);
-    transition: transform 120ms ease-out;
-  }
+  transition: all 200ms ease;
 
   &:checked {
-    border-color: var(--color-primary-surface);
     background: var(--color-primary-surface);
-
-    &::before {
-      transform: scale(1);
-    }
+    box-shadow: inset 0 0 0 var(--spacing-100) var(--color-neutral-background);
   }
 
   &:focus-visible {
@@ -120,13 +108,16 @@
   }
 
   &:disabled {
-    border-color: var(--color-neutral-border);
     background: var(--color-neutral-surface);
 
     &:checked {
       background: var(--color-neutral-border-bold);
     }
   }
+}
+
+.option:not([data-disabled]):hover > .radio {
+  border-color: var(--color-neutral-border-bolder);
 }
 
 .icon {
@@ -152,6 +143,17 @@
   font-size: var(--font-size-label-small);
   line-height: var(--line-height-label-small);
   font-weight: var(--font-weight-medium);
+}
+
+.info {
+  display: inline-flex;
+  margin-left: var(--spacing-tighter);
+  vertical-align: middle;
+  color: var(--color-neutral-content-subtlest);
+  cursor: help;
+  /* Centred on the capitals, not the line box: the line box keeps room for descenders below the letters. */
+  position: relative;
+  top: -0.1em;
 }
 
 .description {

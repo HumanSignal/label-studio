@@ -65,7 +65,9 @@ not compile.
 | `FormControl` | Binds any other control (a tag picker, a date, a tree, a code editor) through a render function that receives `value`, `onChange`, `ref`, `invalid` and `disabled`. Also the way to change a value as it is typed. |
 | `FormMessage` | The error that belongs to no field on screen. A field shows its own error, so this stays empty while every error has a field. Put it above the actions. |
 | `FormActions` | The actions bar. Save is disabled with nothing to save, waits while saving, shows Saved for a moment, and stays as it was when the save failed: the errors on the fields and in `FormMessage` say why, so the button never turns red. Other buttons go in as children. |
-| `FormSection` | A titled group of fields; `nested` for dependent settings inside another section. |
+| `FormSection` | A titled group of fields; `nested` for dependent settings inside another section, `info` for help behind an icon after the title. |
+| `FormSummary` | The sentence at the start of `FormActions` that says what the section is set to: one icon (`tone` `info` or `warning`, or your own) at 18px and small body text. |
+| `formDependent` | Class for fields that only apply while the toggle above them is on: a column at the form's gap, indented under the toggle's text. |
 | `useFormValue(form, name)` | The current value of one field, to show or hide others. |
 | `useFormValues(form)` | Every value, for a form whose fields depend on rules over several others. Re-renders on every change. |
 | `useFormRows(form, name)` | The rows of a list field, with `add` and `remove`. Bind a row's field as `` `headers.${row.index}.key` ``. |
@@ -78,7 +80,7 @@ not compile.
 |---|---|
 | `prepareData` | Shapes the request body from the validated values (nest them, add a fixed key, leave some out). |
 | `onSuccess`, `onError` | After the request. |
-| `savedMessage` | A toast after each successful save. |
+| `savedMessage` | A toast after each successful save. On a settings form, spread `settingsSaved` instead: every settings page confirms a save with the same message (`SETTINGS_SAVED_MESSAGE`). |
 | `autosave` | Saves on change, with no Save button: one request at a time, a change made during a save is saved next, fields stay enabled. |
 | `leaveGuard` | Asks before leaving the page with unsaved changes. Mark the buttons that leave the view with `data-leave`. |
 
@@ -104,6 +106,8 @@ form needs it.
 - A required field shows the Required badge through `required`. Never write "Optional".
 - A form does not keep a copy of its values in `useState`. Read one with `useFormValue`, change one with
   `form.setValue`.
+- In development, `Form` warns about a named input inside it that no field binds. An input that keeps a `name` on
+  purpose outside the form data (a hook test automation reads) says so with `data-form-unbound`.
 
 `bun run ds:check` enforces the first rule and the ones about old engines and raw elements:
 `form-library-import`, `form-engine-import`, `raw-form` and `raw-input`. Inside a kit `Form` it also counts

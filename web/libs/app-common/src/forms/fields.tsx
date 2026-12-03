@@ -202,7 +202,9 @@ export function FormToggle<TIn extends FormValues, TOut>({
   ...props
 }: FormToggleProps<TIn, TOut>) {
   const { field, error, busy } = useBound(form, name);
-  const id = useId();
+  // A given id stays: settings pages and the command palette link to it.
+  const ownId = useId();
+  const id = props.id ?? ownId;
   return (
     <Field id={id} error={error} wired>
       <Toggle
@@ -231,7 +233,8 @@ export function FormCheckbox<TIn extends FormValues, TOut>({
   ...props
 }: FormCheckboxProps<TIn, TOut>) {
   const { field, error, busy } = useBound(form, name);
-  const id = useId();
+  const ownId = useId();
+  const id = props.id ?? ownId;
   return (
     <Field id={id} error={error} wired>
       <Checkbox

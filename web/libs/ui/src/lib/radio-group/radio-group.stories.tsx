@@ -16,6 +16,12 @@ export const List: Story = {
       <Radio value="sequential" label="Sequential" description="Tasks are shown in the order they were imported." />
       <Radio value="random" label="Random" description="Each annotator gets tasks in a random order." />
       <Radio
+        value="score"
+        label="Prediction Score"
+        description="Tasks with the lowest prediction score come first."
+        info="Used for Active Learning mode."
+      />
+      <Radio
         value="uncertainty"
         label="Uncertainty"
         description="Needs a connected model with prediction scores."

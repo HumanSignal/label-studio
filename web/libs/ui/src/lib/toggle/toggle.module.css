@@ -143,6 +143,10 @@
 .toggle__info {
   display: inline-flex;
   color: var(--color-neutral-content-subtlest);
+  cursor: help;
+  /* Centred on the capitals, not the line box: the line box keeps room for descenders below the letters. */
+  position: relative;
+  top: -0.1em;
 }
 
 .toggle__description {

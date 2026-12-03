@@ -15,15 +15,11 @@ import type { Finding } from "./types";
 export const FORM_KIT = "libs/app-common/src/forms";
 
 /** The form engines the kit replaces, as directories under a web root. */
-export const FORM_ENGINES = [
-  "apps/labelstudio/src/components/Form",
-  "apps/labelstudio/src/components/SettingsSection",
-  "libs/datamanager/src/components/Common/Form",
-];
+export const FORM_ENGINES = ["apps/labelstudio/src/components/Form", "libs/datamanager/src/components/Common/Form"];
 
 // What an engine's barrel exports besides its controls. The controls (Input, Select, Toggle) are local copies of
 // design-system components and are counted by replaced-import.
-const ENGINE_NAMES = new Set(["Form", "SaveButton", "FieldError", "SettingsSection"]);
+const ENGINE_NAMES = new Set(["Form", "SaveButton", "FieldError"]);
 
 const ENGINE_MESSAGE =
   "is an old form engine: build the form with useAppForm, Form and the bound fields from @humansignal/app-common/forms.";

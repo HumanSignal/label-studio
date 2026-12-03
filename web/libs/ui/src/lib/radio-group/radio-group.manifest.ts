@@ -14,7 +14,11 @@ export default defineManifest({
     "A row of short options that switch a view (use SegmentedControl)",
     "More than about six options (use Select)",
   ],
-  props_rules: ["label names the group; every Radio has a label", "variant card only for two to four options"],
+  props_rules: [
+    "label names the group; every Radio has a label",
+    "variant card only for two to four options",
+    "info on a Radio puts help behind an icon after its label, as on a Field or Toggle",
+  ],
   replaces: ['jsx:<input type="radio">'],
   retired: ["services/lso/web/libs/editor/src/common/RadioGroup/RadioGroup.jsx"],
   notes:
