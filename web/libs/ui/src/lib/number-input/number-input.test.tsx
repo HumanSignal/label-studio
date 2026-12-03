@@ -40,6 +40,31 @@ describe("NumberInput", () => {
     expect(onValueChange.mock.calls.at(-1)?.[0]).toBe(100);
   });
 
+  it("with clampTyped off, keeps a typed number out of range so a form can refuse it, and still steps within range", () => {
+    const onValueChange = mock();
+    render(
+      <NumberInput
+        aria-label="Days"
+        defaultValue={30}
+        min={10}
+        max={73000}
+        clampTyped={false}
+        onValueChange={onValueChange}
+      />,
+    );
+
+    fireEvent.change(field(), { target: { value: "5" } });
+    fireEvent.blur(field());
+    expect(field().value).toBe("5");
+    fireEvent.change(field(), { target: { value: "99999999" } });
+    fireEvent.blur(field());
+    expect(field().value).toBe("99999999");
+    expect(onValueChange.mock.calls.at(-1)?.[0]).toBe(99999999);
+
+    fireEvent.keyDown(field(), { key: "ArrowUp" });
+    expect(field().value).toBe("73000");
+  });
+
   it("is the browser's number field, so the browser reads and shows decimals in the user's format", () => {
     render(<NumberInput aria-label="Score" defaultValue={95.5} step={0.1} />);
     expect(field().type).toBe("number");
@@ -120,5 +145,14 @@ describe("NumberInput", () => {
     render(<NumberInput label="Overlap" error="Must be at least 1" defaultValue={0} />);
     expect(screen.getByLabelText("Overlap").getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByText("Must be at least 1")).toBeTruthy();
+  });
+
+  it("takes the wider width when its largest number has five digits", () => {
+    const { rerender } = render(<NumberInput aria-label="Days" defaultValue={30} min={10} max={73000} />);
+    const frame = () => field().parentElement as HTMLElement;
+    const wide = frame().className;
+    rerender(<NumberInput aria-label="Days" defaultValue={30} min={10} max={9999} />);
+    expect(wide).not.toBe(frame().className);
+    expect(wide.split(" ").length).toBe(frame().className.split(" ").length + 1);
   });
 });

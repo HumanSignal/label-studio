@@ -51,11 +51,6 @@
   gap: var(--spacing-tighter);
 }
 
-.section :global(.lsf-input-ls[aria-invalid="true"]) {
-  border-color: var(--color-negative-border-subtle);
-  box-shadow: 0 0 0 1px var(--color-negative-border-subtle);
-}
-
 .sectionContent {
   display: flex;
   flex-direction: column;

@@ -112,7 +112,8 @@ export const Field = ({
   );
 
   const message = error ? (
-    <div id={messageId} className={styles.error} role={group ? "alert" : undefined}>
+    // An error is announced when it appears, for a single control as for a group: the user may be on another field.
+    <div id={messageId} className={styles.error} role="alert">
       <WarningCircleIcon size={14} aria-hidden="true" />
       <span>{error}</span>
     </div>

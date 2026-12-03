@@ -16,6 +16,11 @@ export interface NumberInputProps
   onValueChange?: (value: number | null) => void;
   min?: number;
   max?: number;
+  /**
+   * With false, min and max bound only the buttons and the arrow keys: a typed number outside them is kept when the
+   * field is left, so a form can refuse it with a message instead of the value changing silently.
+   */
+  clampTyped?: boolean;
   /** Amount added or removed by the buttons and the arrow keys. */
   step?: number;
   /** Decimal places kept when the field is left. */
@@ -28,6 +33,9 @@ export interface NumberInputProps
    */
   stepper?: "side" | "compact" | "none";
 }
+
+/** From five digits on, the largest number would not fit the standard width of a field. */
+const WIDE_FROM = 10000;
 
 const parse = (text: string): number | null => {
   const trimmed = text.trim();
@@ -52,6 +60,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
       onValueChange,
       min,
       max,
+      clampTyped = true,
       step = 1,
       precision,
       unit,
@@ -157,6 +166,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
           styles.field,
           stepper === "side" && styles.side,
           stepper === "none" && unit !== undefined && styles.unitEnd,
+          max !== undefined && Math.abs(Math.trunc(max)) >= WIDE_FROM && styles.wide,
           wrapperClassName,
         )}
         leading={stepper === "side" ? stepButton(-1) : leading}
@@ -207,7 +217,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
             // The browser shows text it could not read; writing the old value needs the field emptied first.
             event.target.value = "";
             commit(valueOnFocus.current);
-          } else commit(parsed === null ? null : clamp(parsed));
+          } else commit(parsed === null ? null : clampTyped ? clamp(parsed) : parsed);
           onBlur?.(event);
         }}
       />

@@ -1,16 +1,10 @@
 import { useCopyText } from "@humansignal/core";
 import { sameOriginFetch } from "@humansignal/core/lib/api-proxy/same-origin-fetch";
 import { ArrowSquareOutIcon, CopyIcon } from "@humansignal/icons";
-import { Button, Label, Typography } from "@humansignal/ui";
-/**
- * FIXME: This is legacy imports. We're not supposed to use such statements
- * each one of these eventually has to be migrated to core/ui
- */
-import { Input, TextArea } from "apps/labelstudio/src/components/Form";
+import { Button, Input, TextArea, Typography } from "@humansignal/ui";
 import { atom, useAtomValue } from "jotai";
 import { atomWithMutation } from "jotai-tanstack-query";
 import { useStepUp, type WithStepUp } from "../../../components/step-up/step-up-provider";
-import styles from "./PersonalAccessToken.module.css";
 
 // The token is a credential: it is shown on request, after the user confirms their identity
 const revealTokenAtom = atomWithMutation(() => ({
@@ -58,57 +52,56 @@ export const PersonalAccessToken = () => {
   return (
     <div id="personal-access-token">
       <div className="flex flex-col gap-wide">
-        <div>
-          <Label text="Access Token" className={styles.label} />
-          <div className="flex gap-tight w-full justify-between">
-            <Input name="token" className={styles.input} readOnly value={token ?? "••••••••••••••••"} />
-            {!token && (
-              <Button
-                variant="primary"
-                look="outlined"
-                onClick={() => reveal.mutate(withStepUp)}
-                waiting={reveal.isPending}
-                data-testid="access-token-show"
-              >
-                Show
-              </Button>
-            )}
+        <div className="flex w-full items-end justify-between gap-tight">
+          <div className="min-w-0 flex-1">
+            <Input name="token" label="Access Token" readOnly value={token ?? "••••••••••••••••"} />
+          </div>
+          {!token && (
             <Button
-              leading={<CopyIcon />}
-              onClick={() => copyToken()}
-              disabled={!token || tokenCopied}
               variant="primary"
               look="outlined"
-              className="w-[116px]"
+              onClick={() => reveal.mutate(withStepUp)}
+              waiting={reveal.isPending}
+              data-testid="access-token-show"
             >
-              {tokenCopied ? "Copied!" : "Copy"}
+              Show
             </Button>
-            <Button variant="negative" look="outlined" onClick={() => reset.mutate(withStepUp)}>
-              Reset
-            </Button>
-          </div>
+          )}
+          <Button
+            leading={<CopyIcon />}
+            onClick={() => copyToken()}
+            disabled={!token || tokenCopied}
+            variant="primary"
+            look="outlined"
+            className="w-[116px]"
+          >
+            {tokenCopied ? "Copied!" : "Copy"}
+          </Button>
+          <Button variant="negative" look="outlined" onClick={() => reset.mutate(withStepUp)}>
+            Reset
+          </Button>
         </div>
-        <div>
-          <Label text="Example CURL Request" className={styles.label} />
-          <div className="flex gap-tight w-full justify-between">
+        <div className="flex w-full items-end justify-between gap-tight">
+          <div className="min-w-0 flex-1">
             <TextArea
               name="example-curl"
+              label="Example CURL Request"
+              rows={3}
+              resize="none"
               readOnly
-              className={styles.textarea}
-              rawClassName={styles.textarea}
               value={curl ?? ""}
             />
-            <Button
-              leading={<CopyIcon />}
-              onClick={() => copyCurl()}
-              disabled={curlCopied}
-              variant="primary"
-              look="outlined"
-              className="w-[116px]"
-            >
-              {curlCopied ? "Copied!" : "Copy"}
-            </Button>
           </div>
+          <Button
+            leading={<CopyIcon />}
+            onClick={() => copyCurl()}
+            disabled={curlCopied}
+            variant="primary"
+            look="outlined"
+            className="w-[116px]"
+          >
+            {curlCopied ? "Copied!" : "Copy"}
+          </Button>
         </div>
       </div>
     </div>
@@ -129,10 +122,7 @@ export function PersonalAccessTokenDescription() {
             rel="noreferrer"
             className="inline-flex gap-tighter"
           >
-            Docs{" "}
-            <span>
-              <ArrowSquareOutIcon size={20} />
-            </span>
+            Docs <ArrowSquareOutIcon size={20} />
           </a>
         </>
       )}

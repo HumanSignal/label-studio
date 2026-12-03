@@ -25,6 +25,7 @@ const {
   url,
   useAppForm,
   useFormRows,
+  useFormValues,
 } = await import("./index");
 type ServerFieldGroup = import("./index").ServerFieldGroup;
 
@@ -157,7 +158,9 @@ describe("FormMessage", () => {
 
     expect(screen.getByText("Enter a name")).toBeInTheDocument();
     expect(screen.getByText("Enter a valid URL")).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).toBeNull();
+    // Each field announces its own error; the form's message has nothing to add.
+    expect(screen.getByText("Enter a name").closest('[role="alert"]')).not.toBeNull();
+    expect(screen.queryByTestId("form-message")).toBeNull();
     expect(callApi).not.toHaveBeenCalled();
   });
 });
@@ -883,5 +886,35 @@ describe("second review fixes", () => {
       .join(" ");
     expect(described).toContain("HTTP verb");
     expect(described).toContain("Choose a method");
+  });
+});
+
+describe("useFormValues", () => {
+  const schema = z.object({ first: z.string(), last: z.string() });
+
+  function NameForm() {
+    const form = useAppForm({ schema, defaultValues: { first: "Ada", last: "Lovelace" }, onSubmit: () => undefined });
+    const values = useFormValues(form);
+    return (
+      <Form form={form}>
+        <FormInput form={form} name="first" label="First" />
+        <FormInput form={form} name="last" label="Last" />
+        <output data-testid="full-name">{`${values.first} ${values.last}`}</output>
+      </Form>
+    );
+  }
+
+  it("gives every value and follows each change", () => {
+    render(
+      <ApiContext.Provider value={{ callApi: mock() } as never}>
+        <NameForm />
+      </ApiContext.Provider>,
+    );
+    expect(screen.getByTestId("full-name")).toHaveTextContent("Ada Lovelace");
+
+    fireEvent.change(screen.getByLabelText("First"), { target: { value: "Augusta" } });
+    fireEvent.change(screen.getByLabelText("Last"), { target: { value: "King" } });
+
+    expect(screen.getByTestId("full-name")).toHaveTextContent("Augusta King");
   });
 });

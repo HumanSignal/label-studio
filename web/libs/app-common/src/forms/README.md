@@ -67,6 +67,7 @@ not compile.
 | `FormActions` | The actions bar. Save is disabled with nothing to save, waits while saving, shows Saved for a moment, and stays as it was when the save failed: the errors on the fields and in `FormMessage` say why, so the button never turns red. Other buttons go in as children. |
 | `FormSection` | A titled group of fields; `nested` for dependent settings inside another section. |
 | `useFormValue(form, name)` | The current value of one field, to show or hide others. |
+| `useFormValues(form)` | Every value, for a form whose fields depend on rules over several others. Re-renders on every change. |
 | `useFormRows(form, name)` | The rows of a list field, with `add` and `remove`. Bind a row's field as `` `headers.${row.index}.key` ``. |
 | `ServerFields` | Renders fields the API describes (`select`, `counter`, `number`, `toggle`, `checkbox`, `message`, or an input type). |
 | `form.submit`, `reset`, `getValues`, `setValue`, `setError`, `isDirty`, `isSubmitting`, `status`, `formError` | The form object. It is the kit's own API, not the form library's. |

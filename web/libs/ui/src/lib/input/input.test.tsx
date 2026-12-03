@@ -193,6 +193,18 @@ describe("Input", () => {
       expect(savedSecret()).toBeInTheDocument();
     });
 
+    it("mounted again with a typed replacement, shows the field with it instead of the saved mask", () => {
+      const view = render(<Secret />);
+      fireEvent.click(screen.getByRole("button", { name: "Change" }));
+      fireEvent.change(screen.getByLabelText(/Token/), { target: { value: "TYPO" } });
+      view.unmount();
+
+      render(<Input label="Token" type="password" storedSecret value="TYPO" onChange={() => {}} />);
+      expect(savedSecret()).toBeNull();
+      expect((screen.getByLabelText(/Token/) as HTMLInputElement).value).toBe("TYPO");
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    });
+
     it("opens empty on Change when it is uncontrolled too", () => {
       render(<Input label="Token" type="password" storedSecret />);
       fireEvent.click(screen.getByRole("button", { name: "Change" }));

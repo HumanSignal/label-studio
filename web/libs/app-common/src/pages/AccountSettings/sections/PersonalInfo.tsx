@@ -1,6 +1,7 @@
-import { type FormEventHandler, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEventHandler, useCallback, useMemo, useRef } from "react";
 import { format } from "date-fns";
-import { Badge, Button, InputFile, ToastType, Typography, useToast, Avatar } from "@humansignal/ui";
+import { z } from "zod";
+import { Button, InputFile, ToastType, Typography, useToast, Avatar } from "@humansignal/ui";
 import { getApiInstance } from "@humansignal/core";
 import { getAccountSettingsPersonalInfoExtras, useAccountSettingsExtension } from "../extensions";
 import { useReportProfileDirty } from "../ProfileDirtyContext";
@@ -8,34 +9,40 @@ import styles from "../AccountSettings.module.css";
 import { useAuth } from "@humansignal/core/providers/AuthProvider";
 import { atomWithMutation } from "jotai-tanstack-query";
 import { useAtomValue } from "jotai";
-
-/**
- * FIXME: This is legacy imports. We're not supposed to use such statements
- * each one of these eventually has to be migrated to core or ui
- */
-import { Input } from "apps/labelstudio/src/components/Form/Elements";
+import { Form, FormActions, FormInput, FormMessage, useAppForm } from "../../../forms";
 
 const PROVIDER_DISPLAY_NAMES: Record<string, string> = {
   google: "Google",
   github: "GitHub",
 };
 
-const isRequiredProfileValueMissing = (isRequired: boolean, value: string) => isRequired && value.trim().length === 0;
+/** The fields the user edits, with the label each one shows. */
+const EDITABLE = [
+  ["first_name", "First Name"],
+  ["last_name", "Last Name"],
+  ["phone", "Phone"],
+] as const;
 
-const RequiredFieldLabel = ({ label }: { label: string }) => (
-  <span className={styles.requiredLabel}>
-    <span>{label}</span>
-    <Badge variant="neutral" shape="square" size="small">
-      Required
-    </Badge>
-  </span>
-);
+/** The e-mail and the connected accounts are shown read-only; only the editable fields are checked and sent. */
+const profileSchema = (requiredFields: string[]) =>
+  z
+    .object({
+      first_name: z.string(),
+      last_name: z.string(),
+      phone: z.string(),
+      email: z.string(),
+      social_accounts: z.array(z.object({ provider: z.string(), since: z.string() })),
+    })
+    .superRefine((values, ctx) => {
+      for (const [name, label] of EDITABLE) {
+        if (requiredFields.includes(name) && values[name].trim().length === 0) {
+          ctx.addIssue({ code: "custom", path: [name], message: `${label} is required.` });
+        }
+      }
+    });
 
-const RequiredFieldError = ({ id, label }: { id: string; label: string }) => (
-  <span id={id} className="text-negative-content" role="alert">
-    {label} is required.
-  </span>
-);
+/** A row of two fields; the form spaces the rows. */
+const ROW = "grid grid-cols-1 gap-wide md:grid-cols-2";
 
 function formatProvider(provider: string): string {
   return PROVIDER_DISPLAY_NAMES[provider] ?? provider.charAt(0).toUpperCase() + provider.slice(1);
@@ -71,27 +78,39 @@ export const PersonalInfo = () => {
   const toast = useToast();
   const { user, refetch: refetchUser, isLoading: userInProgress, update: updateUser } = useAuth();
   const updateUserAvatar = useAtomValue(updateUserAvatarAtom);
-  const [isInProgress, setIsInProgress] = useState(false);
-  const [fname, setFname] = useState(user?.first_name ?? "");
-  const [lname, setLname] = useState(user?.last_name ?? "");
-  const [phone, setPhone] = useState(user?.phone ?? "");
-  // Required-field errors only surface after the user attempts to Save with missing fields.
-  const [hasAttemptedSave, setHasAttemptedSave] = useState(false);
-  // Report unsaved changes to the page-level guard (avatar saves immediately, so it's excluded).
-  const isDirty =
-    fname !== (user?.first_name ?? "") || lname !== (user?.last_name ?? "") || phone !== (user?.phone ?? "");
-  const discardChanges = useCallback(() => {
-    setFname(user?.first_name ?? "");
-    setLname(user?.last_name ?? "");
-    setPhone(user?.phone ?? "");
-    setHasAttemptedSave(false);
-  }, [user?.first_name, user?.last_name, user?.phone]);
-  useReportProfileDirty(isDirty, discardChanges);
   const { requiredProfileFields = [] } = useAccountSettingsExtension();
   const isFieldRequired = (key: string) => requiredProfileFields.includes(key);
-  const isFirstNameMissing = hasAttemptedSave && isRequiredProfileValueMissing(isFieldRequired("first_name"), fname);
-  const isLastNameMissing = hasAttemptedSave && isRequiredProfileValueMissing(isFieldRequired("last_name"), lname);
-  const isPhoneMissing = hasAttemptedSave && isRequiredProfileValueMissing(isFieldRequired("phone"), phone);
+  const schema = useMemo(() => profileSchema(requiredProfileFields), [requiredProfileFields]);
+  const values = useMemo(
+    () => ({
+      first_name: user?.first_name ?? "",
+      last_name: user?.last_name ?? "",
+      phone: user?.phone ?? "",
+      email: user?.email ?? "",
+      social_accounts: (user?.social_accounts ?? []).map((account) => ({
+        provider: formatProvider(account.provider),
+        since: format(new Date(account.date_joined), "dd MMM yyyy"),
+      })),
+    }),
+    [user],
+  );
+
+  const form = useAppForm({
+    schema,
+    values,
+    onSubmit: async ({ first_name, last_name, phone }) => {
+      const response = await updateUser({ first_name, last_name, phone });
+      refetchUser();
+      return response;
+    },
+  });
+
+  // Report unsaved changes to the page-level guard (the photo saves at once, so it is not part of the form).
+  const { reset } = form;
+  const discardChanges = useCallback(() => reset(), [reset]);
+  useReportProfileDirty(form.isDirty, discardChanges);
+
+  const extras = getAccountSettingsPersonalInfoExtras();
   const canDeleteAvatar = Boolean(user?.avatar);
   const avatarRef = useRef<HTMLInputElement>(null);
   const fileChangeHandler: FormEventHandler<HTMLInputElement> = useCallback(
@@ -122,46 +141,6 @@ export const PersonalInfo = () => {
     refetchUser();
   };
 
-  const userFormSubmitHandler: FormEventHandler = useCallback(
-    async (e) => {
-      e.preventDefault();
-      if (!user) return;
-      const json = {
-        first_name: fname,
-        last_name: lname,
-        phone,
-      };
-
-      const missingFields = requiredProfileFields.filter((key) => {
-        const value = (json as Record<string, unknown>)[key];
-        return typeof value !== "string" || value.trim().length === 0;
-      });
-
-      if (missingFields.length > 0) {
-        setHasAttemptedSave(true);
-        return;
-      }
-
-      const response = await updateUser(json);
-
-      refetchUser();
-      if (!response?.$meta.ok) {
-        toast?.show({ message: response?.response?.detail ?? "Error updating user", type: ToastType.error });
-      }
-    },
-    [fname, lname, phone, user?.id, requiredProfileFields, updateUser, refetchUser, toast],
-  );
-
-  useEffect(() => {
-    setIsInProgress(userInProgress);
-  }, [userInProgress]);
-
-  useEffect(() => {
-    setFname(user?.first_name ?? "");
-    setLname(user?.last_name ?? "");
-    setPhone(user?.phone ?? "");
-  }, [user]);
-
   return (
     <div className={styles.section} id="personal-info">
       <div className={styles.sectionContent}>
@@ -182,7 +161,7 @@ export const PersonalInfo = () => {
           {canDeleteAvatar && (
             <Button
               className={styles.profilePhotoDelete}
-              type="submit"
+              type="button"
               variant="negative"
               look="outlined"
               size="medium"
@@ -192,60 +171,32 @@ export const PersonalInfo = () => {
             </Button>
           )}
         </div>
-        <form onSubmit={userFormSubmitHandler} className={styles.sectionContent}>
-          <div className={styles.formGrid}>
-            <Input
-              label={isFieldRequired("first_name") ? <RequiredFieldLabel label="First Name" /> : "First Name"}
-              value={fname}
-              onChange={(e: React.KeyboardEvent<HTMLInputElement>) => setFname(e.currentTarget.value)}
-              name="first_name"
-              aria-required={isFieldRequired("first_name")}
-              aria-invalid={isFirstNameMissing || undefined}
-              aria-describedby={isFirstNameMissing ? "first-name-error" : undefined}
-              footer={isFirstNameMissing ? <RequiredFieldError id="first-name-error" label="First Name" /> : undefined}
-            />
-            <Input
-              label={isFieldRequired("last_name") ? <RequiredFieldLabel label="Last Name" /> : "Last Name"}
-              value={lname}
-              onChange={(e: React.KeyboardEvent<HTMLInputElement>) => setLname(e.currentTarget.value)}
-              name="last_name"
-              aria-required={isFieldRequired("last_name")}
-              aria-invalid={isLastNameMissing || undefined}
-              aria-describedby={isLastNameMissing ? "last-name-error" : undefined}
-              footer={isLastNameMissing ? <RequiredFieldError id="last-name-error" label="Last Name" /> : undefined}
-            />
-            <Input label="E-mail" type="email" readOnly={true} value={user?.email ?? ""} />
-            <Input
-              label={isFieldRequired("phone") ? <RequiredFieldLabel label="Phone" /> : "Phone"}
-              type="phone"
-              onChange={(e: React.KeyboardEvent<HTMLInputElement>) => setPhone(e.currentTarget.value)}
-              value={phone}
-              name="phone"
-              aria-required={isFieldRequired("phone")}
-              aria-invalid={isPhoneMissing || undefined}
-              aria-describedby={isPhoneMissing ? "phone-error" : undefined}
-              footer={isPhoneMissing ? <RequiredFieldError id="phone-error" label="Phone" /> : undefined}
-            />
-            {user?.social_accounts?.map((account) => (
-              <div className={`${styles.formGrid} ${styles.fullWidth}`} key={account.provider}>
-                <Input label="Connected Account" readOnly={true} value={formatProvider(account.provider)} />
-                <Input
-                  label="Connected Since"
-                  readOnly={true}
-                  value={format(new Date(account.date_joined), "dd MMM yyyy")}
-                />
-              </div>
-            ))}
-            {getAccountSettingsPersonalInfoExtras().map((PersonalInfoExtra, index) => (
-              <PersonalInfoExtra key={index} />
-            ))}
+        <Form form={form}>
+          <div className={ROW}>
+            <FormInput form={form} name="first_name" label="First Name" required={isFieldRequired("first_name")} />
+            <FormInput form={form} name="last_name" label="Last Name" required={isFieldRequired("last_name")} />
           </div>
-          <div className={styles.formActions}>
-            <Button className="w-[120px]" waiting={isInProgress}>
-              Save
-            </Button>
+          <div className={ROW}>
+            <FormInput form={form} name="email" label="E-mail" type="email" readOnly />
+            <FormInput form={form} name="phone" label="Phone" type="tel" required={isFieldRequired("phone")} />
           </div>
-        </form>
+          {values.social_accounts.map((account, index) => (
+            <div className={ROW} key={account.provider}>
+              <FormInput form={form} name={`social_accounts.${index}.provider`} label="Connected Account" readOnly />
+              <FormInput form={form} name={`social_accounts.${index}.since`} label="Connected Since" readOnly />
+            </div>
+          ))}
+          {extras.length > 0 && (
+            // An extra may render nothing for this user: an empty row takes no space.
+            <div className={`${ROW} empty:hidden`}>
+              {extras.map((PersonalInfoExtra, index) => (
+                <PersonalInfoExtra key={index} />
+              ))}
+            </div>
+          )}
+          <FormMessage />
+          <FormActions />
+        </Form>
       </div>
     </div>
   );

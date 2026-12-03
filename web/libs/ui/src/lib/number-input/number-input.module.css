@@ -109,3 +109,8 @@
 [data-layout] .field.side:has(> span > span) {
   width: calc(5 * var(--spacing-wider));
 }
+
+/* A field whose largest number has five digits or more needs the same room, or the number is cut. */
+[data-layout] .field.wide {
+  width: calc(5 * var(--spacing-wider));
+}

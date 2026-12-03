@@ -121,8 +121,9 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const isInvalid = invalid || Boolean(error);
     const generatedId = useId();
     const controlId = props.id ?? `field-${generatedId}`;
-    // A stored secret starts saved; Change opens the field to type a new one.
-    const [replacing, setReplacing] = useState(false);
+    // A stored secret starts saved; Change opens the field to type a new one. A field mounted again with a typed
+    // replacement (a wizard step left and reopened) stays open, so the value that will be sent is the one shown.
+    const [replacing, setReplacing] = useState(() => storedSecret && !empty);
     const saved = storedSecret && !replacing;
     const focusAfterChange = useRef(false);
     useEffect(() => {

@@ -1,431 +1,278 @@
-import { forwardRef, useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ModalWindow, Stepper, type StepperStep } from "@humansignal/ui";
-import { ProviderSelectionStep, ProviderDetailsStep, PreviewStep, ReviewStep } from "./Steps";
-import { FormError } from "./components/form-error";
-import { FormFooter } from "./components/form-footer";
-import { useStorageForm } from "./hooks/useStorageForm";
-import { useStorageApi } from "./hooks/useStorageApi";
-import { step1Schema, getProviderSchema } from "./schemas";
-import { addProvider } from "./providers";
+import { Form, FormMessage, useAppForm, useFormValues } from "../../forms";
 import { emitAppCommonEvent } from "../../utils/appCommonTelemetry";
+import { FormFooter, type WizardIntent } from "./components/form-footer";
+import { isOk, useStorageApi } from "./hooks/useStorageApi";
+import { type StepKind, wizardSchema } from "./schemas";
+import { PreviewStep, ProviderDetailsStep, ProviderSelectionStep, ReviewStep } from "./Steps";
 import type { ProviderConfig } from "./types/provider";
+import {
+  createValues,
+  editValues,
+  resetsConnection,
+  type StorageFile,
+  type StorageTarget,
+  type StorageValues,
+} from "./values";
 
 interface StorageProviderFormProps {
   onSubmit: () => void;
-  target?: "import" | "export";
+  target?: StorageTarget;
   project?: any;
   storage?: any;
   title?: string;
-  storageTypes: {
-    title: string;
-    name: string;
-  }[];
+  /** @deprecated The providers describe themselves; the list of types is not read. */
+  storageTypes?: { title: string; name: string }[];
   providers: Record<string, ProviderConfig>;
+  /** Starting values per provider, over the provider's own defaults. */
   defaultValues?: Record<string, Record<string, any>>;
   onClose?: () => void;
-  onHide?: () => void;
   open?: boolean;
   dataTestId?: string;
 }
 
-export const StorageProviderForm = forwardRef<unknown, StorageProviderFormProps>(
-  (
-    {
-      onSubmit,
-      target,
-      project,
-      storage,
-      title,
-      storageTypes,
-      providers,
-      defaultValues,
-      onClose = () => {},
-      onHide,
-      open = true,
-      dataTestId,
-    },
-    ref,
-  ) => {
-    const [type, setType] = useState<string | undefined>(storage?.type || storage?.provider || "s3");
-    const [filesPreview, setFilesPreview] = useState<any[] | null>(null);
-    const [connectionChecked, setConnectionChecked] = useState(false);
+const STEP_TITLES: Record<StepKind, string> = {
+  provider: "Select Provider",
+  connection: "Configure Connection",
+  preview: "Import Settings & Preview",
+  review: "Review & Confirm",
+};
 
-    const handleClose = () => {
-      resetForm();
-      setFilesPreview(null);
-      setConnectionChecked(false);
-      setType("s3");
-      onClose();
-    };
+/** A stored storage keeps its provider; only an import storage previews and reviews what it will bring in. */
+const stepsFor = (isEditMode: boolean, target: StorageTarget): StepKind[] => [
+  ...(isEditMode ? [] : (["provider"] as const)),
+  "connection",
+  ...(target === "import" ? (["preview", "review"] as const) : []),
+];
 
-    // Initialize providers first
-    useEffect(() => {
-      Object.entries(providers).forEach(([name, config]) => {
-        addProvider(name, config);
-      });
-    }, [providers]);
+/** What the dialog says under its title: the dialog has no heading of its own for the step. */
+const stepDescription = (step: StepKind, config?: ProviderConfig) =>
+  ({
+    provider: "Select the cloud storage service where your data is stored",
+    connection: config?.description.trim(),
+    preview: "Set up filters for your files and preview what will be synchronized",
+    review: "Review your connection details and confirm to start importing",
+  })[step];
 
-    // Determine if we're in edit mode
-    const isEditMode = Boolean(storage);
+const formatSize = (bytes: number) => {
+  if (bytes === 0) return "0 Bytes";
+  const k = 1024;
+  const sizes = ["Bytes", "KB", "MB", "GB", "TB", "PB"];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return `${Number.parseFloat((bytes / k ** i).toFixed(2))} ${sizes[i]}`;
+};
 
-    // Define steps based on edit mode and target
-    const effectiveTarget = target || "import"; // Default to import if target is undefined
-    const steps = isEditMode
-      ? [
-          {
-            title: "Configure Connection",
-            schema: getProviderSchema(type || "s3", isEditMode, effectiveTarget),
-          },
-          // Only include preview and review steps for import storages
-          ...(effectiveTarget === "import"
-            ? [{ title: "Import Settings & Preview" }, { title: "Review & Confirm" }]
-            : []),
-        ]
-      : [
-          { title: "Select Provider", schema: step1Schema },
-          {
-            title: "Configure Connection",
-            schema: getProviderSchema(type || "s3", isEditMode, effectiveTarget),
-          },
-          // Only include preview and review steps for import storages
-          ...(effectiveTarget === "import"
-            ? [{ title: "Import Settings & Preview" }, { title: "Review & Confirm" }]
-            : []),
-        ];
+export const StorageProviderForm = ({
+  onSubmit,
+  target: givenTarget,
+  project,
+  storage,
+  title,
+  providers,
+  defaultValues,
+  onClose = () => {},
+  open = true,
+  dataTestId,
+}: StorageProviderFormProps) => {
+  const isEditMode = Boolean(storage);
+  const target = givenTarget || "import";
+  const steps = useMemo(() => stepsFor(isEditMode, target), [isEditMode, target]);
+  const [stepIndex, setStepIndex] = useState(0);
+  const step = steps[stepIndex];
+  const currentStep = useRef(step);
+  currentStep.current = step;
 
-    // Update steps when provider changes to ensure schema is current
-    const [currentSteps, setCurrentSteps] = useState(steps);
+  const [connectionChecked, setConnectionChecked] = useState(false);
+  const [filesPreview, setFilesPreview] = useState<StorageFile[] | null>(null);
+  const intent = useRef<WizardIntent | null>(null);
+  const [running, setRunning] = useState<WizardIntent | null>(null);
 
-    // Initialize form state management
-    const {
-      formState,
-      setFormState,
-      errors,
-      setErrors,
-      validateEntireForm,
-      handleProviderFieldChange,
-      handleFieldBlur,
-      setCurrentStep,
-      resetForm,
-    } = useStorageForm({
-      project,
-      isEditMode,
-      steps: currentSteps,
-      storage,
-      defaultValues,
-    });
+  const [initialValues] = useState<StorageValues>(() => {
+    if (storage) return editValues(storage, providers[storage.type || storage.provider || "s3"], project);
+    const first = providers.s3 ?? Object.values(providers).find((provider) => !provider.disabled);
+    return first ? createValues(first, project, defaultValues?.[first.name]) : { project, provider: "" };
+  });
+  const schema = useMemo(
+    () => wizardSchema({ providers, isEditMode, target, step: () => currentStep.current }),
+    [providers, isEditMode, target],
+  );
+  const api = useStorageApi({ target: givenTarget, storage, project, providers });
 
-    const { currentStep, formData } = formState;
+  const telemetry = (values: StorageValues) => ({
+    surface: "project_setup",
+    provider: values.provider ?? null,
+    target: givenTarget,
+    project_id: project ?? null,
+  });
 
-    const stepperSteps = useMemo((): StepperStep[] => {
-      return currentSteps.map((step, index) => ({
-        id: `storage-step-${index}`,
-        label: step.title,
-        completed: index < currentStep,
-        canNavigate: isEditMode || index < currentStep,
-      }));
-    }, [currentSteps, currentStep, isEditMode]);
-
-    // Update type when formData.provider changes in edit mode
-    useEffect(() => {
-      if (isEditMode && formData.provider && formData.provider !== type) {
-        setType(formData.provider);
-      }
-    }, [isEditMode, formData.provider, type]);
-
-    useEffect(() => {
-      const effectiveTarget = target || "import";
-      const newSteps = isEditMode
-        ? [
-            {
-              title: "Configure Connection",
-              schema: getProviderSchema(formData.provider || type || "s3", isEditMode, effectiveTarget),
-            },
-            // Only include preview and review steps for import storages
-            ...(effectiveTarget === "import"
-              ? [{ title: "Import Settings & Preview" }, { title: "Review & Confirm" }]
-              : []),
-          ]
-        : [
-            { title: "Select Provider", schema: step1Schema },
-            {
-              title: "Configure Connection",
-              schema: getProviderSchema(formData.provider || type || "s3", isEditMode, effectiveTarget),
-            },
-            // Only include preview and review steps for import storages
-            ...(effectiveTarget === "import"
-              ? [{ title: "Import Settings & Preview" }, { title: "Review & Confirm" }]
-              : []),
-          ];
-      setCurrentSteps(newSteps);
-    }, [formData.provider, type, isEditMode, target]);
-
-    // Handle modal hide (including Escape key)
-    useEffect(() => {
-      if (onHide) {
-        const _handleModalHide = () => {
-          resetForm();
-          setFilesPreview(null);
-          setConnectionChecked(false);
-          setType("s3");
-          onHide();
-        };
-
-        // Set up the handler but don't call it immediately
-        // The handler will be called when the modal is actually hidden
-      }
-    }, [onHide, resetForm]);
-
-    // Sync backend validation_errors to current form errors so inputs show the exact API message
-    // instead of surfacing a global modal. The API hook normalizes DRF's shape into
-    // { fieldName: "message" }, which we merge into our stateful error map.
-    const handleServerValidationErrors = useCallback(
-      (serverErrors: Record<string, string>) => {
-        if (!serverErrors || Object.keys(serverErrors).length === 0) return;
-        setErrors((prev) => ({
-          ...prev,
-          ...serverErrors,
-        }));
-      },
-      [setErrors],
-    );
-
-    // Initialize API hooks
-    const { testConnectionMutation, createStorageMutation, saveStorageMutation, loadFilesPreviewMutation, action } =
-      useStorageApi({
-        target,
-        storage,
-        project,
-        onSubmit,
-        onValidationError: handleServerValidationErrors,
-        onClose: () => {
-          resetForm();
-          setFilesPreview(null);
-          setConnectionChecked(false);
-          setType("s3");
-          onClose();
-        },
-      });
-
-    // Handle provider selection
-    const handleSelectChange = (name: string, value: string) => {
-      setType(value);
-      handleProviderFieldChange(name, value, () => {
-        setFilesPreview(null);
-        setConnectionChecked(false);
-      });
-      emitAppCommonEvent("storage_provider_selected", {
-        surface: "project_setup",
-        provider: value,
-        target,
-        project_id: project ?? null,
-      });
-    };
-
-    // Handle form navigation
-    const handleStepClick = (stepIndex: number) => {
-      if (isEditMode || stepIndex <= currentStep) {
-        setCurrentStep(stepIndex);
-      }
-    };
-
-    const nextStep = () => {
-      if (validateEntireForm()) {
-        if (currentStep < currentSteps.length - 1) {
-          setCurrentStep(currentStep + 1);
-        } else {
-          createStorageMutation.mutate(formData);
-        }
-      }
-    };
-
-    const saveOnly = () => {
-      if (validateEntireForm()) {
-        saveStorageMutation.mutate(formData);
-      }
-    };
-
-    const prevStep = () => {
-      if (currentStep > 0) {
-        setCurrentStep(currentStep - 1);
-      }
-    };
-
-    // Handle API operations
-    const testStorageConnection = async () => {
-      if (!validateEntireForm()) return;
-      testConnectionMutation.mutate(formData, {
-        onSuccess: (response) => {
-          const isSuccess = response?.$meta?.ok || response?.$meta?.status === 200;
-          setConnectionChecked(isSuccess);
-          emitAppCommonEvent("storage_connection_tested", {
-            surface: "project_setup",
-            provider: formData.provider,
-            target,
-            project_id: project ?? null,
-            success: Boolean(isSuccess),
-            status: response?.$meta?.status ?? null,
-          });
-        },
-        onError: () => {
-          setConnectionChecked(false);
-          emitAppCommonEvent("storage_connection_tested", {
-            surface: "project_setup",
-            provider: formData.provider,
-            target,
-            project_id: project ?? null,
-            success: false,
-            status: null,
-          });
-        },
-      });
-    };
-
-    const loadFilesPreview = async () => {
-      if (!validateEntireForm()) return;
-      loadFilesPreviewMutation.mutate(formData, {
-        onSuccess: (response) => {
-          if (response?.files) {
-            setFilesPreview(response.files);
-          } else {
-            setFilesPreview(null);
+  const form = useAppForm<StorageValues, StorageValues>({
+    schema,
+    defaultValues: initialValues,
+    // Every footer button submits the form, so each one acts on valid values only.
+    onSubmit: async (values) => {
+      const isLast = stepIndex === steps.length - 1;
+      const forward: WizardIntent = isLast ? (target === "export" ? "save" : "saveSync") : "next";
+      // Enter in a field submits with no button pressed: it does what the footer allows at this point.
+      const needsConnection = step === "connection" && !isEditMode && !connectionChecked;
+      const wanted = intent.current ?? (needsConnection ? "test" : forward);
+      if (step === "provider" && providers[values.provider]?.disabled) return undefined;
+      setRunning(wanted);
+      try {
+        switch (wanted) {
+          case "next":
+            setStepIndex((index) => Math.min(index + 1, steps.length - 1));
+            return undefined;
+          case "test": {
+            let result: Awaited<ReturnType<typeof api.test>> = null;
+            try {
+              result = await api.test(values);
+              return result;
+            } finally {
+              setConnectionChecked(isOk(result));
+              emitAppCommonEvent("storage_connection_tested", {
+                ...telemetry(values),
+                success: isOk(result),
+                status: result?.$meta?.status ?? null,
+              });
+            }
           }
-        },
-        onError: () => {
-          setFilesPreview(null);
-        },
-      });
-    };
-
-    // Format file size helper
-    const formatSize = (bytes: number) => {
-      if (bytes === 0) return "0 Bytes";
-      const k = 1024;
-      const sizes = ["Bytes", "KB", "MB", "GB", "TB", "PB"];
-      const i = Math.floor(Math.log(bytes) / Math.log(k));
-      return `${Number.parseFloat((bytes / k ** i).toFixed(2))} ${sizes[i]}`;
-    };
-
-    return (
-      <ModalWindow
-        open={open}
-        onOpenChange={(isOpen) => !isOpen && handleClose()}
-        title={title}
-        description="Import your data from cloud storage providers"
-        size="large"
-        closeOnScrimClick={false}
-        dataTestId={dataTestId}
-        footer={
-          <FormFooter
-            currentStep={currentStep}
-            totalSteps={currentSteps.length}
-            onPrevious={prevStep}
-            onNext={nextStep}
-            onSave={saveOnly}
-            isEditMode={isEditMode}
-            connectionChecked={connectionChecked}
-            filesPreview={filesPreview}
-            testConnection={{
-              isLoading: testConnectionMutation.isLoading,
-              mutate: testStorageConnection,
-            }}
-            loadPreview={{
-              isLoading: loadFilesPreviewMutation.isLoading,
-              mutate: loadFilesPreview,
-            }}
-            createStorage={{
-              isLoading: createStorageMutation.isLoading,
-            }}
-            saveStorage={{
-              isLoading: saveStorageMutation.isLoading,
-            }}
-            target={effectiveTarget}
-            isProviderDisabled={providers[formData.provider]?.disabled || false}
-          />
+          case "preview": {
+            const result = await api.preview(values);
+            setFilesPreview(isOk(result) && Array.isArray(result?.files) ? (result.files as StorageFile[]) : null);
+            return result;
+          }
+          default: {
+            const sync = wanted === "saveSync";
+            const result = await api.save(values, sync);
+            emitAppCommonEvent("storage_saved", {
+              ...telemetry(values),
+              edit: isEditMode,
+              sync: sync && target !== "export",
+              success: isOk(result),
+            });
+            if (isOk(result)) {
+              onSubmit();
+              onClose();
+            }
+            return result;
+          }
         }
-      >
+      } finally {
+        setRunning(null);
+      }
+    },
+  });
+
+  const values = useFormValues(form);
+  const config: ProviderConfig | undefined = providers[values.provider];
+
+  // A new storage takes its provider's defaults when the provider changes. Any other change puts a tested
+  // connection and a loaded preview out of date, unless the field says it does not touch the connection.
+  const previous = useRef(values);
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = values;
+    if (before === values) return;
+
+    if (!isEditMode && before.provider !== values.provider) {
+      const next = providers[values.provider];
+      if (next) form.reset(createValues(next, project, defaultValues?.[next.name], values));
+    }
+
+    const changed = [...new Set([...Object.keys(before), ...Object.keys(values)])].filter(
+      (key) => before[key] !== values[key],
+    );
+    if (changed.some((key) => resetsConnection(key, providers[values.provider]))) {
+      setConnectionChecked(false);
+      setFilesPreview(null);
+    }
+  }, [values]);
+
+  const run = (wanted: WizardIntent) => {
+    intent.current = wanted;
+    void form.submit().finally(() => {
+      intent.current = null;
+    });
+  };
+
+  // A provider's title may break over two lines on its card; in the dialog title it is one line.
+  const providerName = step === "provider" ? null : config?.title.replace(/\s+/g, " ").trim();
+
+  const stepperSteps = useMemo(
+    (): StepperStep[] =>
+      steps.map((kind, index) => ({
+        id: `storage-step-${index}`,
+        label: STEP_TITLES[kind],
+        completed: index < stepIndex,
+        canNavigate: isEditMode || index < stepIndex,
+      })),
+    [steps, stepIndex, isEditMode],
+  );
+
+  return (
+    <ModalWindow
+      open={open}
+      onOpenChange={(isOpen) => !isOpen && onClose()}
+      // Once a provider is chosen the title names it, so every later step says which storage it is for.
+      title={providerName ? `${title}: ${providerName}` : title}
+      description={stepDescription(step, config)}
+      size="large"
+      closeOnScrimClick={false}
+      dataTestId={dataTestId}
+      footer={
+        <FormFooter
+          step={step}
+          isFirstStep={stepIndex === 0}
+          isLastStep={stepIndex === steps.length - 1}
+          isEditMode={isEditMode}
+          target={target}
+          connectionChecked={connectionChecked}
+          previewLoaded={filesPreview !== null}
+          running={form.isSubmitting ? running : null}
+          isProviderDisabled={Boolean(config?.disabled)}
+          onPrevious={() => setStepIndex((index) => Math.max(index - 1, 0))}
+          onIntent={run}
+        />
+      }
+    >
+      <Form form={form} autoComplete="off">
         <div className="flex justify-center">
           <Stepper
             aria-label="Storage setup progress"
             className="w-auto"
             steps={stepperSteps}
-            currentStepIndex={currentStep}
-            onStepSelect={handleStepClick}
+            currentStepIndex={stepIndex}
+            onStepSelect={(index) => (isEditMode || index <= stepIndex) && setStepIndex(index)}
             data-testid="storage-provider-form-stepper"
           />
         </div>
 
-        <div className="pt-base">
-          {(() => {
-            const actualStep = isEditMode ? currentStep + 1 : currentStep;
+        {step === "provider" && (
+          <ProviderSelectionStep
+            form={form}
+            providers={providers}
+            onPick={(provider) => emitAppCommonEvent("storage_provider_selected", telemetry({ ...values, provider }))}
+          />
+        )}
+        {step === "connection" && (
+          <ProviderDetailsStep
+            form={form}
+            provider={values.provider}
+            config={config}
+            isEditMode={isEditMode}
+            target={target}
+          />
+        )}
+        {step === "preview" && (
+          <PreviewStep form={form} type={values.provider} filesPreview={filesPreview} formatSize={formatSize} />
+        )}
+        {step === "review" && (
+          <ReviewStep form={form} config={config} filesPreview={filesPreview} formatSize={formatSize} />
+        )}
 
-            switch (actualStep) {
-              case 0:
-                return (
-                  <ProviderSelectionStep
-                    formData={formData}
-                    errors={errors}
-                    handleSelectChange={handleSelectChange}
-                    setFormState={setFormState}
-                    providers={providers}
-                    target={target}
-                  />
-                );
-              case 1:
-                return (
-                  <ProviderDetailsStep
-                    formData={formData}
-                    errors={errors}
-                    handleProviderFieldChange={(name: string, value: any) => {
-                      handleProviderFieldChange(name, value, () => {
-                        setFilesPreview(null);
-                        setConnectionChecked(false);
-                      });
-                    }}
-                    handleFieldBlur={handleFieldBlur}
-                    provider={formData.provider || "s3"}
-                    isEditMode={isEditMode}
-                    target={effectiveTarget}
-                  />
-                );
-              case 2:
-                return (
-                  <PreviewStep
-                    formData={formData}
-                    formState={formState}
-                    setFormState={setFormState}
-                    handleChange={(e) => {
-                      const { name, value } = e.target as HTMLInputElement;
-                      handleProviderFieldChange(name, value, () => {
-                        setFilesPreview(null);
-                        setConnectionChecked(false);
-                      });
-                    }}
-                    action={action}
-                    target={effectiveTarget}
-                    type={type!}
-                    project={project}
-                    storage={storage}
-                    onSubmit={onSubmit}
-                    formRef={ref}
-                    filesPreview={filesPreview}
-                    formatSize={formatSize}
-                    onImportSettingsChange={() => {
-                      setFilesPreview(null);
-                      setConnectionChecked(false);
-                    }}
-                  />
-                );
-              case 3:
-                return <ReviewStep formData={formData} filesPreview={filesPreview} formatSize={formatSize} />;
-              default:
-                return null;
-            }
-          })()}
-        </div>
-
-        <FormError />
-      </ModalWindow>
-    );
-  },
-);
+        <FormMessage />
+      </Form>
+    </ModalWindow>
+  );
+};

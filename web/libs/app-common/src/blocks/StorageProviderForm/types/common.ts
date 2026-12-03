@@ -25,12 +25,16 @@ export interface FieldDefinition {
   max?: number; // For number/counter fields
   step?: number; // For number/counter fields
   autoComplete?: string; // For input fields
-  gridCols?: number; // How many columns this field should span (1-12)
   accessKey?: boolean; // Whether this field is an access key/credential that should be handled specially in edit mode
   target?: "import" | "export"; // Only show this field for the specified storage type (undefined = show for both)
   resetConnection?: boolean; // Whether changing this field should reset the connection check (default: true)
   readOnly?: boolean; // Whether this field should be read-only (not editable by user)
   visibleWhen?: VisibleWhen;
+  /** The field is enabled only while this condition matches current form data. */
+  dependsOn?: {
+    field: string;
+    value: unknown | ((dependencyValue: any, formData: Record<string, any>) => boolean);
+  };
   /** When set, the field is required only if this condition matches current form data. */
   requiredWhen?: VisibleWhen;
 }
@@ -39,15 +43,21 @@ export interface MessageDefinition {
   name: string;
   type: "message";
   content: JSX.Element | FC;
-  gridCols?: number;
   variant?: "warning";
   visibleWhen?: VisibleWhen;
 }
 
 // Layout row definition
 export interface LayoutRow {
-  fields: string[]; // Array of field names that should be on the same row
-  gap?: number; // Gap between fields in the row
+  fields: string[]; // Field names that share the row
+  /**
+   * How many of the row's 12 columns each field takes, in the order of `fields`: `[8, 4]` gives a long field
+   * and a short one. Without it the fields share the row equally. Below the `md` breakpoint every field takes
+   * the full width, one under another.
+   */
+  spans?: number[];
+  /** Consecutive rows with the same group sit under that title: "Location", "Credentials". */
+  group?: string;
 }
 
 // Provider configuration interface

@@ -76,7 +76,7 @@ export function FormMessage({ className }: { className?: string }) {
   const form = useFormContext("FormMessage");
   if (!form.formError) return null;
   return (
-    <Message variant="negative" role="alert" className={className}>
+    <Message variant="negative" role="alert" className={className} data-testid="form-message">
       {/* A server message can carry a link ("Learn more"): sanitised like the global error dialog. */}
       <span dangerouslySetInnerHTML={{ __html: sanitizeHtml(form.formError) }} />
     </Message>

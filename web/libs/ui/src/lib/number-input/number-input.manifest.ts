@@ -16,6 +16,7 @@ export default defineManifest({
   props_rules: [
     "stepper side by default; compact only where space is tight",
     "unit for %, minutes and the like, never text placed over the field",
+    "clampTyped={false} when a typed number out of range must be refused with a message, not changed",
   ],
   replaces: ['jsx:<input type="number">'],
   notes:

@@ -1,19 +1,20 @@
 import { atomWithMutation, atomWithQuery, queryClientAtom } from "jotai-tanstack-query";
 import { useAtomValue } from "jotai";
-import clsx from "clsx";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import { getApiInstance, useCopyText } from "@humansignal/core";
-import styles from "./PersonalJWTToken.module.css";
 import { useStepUp, type WithStepUp } from "../../../components/step-up/step-up-provider";
-import { ConfirmDialog, type ConfirmDialogContent, Button, Message, ModalWindow } from "@humansignal/ui";
-
-/**
- * FIXME: This is legacy imports. We're not supposed to use such statements
- * each one of these eventually has to be migrated to core/ui
- */
-import { Input, Label } from "apps/labelstudio/src/components/Form/Elements";
-import { Tooltip } from "@humansignal/ui";
+import {
+  Button,
+  ConfirmDialog,
+  type ConfirmDialogContent,
+  Input,
+  Message,
+  ModalWindow,
+  Spinner,
+  Tooltip,
+  Typography,
+} from "@humansignal/ui";
 
 type Token = {
   token: string;
@@ -29,7 +30,7 @@ const tokensListAtom = atomWithQuery(() => ({
     const api = getApiInstance();
     const tokens = await api.invoke("accessTokenList");
     if (!tokens.$meta.ok) {
-      console.error(token.error);
+      console.error(tokens.error);
       return [];
     }
 
@@ -103,10 +104,6 @@ export function PersonalJWTToken() {
   const createToken = useAtomValue(refreshTokenAtom);
   const queryClient = useAtomValue(queryClientAtom);
 
-  const tokensListClassName = clsx({
-    [styles.tokensList]: tokens.data && tokens.data.length,
-  });
-
   const revoke = useCallback(
     async (token: string) => {
       setPendingConfirm({
@@ -139,39 +136,38 @@ export function PersonalJWTToken() {
   }
 
   return (
-    <div className={styles.personalAccessToken}>
-      <div className={tokensListClassName}>
-        {tokens.isLoading ? (
-          <div>loading...</div>
-        ) : tokens.isSuccess && tokens.data && tokens.data.length ? (
-          <div>
-            <Label text="Access Token" className={styles.label} />
-            <div className="flex flex-col gap-tight">
-              {tokens.data.map((token, index) => {
-                return (
-                  <div key={`${token.expires_at}${index}`} className={styles.token}>
-                    <div className={styles.tokenWrapper}>
-                      <div className={styles.expirationDate}>
-                        {token.expires_at
-                          ? `Expires on ${format(new Date(token.expires_at), "MMM dd, yyyy HH:mm")}`
-                          : "Personal access token"}
-                      </div>
-                      <div className={styles.tokenString}>{token.token}</div>
-                    </div>
-                    <Button variant="negative" look="outlined" onClick={() => revoke(token.token)}>
-                      Revoke
-                    </Button>
-                  </div>
-                );
-              })}
+    <div className="flex flex-col gap-base">
+      {tokens.isLoading ? (
+        <Spinner />
+      ) : tokens.isSuccess && tokens.data && tokens.data.length ? (
+        <div className="flex flex-col gap-tight">
+          <Typography variant="label" size="medium">
+            Access Token
+          </Typography>
+          {tokens.data.map((token, index) => (
+            <div
+              key={`${token.expires_at}${index}`}
+              className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-base"
+            >
+              <Typography variant="body" size="medium">
+                {token.expires_at
+                  ? `Expires on ${format(new Date(token.expires_at), "MMM dd, yyyy HH:mm")}`
+                  : "Personal access token"}
+              </Typography>
+              <Typography variant="body" size="medium" className="truncate text-neutral-content-subtlest">
+                {token.token}
+              </Typography>
+              <Button variant="negative" look="outlined" onClick={() => revoke(token.token)}>
+                Revoke
+              </Button>
             </div>
-          </div>
-        ) : tokens.isError ? (
-          <div>Unable to load tokens list</div>
-        ) : null}
-      </div>
+          ))}
+        </div>
+      ) : tokens.isError ? (
+        <Message variant="negative">Unable to load tokens list</Message>
+      ) : null}
       <Tooltip title="You can only have one active token" disabled={!disallowAddingTokens}>
-        <div style={{ width: "max-content" }}>
+        <div className="w-max">
           <Button disabled={disallowAddingTokens || dialogOpened} onClick={openDialog}>
             Create New Token
           </Button>
@@ -208,26 +204,28 @@ function CreateTokenForm() {
   }, []);
 
   return (
-    <div className="flex flex-col gap-tight">
-      <p>Copy your new access token from below and keep it secure. </p>
+    <div className="flex flex-col gap-base">
+      <Typography variant="body" size="medium">
+        Copy your new access token from below and keep it secure.
+      </Typography>
 
-      <div className="flex items-end w-full gap-tight">
-        <Input
-          label="Access Token"
-          labelProps={{ className: "flex-1", rawClassName: "flex-1" }}
-          className="w-full"
-          readOnly
-          value={data ?? ""}
-        />
+      <div className="flex w-full items-end gap-tight">
+        <div className="min-w-0 flex-1">
+          <Input label="Access Token" readOnly value={data ?? ""} />
+        </div>
         <Button onClick={() => copy()} disabled={copied} variant="neutral" look="outlined">
           {copied ? "Copied!" : "Copy"}
         </Button>
       </div>
 
       {data?.expires_at && (
-        <div>
-          <Label text="Token Expiry Date" />
-          {data && format(new Date(data?.expires_at), "MMM dd, yyyy HH:mm z")}
+        <div className="flex flex-col gap-tightest">
+          <Typography variant="label" size="medium">
+            Token Expiry Date
+          </Typography>
+          <Typography variant="body" size="medium">
+            {format(new Date(data?.expires_at), "MMM dd, yyyy HH:mm z")}
+          </Typography>
         </div>
       )}
 

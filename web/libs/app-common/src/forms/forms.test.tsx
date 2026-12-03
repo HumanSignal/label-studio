@@ -212,7 +212,7 @@ describe("useAppForm: server errors", () => {
     const url = screen.getByLabelText("Backend URL");
     expect(url.getAttribute("aria-invalid")).toBe("true");
     expect(describedBy(url)).toContain("Could not reach this URL");
-    expect(screen.getByRole("alert").textContent).toContain("Project is archived");
+    expect(screen.getByTestId("form-message").textContent).toContain("Project is archived");
     expect(onError).toHaveBeenCalledTimes(1);
   });
 

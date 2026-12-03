@@ -378,6 +378,14 @@ export function useFormValue<TIn extends FormValues, TOut, N extends FieldName<T
   return useWatch({ control: form._kit.control, name });
 }
 
+/**
+ * Every value of the form, for a form whose fields depend on several others (a field shown, required or disabled
+ * by a rule over the whole form). Re-renders on every change: reach for `useFormValue` when one field is enough.
+ */
+export function useFormValues<TIn extends FormValues, TOut>(form: AppForm<TIn, TOut>): TIn {
+  return useWatch({ control: form._kit.control }) as TIn;
+}
+
 /** A list field whose items are objects (headers, origins, recipients). */
 export type RowsName<TIn extends FormValues> = FieldArrayPath<TIn>;
 
