@@ -189,6 +189,13 @@ class AnnotationSerializer(ImmutableOnUpdateMixin, FlexFieldsModelSerializer):
     """"""
 
     result = AnnotationResultField(required=False)
+    # Set by the enterprise annotation API, which checks it against the task's scope
+    asked_dimensions = serializers.ListField(
+        child=serializers.CharField(),
+        read_only=True,
+        allow_null=True,
+        help_text='Names of the dimensions the annotator was asked, for a partial annotation. Null for a full annotation',
+    )
     created_username = serializers.SerializerMethodField(default='', read_only=True, help_text='Username string')
     created_ago = serializers.CharField(default='', read_only=True, help_text='Time delta from creation time')
     completed_by = AnonymizedUserPrimaryKeyRelatedField(required=False, queryset=User.objects.all())
@@ -255,7 +262,16 @@ class AnnotationSerializer(ImmutableOnUpdateMixin, FlexFieldsModelSerializer):
             # against the contributor's uploads.
             if self.instance is not None:
                 user = getattr(self.instance, 'completed_by', None) or user
-            validation_errors = custom_interface_validator(project, data.get('result', []), task=task, user=user)
+            # A partial annotation is checked against the questions it was asked: the submitted ones, or on an
+            # edit the ones saved with the annotation.
+            asked = (
+                data['asked_dimensions']
+                if 'asked_dimensions' in data
+                else getattr(self.instance, 'asked_dimensions', None)
+            )
+            validation_errors = custom_interface_validator(
+                project, data.get('result', []), task=task, user=user, asked_dimensions=asked
+            )
             if validation_errors:
                 raise ValidationError(f'Error validating annotation: {validation_errors}')
 
@@ -320,6 +336,12 @@ class AnnotationStubSerializer(FlexFieldsModelSerializer):
     completed_by = AnonymizedUserPrimaryKeyRelatedField(required=False, queryset=User.objects.all())
     # Mark this as a stub so frontend knows to fetch full data on selection
     is_stub = serializers.SerializerMethodField(read_only=True)
+    asked_dimensions = serializers.ListField(
+        child=serializers.CharField(),
+        read_only=True,
+        allow_null=True,
+        help_text='Names of the dimensions the annotator was asked, for a partial annotation. Null for a full annotation',
+    )
 
     def get_created_username(self, annotation) -> str:
         user = annotation.completed_by
@@ -359,6 +381,7 @@ class AnnotationStubSerializer(FlexFieldsModelSerializer):
             'ground_truth',
             'was_cancelled',
             'is_stub',
+            'asked_dimensions',
         ]
 
 
