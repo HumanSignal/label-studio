@@ -49,50 +49,25 @@
       });
   }
 
-  window.addEventListener("load", (event) => {
-    const searchInput = document.querySelector("#docsearch-input");
+  window.addEventListener("load", () => {
+    const searchContainer = document.querySelector("#docsearch");
 
-    const siteVersion = searchInput.dataset.siteVersion;
+    if (!searchContainer || typeof window.docsearch !== "function") return;
 
-    const appId = "M7RXTHKYPM";
-    const apiKey = "8ed23cbc92e0806140603fb62236efee";
+    const siteVersion = searchContainer.dataset.siteVersion;
     const indexName =
-      siteVersion == "enterprise" ? "ghaction" : "labelstudiodocs";
+      siteVersion === "enterprise" ? "HumanSignal Docs" : "labelstud";
 
-    if (searchInput) {
-      window.docsearch({
-        container: "#docsearch-input",
-        inputSelector: "#docsearch-input",
-        appId,
-        apiKey,
-        indexName,
-        algoliaOptions: { hitsPerPage: 10 },
-      });
-
-      const handleFocusSearch = (e) => {
-        if (
-          document.activeElement.localName === "body" &&
-          e.code !== "Space" &&
-          e.code !== "MetaLeft" &&
-          !e.altKey &&
-          !e.shiftKey &&
-          !e.ctrlKey &&
-          !e.metaKey
-        ) {
-          searchInput.focus();
-        }
-
-        if (
-          document.activeElement.localName === "body" &&
-          e.code === "KeyK" &&
-          (e.metaKey || e.ctrlKey)
-        ) {
-          searchInput.focus();
-        }
-      };
-
-      window.addEventListener("keydown", handleFocusSearch);
-    }
+    window.docsearch({
+      container: searchContainer,
+      appId: "HELLEDAKPT",
+      apiKey: "e5be8620716425b067bcf5d9a09357a3",
+      indices: [{ name: indexName, searchParameters: { hitsPerPage: 10 } }],
+      placeholder: "Search docs",
+      translations: {
+        button: { buttonText: "Search docs", buttonAriaLabel: "Search docs" },
+      },
+    });
   });
 
   hamburgerButton.addEventListener("click", () => {

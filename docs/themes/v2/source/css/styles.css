@@ -2507,8 +2507,10 @@ svg[id^="mermaid-"] .persimmon.node rect {
   Search
 ****************************/
 
-.algolia-autocomplete {
-  width: 100%;
+body {
+  --docsearch-primary-color: var(--color-blue-400);
+  --docsearch-text-color: var(--color-gray-900);
+  --docsearch-font-family: var(--font-family-primary);
 }
 
 .AlgoliaSearch {
@@ -2516,6 +2518,7 @@ svg[id^="mermaid-"] .persimmon.node rect {
   display: flex;
   align-items: center;
   flex-basis: 325px;
+  min-width: 0;
   margin-left: auto;
   font-family: var(--font-family-primary);
 }
@@ -2533,11 +2536,12 @@ svg[id^="mermaid-"] .persimmon.node rect {
 }
 
 .AlgoliaSearchIcon {
+  position: absolute;
+  left: 1em;
   width: 1em;
   height: 1em;
   z-index: 1;
   pointer-events: none;
-  margin-right: -2em;
   fill: var(--color-gray-900);
 }
 
@@ -2546,119 +2550,46 @@ svg[id^="mermaid-"] .persimmon.node rect {
   --cmd-k-icon-color: var(--color-gray-900);
 
   position: absolute;
-  right: 21px;
+  right: 8px;
   pointer-events: none;
 }
 
-#docsearch-input {
-  align-self: center;
-  border-radius: 2em;
-  background-color: var(--color-gray-100);
-  border: 0;
-  padding: 0.75em 1em 0.75em 2.5em;
-  font-size: 1rem;
+#docsearch {
   width: 100%;
+  min-width: 0;
+}
+
+.AlgoliaSearch .DocSearch-Button {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  margin: 0;
   border: 1px solid var(--color-gray-300);
+  border-radius: 2em;
+  padding: 0.75em 4.25em 0.75em 2.5em;
+  background: var(--color-gray-100);
+  color: var(--color-gray-500);
   font-family: var(--font-family-primary);
   font-size: .875rem;
+  font-weight: 400;
+  box-shadow: none;
 }
 
-#docsearch-input::placeholder {
-  color: var(--color-gray-500);
-}
-
-#docsearch-input:focus {
-  outline-color: var(--color-blue-400);
-}
-
-.ds-dropdown-menu {
-  background-color: white;
-  border: 1px var(--color-gray-300) solid;
-  border-radius: .75rem;
-  /* top: calc(100% + 4px)!important; Needed to overwrite Algolia’s default style */
-  top: calc(100% + 7.5px) !important;
-  padding: 1em;
-  width: 160%;
-  box-shadow: 0 0 12px rgba(23, 20, 13, .16);
-}
-
-.algolia-docsearch-footer {
-  display: none;
-}
-
-.algolia-docsearch-suggestion {
-  text-decoration: none;
-  color: var(--color-gray-900);
-}
-
-.algolia-docsearch-suggestion:hover .algolia-docsearch-suggestion--wrapper {
+.AlgoliaSearch .DocSearch-Button:hover,
+.AlgoliaSearch .DocSearch-Button:focus-visible {
   border-color: var(--color-blue-400);
+  box-shadow: 0 0 0 1px var(--color-blue-400);
 }
 
-.algolia-docsearch-suggestion--category-header {
-  font-size: 1rem;
-  font-weight: 600;
-  margin-bottom: 0.5em;
-  margin-top: 1em;
-  border-top: 1px var(--color-gray-200) solid;
-  padding-top: 1em;
-}
-
-.ds-suggestion:first-child .algolia-docsearch-suggestion--category-header {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: none;
-}
-
-.algolia-docsearch-suggestion--wrapper {
-  background-color: var(--color-gray-100);
-  border: 1px var(--color-gray-100) solid;
-  border-radius: .25rem;
-  margin-top: .25rem;
-}
-
-.algolia-docsearch-suggestion--subcategory-inline {
+.AlgoliaSearch .DocSearch-Search-Icon,
+.AlgoliaSearch .DocSearch-Button-Keys {
   display: none;
 }
 
-.algolia-docsearch-suggestion--text {
-  font-size: 0.9em;
-  color: var(--color-gray-700);
-}
-
-.algolia-docsearch-suggestion--highlight {
-  color: var(--color-blue-400);
-  font-weight: 600;
-}
-
-.algolia-docsearch-suggestion--subcategory-column {
-  display: none;
-}
-
-.algolia-docsearch-suggestion--wrapper {
-  padding: 0.5em;
-}
-
-.algolia-docsearch-suggestion--category-header {
-  margin-bottom: 0.25em;
-}
-
-.algolia-docsearch-suggestion--content {
-  font-size: 0.875em;
-}
-
-.algolia-docsearch-suggestion__secondary:not(.algolia-docsearch-suggestion__main) .algolia-docsearch-suggestion--category-header {
-  display: none;
-}
-
-.algolia-docsearch-suggestion--title+.algolia-docsearch-suggestion--text {
-  margin-top: 0.5em;
-}
-
-@media (max-width: 1150px) {
-  .ds-dropdown-menu {
-    width: 100%;
-  }
+.AlgoliaSearch .DocSearch-Button-Placeholder {
+  display: inline-block;
+  padding: 0;
+  font-size: inherit;
 }
 
 /****************************
@@ -2744,19 +2675,24 @@ svg[id^="mermaid-"] .persimmon.node rect {
   background-color: var(--color-gray-000);
 }
 
-.page-tier-enterprise #docsearch-input {
-  color: var(--color-white);
-  background-color: var(--color-gray-800);
-  border: 1px var(--color-gray-600) solid;
-  font-family: var(--font-family-primary);
+.page-tier-enterprise .AlgoliaSearchCmdK {
+  --cmd-k-background-color: var(--color-gray-600);
+  --cmd-k-icon-color: var(--color-white);
+}
+
+.page-tier-enterprise .AlgoliaSearch .DocSearch-Button {
+  background: var(--color-gray-800);
+  border-color: var(--color-gray-600);
 }
 
 .page-tier-enterprise .AlgoliaSearchIcon {
   fill: var(--color-white);
 }
 
-.page-tier-enterprise #docsearch-input:focus {
-  outline-color: var(--color-gray-500);
+.page-tier-enterprise .AlgoliaSearch .DocSearch-Button:hover,
+.page-tier-enterprise .AlgoliaSearch .DocSearch-Button:focus-visible {
+  border-color: var(--color-gray-500);
+  box-shadow: 0 0 0 1px var(--color-gray-500);
 }
 
 .enterprise-only {
@@ -2794,11 +2730,6 @@ svg[id^="mermaid-"] .persimmon.node rect {
 .page-tier-enterprise .page-header-content-switcher .active {
   color: var(--color-orange-400);
   border-bottom: 3px solid var(--color-orange-400);
-}
-
-.page-tier-enterprise .AlgoliaSearchCmdK {
-  --cmd-k-background-color: var(--color-gray-600);
-  --cmd-k-icon-color: var(--color-white);
 }
 
 @media (max-width: 500px) {
