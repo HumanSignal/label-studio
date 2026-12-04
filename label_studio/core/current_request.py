@@ -40,13 +40,27 @@ class CurrentContext:
         cls.set('organization_id', organization_id)
 
     @classmethod
+    def clear_organization_id(cls) -> None:
+        """Forget any organization id on this thread (removes the key rather than
+        storing ``None``, so job-context capture doesn't propagate an explicit null)."""
+        getattr(_thread_locals, 'job_data', {}).pop('organization_id', None)
+        getattr(_thread_locals, 'data', {}).pop('organization_id', None)
+        getattr(_thread_locals, 'job_data', {}).pop('organization_id_from_host', None)
+        getattr(_thread_locals, 'data', {}).pop('organization_id_from_host', None)
+
+    @classmethod
     def get_user(cls):
         return cls.get('user')
 
     @classmethod
     def set_user(cls, user):
         cls.set('user', user)
-        if getattr(user, 'active_organization_id', None):
+        # FIT-2961: when OrganizationHostMiddleware published the host org under
+        # host_enforcement_enabled, that id is authoritative for this request/job and
+        # must not be overwritten by user.active_organization_id. Otherwise restore
+        # pre-FIT-2961 behavior: always sync from the user's active organization so
+        # mid-request org switches and flag-off hosts keep working.
+        if not cls.get('organization_id_from_host') and getattr(user, 'active_organization_id', None):
             cls.set_organization_id(user.active_organization_id)
 
         # PERFORMANCE: Cache FSM enabled state at request level when user is set
