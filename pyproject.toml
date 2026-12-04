@@ -72,7 +72,7 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-label-studio-sdk = { git = "https://github.com/HumanSignal/label-studio-sdk.git", rev = "2e837fed695c77e4bacfe8fe75f82d62f2132b2d" }
+label-studio-sdk = { git = "https://github.com/HumanSignal/label-studio-sdk.git", rev = "23b61f101f7f4fe7b27a006ca65bc3e95e4ced35" }
 
 [project.optional-dependencies]
 uwsgi = [
