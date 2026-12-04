@@ -22,7 +22,11 @@ export type JsxElement = {
 };
 
 /** Blank text between children is dropped. */
-export type JsxChild = JsxElement | { kind: "text" } | { kind: "expression"; items: ExpressionItem[] };
+/** `start`/`end` of a text child bound its source span (end exclusive), so callers can skip what a Screen displays. */
+export type JsxChild =
+  | JsxElement
+  | { kind: "text"; start: number; end: number }
+  | { kind: "expression"; items: ExpressionItem[] };
 
 /** The top level of an expression: enough to tell a condition from a call. */
 export type ExpressionItem =
@@ -277,7 +281,7 @@ export function readJsxElements(source: string): JsxElement[] {
     while (i < length) {
       const next = source.slice(i).search(/[<{]/);
       if (next === -1) break;
-      if (source.slice(i, i + next).trim() !== "") element.children.push({ kind: "text" });
+      if (source.slice(i, i + next).trim() !== "") element.children.push({ kind: "text", start: i, end: i + next });
       i += next;
       if (source[i] === "{") {
         const expression = readExpression(i + 1, "}");
