@@ -34,6 +34,35 @@ describe("AiChatToolActivity", () => {
     expect(screen.getByTestId("ai-chat-tool-item-3")).toHaveAttribute("data-status", "failed");
   });
 
+  it("shows an attention status with the item's own label instead of Completed", () => {
+    render(
+      <AiChatToolActivity
+        summary="Tools"
+        items={[
+          { id: "a", label: "visual_review", status: "attention", statusLabel: "Needs revision" },
+          { id: "b", label: "visual_review", status: "attention" },
+        ]}
+        defaultExpanded
+      />,
+    );
+    expect(screen.getByTestId("ai-chat-tool-item-a")).toHaveAttribute("data-status", "attention");
+    expect(screen.getByText("Needs revision")).toBeInTheDocument();
+    expect(screen.getByText("Needs attention")).toBeInTheDocument();
+    expect(screen.queryByText("Completed")).not.toBeInTheDocument();
+  });
+
+  it("lets a settled item rename its status badge", () => {
+    render(
+      <AiChatToolActivity
+        summary="Tools"
+        items={[{ id: "a", label: "check", status: "completed", statusLabel: "Passed" }]}
+        defaultExpanded
+      />,
+    );
+    expect(screen.getByText("Passed")).toBeInTheDocument();
+    expect(screen.queryByText("Completed")).not.toBeInTheDocument();
+  });
+
   it("renders children slot instead of items when provided", () => {
     render(
       <AiChatToolActivity summary="Custom" defaultExpanded>

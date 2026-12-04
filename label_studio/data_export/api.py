@@ -587,8 +587,17 @@ class ExportDownloadAPI(generics.RetrieveAPIView):
         if flag_set('fflag_fix_all_lsdv_4813_async_export_conversion_22032023_short', request.user):
             file = snapshot.file
             if export_type is not None and export_type != 'JSON':
-                converted_file = snapshot.converted_formats.filter(export_type=export_type).first()
+                # A failed conversion may be retried, which creates a new row: use the latest one.
+                converted_file = snapshot.converted_formats.filter(export_type=export_type).order_by('-id').first()
                 if converted_file is None:
+                    raise NotFound(f'{export_type} format is not converted yet')
+                # The stored traceback is internal: never return it to the client.
+                if converted_file.status == ConvertedFormat.Status.FAILED:
+                    raise ValidationError(
+                        f'{export_type} conversion failed; check the export conversion error and retry'
+                    )
+                # Unfinished conversions have no file yet; presigning an empty storage key raises a 500.
+                if converted_file.status != ConvertedFormat.Status.COMPLETED or not converted_file.file:
                     raise NotFound(f'{export_type} format is not converted yet')
                 file = converted_file.file
 

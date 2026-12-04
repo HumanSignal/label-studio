@@ -93,3 +93,5 @@ export * from "./hooks/useTokenColor";
 export { cn } from "./utils/utils";
 
 export * from "./lib/property-table";
+export * from "./lib/editor-toolbar";
+export * from "./lib/split-workspace";

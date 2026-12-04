@@ -220,7 +220,7 @@ def get_not_solved_tasks_qs(
     if not assigned_flag:
         # low agreement strategy for auto-assigned annotators:
         # Include tasks that have been completed if their agreement is not at threshold
-        if _is_low_agreement_resolution_active(project, user, assigned_flag):
+        if is_low_agreement_resolution_active(project, user, assigned_flag):
             lse_project = project.lse_project
             qs = annotate_current_overlap(get_tasks_agreement_queryset(not_solved_tasks))
             capacity_pred = Q(
@@ -369,7 +369,7 @@ def get_next_task_without_dm_queue(
     return next_task, use_task_lock, queue_info
 
 
-def _is_low_agreement_resolution_active(project: Project, user: User, assigned_flag: Union[bool, None]) -> bool:
+def is_low_agreement_resolution_active(project: Project, user: User, assigned_flag: Union[bool, None]) -> bool:
     """Whether Low Agreement Resolution hands labeled tasks below the agreement threshold to this user."""
     if assigned_flag:
         return False
@@ -392,7 +392,7 @@ def _low_agreement_requeue_q(
     Room for another annotator is left to ``Task.has_lock`` at hand-out. With no extra annotators a labeled
     task has no room, and ``has_lock`` can't handle a null maximum, so those tasks stay out.
     """
-    if not _is_low_agreement_resolution_active(project, user, assigned_flag):
+    if not is_low_agreement_resolution_active(project, user, assigned_flag):
         return None
     lse_project = project.lse_project
     if not lse_project.max_additional_annotators_assignable:

@@ -1,0 +1,83 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-base);
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--spacing-tight) var(--spacing-base);
+  box-sizing: border-box;
+  background-color: var(--color-neutral-surface);
+  color: var(--color-neutral-content);
+  font-family: var(--font-family-base);
+
+  &[data-surface="background"] {
+    background-color: var(--color-neutral-background);
+  }
+
+  &[data-surface="translucent"] {
+    background-color: color-mix(in srgb, var(--color-neutral-surface) 92%, transparent);
+    backdrop-filter: blur(8px);
+  }
+
+  &[data-border="bottom"] {
+    border-bottom: 1px solid var(--color-neutral-border);
+  }
+
+  &[data-border="top"] {
+    border-top: 1px solid var(--color-neutral-border);
+  }
+
+  &[data-border="none"] {
+    border: none;
+  }
+}
+
+.slotStart,
+.slotCenter,
+.slotEnd,
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-tight);
+  min-width: 0;
+}
+
+.slotStart {
+  flex: 1 1 auto;
+}
+
+.slotCenter {
+  flex: 0 1 auto;
+  justify-content: center;
+}
+
+.slotEnd {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  justify-content: flex-end;
+}
+
+.separator {
+  width: 1px;
+  height: var(--spacing-400, 16px);
+  flex: 0 0 auto;
+  background-color: var(--color-neutral-border);
+}
+
+.menuContent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-tight);
+  min-width: 220px;
+  max-width: min(360px, 92vw);
+  max-height: min(480px, 75vh);
+  overflow-y: auto;
+  padding: var(--spacing-base);
+  border: 1px solid var(--color-neutral-border);
+  border-radius: var(--corner-radius-small);
+  background-color: var(--color-neutral-surface);
+  color: var(--color-neutral-content);
+}

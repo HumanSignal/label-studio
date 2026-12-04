@@ -496,6 +496,33 @@
       "replaces": [],
       "dir": "lib/drop-zone"
     },
+    "EditorToolbar": {
+      "name": "EditorToolbar",
+      "tier": 1,
+      "category": "Layout",
+      "exports": [
+        "EditorToolbar",
+        "EditorToolbarGroup",
+        "EditorToolbarMenu",
+        "EditorToolbarSeparator"
+      ],
+      "intent": [
+        "A single-row canvas or editor header bar with grouped popover menus"
+      ],
+      "use_when": "A canvas, viewer or studio editor needs one compact horizontal header row with leading menus, centered mode tools and trailing overlay/display popovers without stacking collapsible panels.",
+      "never_when": [
+        "Stacked CollapsiblePanels or disclosure rows placed across the top of a viewport",
+        "Page-level navigation tabs (use Tabs)",
+        "A plain list of actions without rich controls inside (use Dropdown)"
+      ],
+      "props_rules": [
+        "Every Button inside EditorToolbar uses size='small' so the header stays on one 32px control rhythm",
+        "Pass scope ref to EditorToolbarMenu when canvas clicks should keep an active tool popover open",
+        "Pass colorScheme to EditorToolbarMenu when rendering inside a separately themed canvas root"
+      ],
+      "replaces": [],
+      "dir": "lib/editor-toolbar"
+    },
     "EmptyState": {
       "name": "EmptyState",
       "tier": 1,
@@ -1057,6 +1084,30 @@
         "services/lse/web/apps/labelstudio/src/pages/Interfaces/preview/PreviewSpinner.tsx"
       ],
       "dir": "lib/spinner"
+    },
+    "SplitWorkspace": {
+      "name": "SplitWorkspace",
+      "tier": 1,
+      "category": "Layout",
+      "exports": [
+        "SplitWorkspace",
+        "WorkspacePane",
+        "FloatingShelf"
+      ],
+      "intent": [
+        "A hairline-tiled multi-pane workspace with optional translucent floating tool or inspector shelves"
+      ],
+      "use_when": "A media canvas, timeline, outliner and property inspector share one frame separated by 1px hairline gutters, with optional collapsible corner shelves floating over the viewport.",
+      "never_when": [
+        "Nested Card components wrapping a canvas and its timeline or inspector",
+        "Page-level forms or dashboard tile grids (use Card or Space)"
+      ],
+      "props_rules": [
+        "Set borderless on nested SplitWorkspace regions so adjacent panes share a single 1px hairline divider",
+        "Place FloatingShelf inside a WorkspacePane so it anchors to the viewport corners without shifting layout"
+      ],
+      "replaces": [],
+      "dir": "lib/split-workspace"
     },
     "StateChip": {
       "name": "StateChip",

@@ -711,6 +711,13 @@ class Annotation(AnnotationMixin, FsmHistoryStateModel):
         default=None,
         help_text='The main value of annotator work - labeling result in JSON format',
     )
+    asked_dimensions = JSONField(
+        _('asked dimensions'),
+        null=True,
+        default=None,
+        help_text='Names of the dimensions the annotator was asked, for a partial annotation. '
+        'Null for a full annotation',
+    )
 
     task = models.ForeignKey(
         'tasks.Task',
