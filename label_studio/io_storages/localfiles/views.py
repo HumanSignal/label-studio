@@ -14,7 +14,7 @@ from django.http import HttpRequest, HttpResponse, HttpResponseForbidden, HttpRe
 from drf_spectacular.utils import extend_schema
 from io_storages.localfiles.functions import build_local_files_path, is_within_storage
 from io_storages.localfiles.models import LocalFilesImportStorage
-from ranged_fileresponse import RangedFileResponse
+from io_storages.localfiles.ranged import LocalFilesRangedFileResponse
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
@@ -68,7 +68,9 @@ def build_localfile_response(
     content_type, _ = mimetypes.guess_type(str(full_path))
     content_type = content_type or 'application/octet-stream'
 
-    response = RangedFileResponse(request, file_handle, content_type=content_type)
+    response = LocalFilesRangedFileResponse(
+        request, file_handle, stat_result.st_size, content_type=content_type
+    )
     response['ETag'] = etag  # Enables client-side caching for unchanged files.
     return response
 
