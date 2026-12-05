@@ -12,6 +12,12 @@ export type CollapsiblePanelProps = {
    * - ghost: Only the header is bordered; the content has no card border or background and sits directly on the page
    */
   look?: "filled" | "ghost";
+  /**
+   * Header density
+   * - default: Roomy header with a small toggle button (default)
+   * - compact: Header sized like a list row, with a smaller toggle button
+   */
+  size?: "default" | "compact";
   /** Panel title */
   title: ReactNode;
   /** Optional count badge/number to display */
@@ -44,6 +50,7 @@ export type CollapsiblePanelProps = {
 export const CollapsiblePanel = ({
   variant = "neutral",
   look = "filled",
+  size = "default",
   title,
   count,
   actions,
@@ -93,6 +100,7 @@ export const CollapsiblePanel = ({
 
   const styles = variantStyles[variant];
   const isGhost = look === "ghost";
+  const isCompact = size === "compact";
 
   return (
     <div
@@ -107,7 +115,8 @@ export const CollapsiblePanel = ({
       {/* Header - Always visible */}
       <div
         className={cn(
-          "flex items-center gap-tight px-tight py-tight",
+          "flex items-center gap-tight px-tight",
+          isCompact ? "py-tighter" : "py-tight",
           styles.header,
           isGhost && "border rounded-small",
           isGhost && styles.container,
@@ -121,7 +130,7 @@ export const CollapsiblePanel = ({
           type="button"
           variant="neutral"
           look="ghost"
-          size="small"
+          size={isCompact ? "smaller" : "small"}
           className={cn(
             "flex items-center justify-center text-neutral-content-subtle transition-colors",
             !disableToggle && "hover:text-neutral-content",
