@@ -68,6 +68,30 @@ After you [start Label Studio](start) and [create an account](signup), create a 
 
 ## Create a project
 
+<div class="enterprise-only">
+
+### Organizations with Interfaces enabled
+
+If your organization has [Interfaces](interfaces) enabled, you create the project first and choose how it is labeled afterward.
+
+1. Click **Create Project** in the upper right.
+2. Select a workspace, enter a project name, and (optionally) a description. Click **Create project**.
+
+    The project opens in the Data Manager. From here you can [import data](tasks) or [set up cloud storage](storage).
+3. Open **Settings > Labeling Interface** and choose how to label the project:
+
+    * **Interfaces**: Click **Browse Interfaces** to select a published Interface from the project's workspace or a shared Interface. You can also create a new Interface in a new tab, then refresh the list to select it. See [Use an Interface in an existing project](interfaces-project#Use-an-Interface-in-an-existing-project).
+    * **Classic XML**: Click **Open Gallery** to start from a [template](/templates) or build your own [labeling configuration](setup).
+
+!!! warning
+    The choice between Interfaces and Classic XML is locked once you save it. You can still edit the configuration, or switch Interface versions, afterward.
+
+To create a [Data Collection](interfaces) project, use the **Data Collection** option in the **Create Project** menu.
+
+### Organizations without Interfaces
+
+</div>
+
 From Label Studio, click **Create Project** in the upper right. A window opens with three tabs:
 
 <dl>
