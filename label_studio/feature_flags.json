@@ -2339,7 +2339,7 @@
     },
     "fflag_feat_fit_3628_interface_agent_sessions": {
       "key": "fflag_feat_fit_3628_interface_agent_sessions",
-      "on": false,
+      "on": true,
       "prerequisites": [],
       "targets": [],
       "contextTargets": [],
@@ -2361,7 +2361,7 @@
       "trackEvents": false,
       "trackEventsFallthrough": false,
       "debugEventsUntilDate": null,
-      "version": 2,
+      "version": 3,
       "deleted": false
     },
     "fflag_feat_fit_449_datamanager_filter_members_short": {
