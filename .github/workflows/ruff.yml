@@ -48,7 +48,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@v10.4.2
 
       # Fails if uv.lock is out of date with pyproject.toml (uv sync --frozen does not catch this)
       - name: Check uv.lock is up to date
