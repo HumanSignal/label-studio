@@ -86,12 +86,20 @@ const TooltipInner = forwardRef(
     }, [requestedAlign, disableAutoFlip]);
 
     // The alignment's pointer margin can push the box past the viewport edge once it keeps its full width.
+    // Corrects each placement once: re-measuring its own correction never settles when the box is wider than the
+    // viewport or layout snaps it to whole pixels (zoomed frames), and loops until React aborts (#185).
+    const clampedOffsetRef = useRef<object | null>(null);
     useLayoutEffect(() => {
       const target = tooltipElement.current;
-      if (!target || !("left" in offset)) return;
+      if (!target || !("left" in offset) || clampedOffsetRef.current === offset) return;
       const rect = target.getBoundingClientRect();
-      const overflow = Math.max(0, rect.right - document.documentElement.clientWidth) || Math.min(0, rect.left);
-      if (overflow) setOffset((current) => ({ ...current, left: (current as { left: number }).left - overflow }));
+      const rightOverflow = Math.max(0, rect.right - document.documentElement.clientWidth);
+      // A box wider than the viewport keeps its start visible.
+      const overflow = rightOverflow ? Math.min(rightOverflow, rect.left) : Math.min(0, rect.left);
+      if (!overflow) return;
+      const clamped = { ...offset, left: (offset as { left: number }).left - overflow };
+      clampedOffsetRef.current = clamped;
+      setOffset(clamped);
     }, [offset, align]);
 
     const performAnimation = useCallback(
