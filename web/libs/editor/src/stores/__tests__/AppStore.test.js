@@ -381,6 +381,34 @@ describe("AppStore", () => {
       expect(store.taskHistory[0].taskId).toBe(10);
     });
 
+    it("moveTaskToHistoryEnd makes an existing entry the newest, keeping its annotation id", () => {
+      const store = createStore();
+      store.initializeStore({});
+      store.setTaskHistory([
+        { taskId: 3, annotationId: null },
+        { taskId: 76, annotationId: "a76" },
+        { taskId: 38, annotationId: null },
+      ]);
+      store.moveTaskToHistoryEnd(76);
+      expect(store.taskHistory.map((h) => [h.taskId, h.annotationId])).toEqual([
+        [3, null],
+        [38, null],
+        [76, "a76"],
+      ]);
+
+      // FIT-3847: on the task next_task just served, ">" must not jump to older history entries
+      store.assignTask({ id: 76, data: "{}" });
+      expect(store.canGoNextTask).toBe(false);
+      expect(store.canGoPrevTask).toBe(true);
+    });
+
+    it("moveTaskToHistoryEnd appends a task that is not in history", () => {
+      const store = createStore();
+      store.setTaskHistory([{ taskId: 1, annotationId: null }]);
+      store.moveTaskToHistoryEnd(2);
+      expect(store.taskHistory.map((h) => h.taskId)).toEqual([1, 2]);
+    });
+
     it("incrementQueuePosition clamps between 1 and queueTotal", () => {
       const store = createStore({ queueTotal: 5, queuePosition: 2 });
       store.incrementQueuePosition(1);

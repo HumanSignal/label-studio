@@ -218,10 +218,11 @@ export class LSFWrapper {
       });
     }
 
-    const queueTotal = dm.store.project.reviewer_queue_total || dm.store.project.queue_total;
-    const queueDone = dm.store.project.queue_done;
-    const queueLeft = dm.store.project.queue_left;
-    const queuePosition = queueDone ? queueDone + 1 : queueLeft ? queueTotal - queueLeft + 1 : 1;
+    // The label stream counts the labeling queue for every role (FIT-3847): reviewer_queue_total
+    // and queue_left (reviewer_queue_left in LSE) describe the review queue, so neither is used here.
+    const queueTotal = dm.store.project.queue_total ?? 0;
+    const queueDone = dm.store.project.queue_done ?? 0;
+    const queuePosition = queueTotal > 0 ? Math.min(queueDone + 1, queueTotal) : queueDone + 1;
     const commentClassificationConfig = dm.store.project.comment_classification_config;
 
     const lsfProperties = {
@@ -355,8 +356,14 @@ export class LSFWrapper {
         return nextTask;
       });
 
+      if (!newTask) return;
+
+      // next_task served this task: make it the newest history entry, so "next" cannot jump
+      // from it to older entries left over from previous sessions (FIT-3847).
+      if (!isDefined(taskID)) this.lsf.moveTaskToHistoryEnd?.(newTask.id);
+
       // Add new data from received task
-      if (newTask) await this.selectTask(newTask, annotationID, fromHistory);
+      await this.selectTask(newTask, annotationID, fromHistory);
     };
 
     if (this.lsf?.commentStore?.hasUnsaved) {
@@ -425,21 +432,6 @@ export class LSFWrapper {
       // Pure data preparation (no MobX mutations)
       const lsfTask = taskToLSFormat(task);
       const isRejectedQueue = isDefined(task.default_selected_annotation);
-      const taskList = this.datamanager.store.taskStore.list;
-      const taskHistory = taskList
-        .map((task) => this.taskHistory.find((item) => item.taskId === task.id))
-        .filter(Boolean);
-
-      const extracted = taskHistory.find((item) => item.taskId === task.id);
-
-      if (!fromHistory && extracted) {
-        taskHistory.splice(taskHistory.indexOf(extracted), 1);
-        taskHistory.push(extracted);
-      }
-
-      if (!extracted) {
-        taskHistory.push({ taskId: task.id, annotationId: null });
-      }
 
       if (isRejectedQueue && !annotationID) {
         annotationID = task.default_selected_annotation;
