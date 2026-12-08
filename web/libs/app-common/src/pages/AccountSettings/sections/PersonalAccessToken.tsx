@@ -1,7 +1,7 @@
 import { useCopyText } from "@humansignal/core";
 import { sameOriginFetch } from "@humansignal/core/lib/api-proxy/same-origin-fetch";
 import { ArrowSquareOutIcon, CopyIcon } from "@humansignal/icons";
-import { Button, Input, TextArea, Typography } from "@humansignal/ui";
+import { Button, Field, Input, TextArea, Typography } from "@humansignal/ui";
 import { atom, useAtomValue } from "jotai";
 import { atomWithMutation } from "jotai-tanstack-query";
 import { useStepUp, type WithStepUp } from "../../../components/step-up/step-up-provider";
@@ -81,28 +81,32 @@ export const PersonalAccessToken = () => {
             Reset
           </Button>
         </div>
-        <div className="flex w-full items-end justify-between gap-tight">
-          <div className="min-w-0 flex-1">
-            <TextArea
-              name="example-curl"
-              label="Example CURL Request"
-              rows={3}
-              resize="none"
-              readOnly
-              value={curl ?? ""}
-            />
+        <Field id="example-curl" label="Example CURL Request" wired>
+          <div className="flex w-full items-start justify-between gap-tight">
+            <div className="min-w-0 flex-1">
+              <TextArea
+                id="example-curl"
+                name="example-curl"
+                rows={3}
+                resize="none"
+                readOnly
+                value={curl ?? ""}
+                data-testid="example-curl-textarea"
+              />
+            </div>
+            <Button
+              leading={<CopyIcon />}
+              onClick={() => copyCurl()}
+              disabled={curlCopied}
+              variant="primary"
+              look="outlined"
+              className="w-[116px]"
+              data-testid="example-curl-copy"
+            >
+              {curlCopied ? "Copied!" : "Copy"}
+            </Button>
           </div>
-          <Button
-            leading={<CopyIcon />}
-            onClick={() => copyCurl()}
-            disabled={curlCopied}
-            variant="primary"
-            look="outlined"
-            className="w-[116px]"
-          >
-            {curlCopied ? "Copied!" : "Copy"}
-          </Button>
-        </div>
+        </Field>
       </div>
     </div>
   );
