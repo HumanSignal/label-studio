@@ -2,9 +2,11 @@ import { createContext, type FC, type ReactNode, useCallback, useContext, useSta
 import * as ToastPrimitive from "@radix-ui/react-toast";
 import styles from "./toast.module.css";
 import clsx from "clsx";
+import { XIcon } from "@humansignal/icons";
 import { IconCross } from "../../assets/icons";
 import { nanoid } from "nanoid";
 import { cn } from "@humansignal/shad/utils";
+import { Button } from "../button/button";
 
 export type ToastViewportProps = ToastPrimitive.ToastViewportProps & any;
 export interface ToastProps extends Omit<ToastPrimitive.ToastProps, "type"> {
@@ -70,11 +72,15 @@ export const Toast: FC<ToastProps> = ({
         {action}
         {closeable && (
           <ToastPrimitive.Close asChild>
-            <div className={clsx(styles.toast__close)} aria-label="Close">
-              <span aria-hidden>
-                <IconCross />
-              </span>
-            </div>
+            <Button
+              variant="neutral"
+              look="ghost"
+              size="small"
+              className={clsx(styles.toast__close)}
+              leading={<XIcon weight="bold" />}
+              aria-label="Close"
+              data-testid="toast-close-button"
+            />
           </ToastPrimitive.Close>
         )}
       </div>
