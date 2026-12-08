@@ -87,6 +87,7 @@
 
   <link rel="preload" href="/fonts/SpaceGrotesk-Bold-subset.woff2" as="font" type="font/woff2" crossorigin>
 
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@docsearch/css@5/dist/style.css" />
   <%- css("css/styles.css") %>
 
   <% if (page.type === "playground") { %>
@@ -97,7 +98,7 @@
     <script src="<%- url_for("/js/playground/xml.js") %>"></script>
   <% } %>
 
-  <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/docsearch.js@2/dist/cdn/docsearch.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@docsearch/js@5/dist/umd/docsearch.js" defer></script>
 
   <script type="module">
     import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
