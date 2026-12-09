@@ -861,6 +861,7 @@ class ImportStorage(Storage):
             # Bulk-created states skip the per-task post-transition hooks, so run the bulk-import task
             # post-processing once, as a serializer import does (e.g. LSE review limit recalculation).
             load_func(settings.TASK_SERIALIZER_BULK).post_process_tasks(self.project.id, list(bulk_state_task_ids))
+            load_func(settings.TASK_SERIALIZER_BULK).post_process_storage_sync(self.project.id)
 
         self.project.update_tasks_states(
             maximum_annotations_changed=False, overlap_cohort_percentage_changed=False, tasks_number_changed=True

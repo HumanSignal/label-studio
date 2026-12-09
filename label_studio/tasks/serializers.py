@@ -1139,6 +1139,11 @@ class BaseTaskSerializerBulk(serializers.ListSerializer):
     def post_process_custom_callback(project_id, user):
         pass
 
+    @staticmethod
+    def post_process_storage_sync(project_id):
+        """Runs once after a storage sync created tasks (not per batch); a hook for subclasses."""
+        pass
+
     class Meta:
         model = Task
         fields = '__all__'
