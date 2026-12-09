@@ -91,6 +91,21 @@ def _get_first_unlocked(tasks_query: QuerySet[Task], user) -> Union[Task, None]:
             logger.debug('Task with id {} locked'.format(task_id))
 
 
+DM_QUEUE_SCAN_BATCH_SIZE = 100
+
+
+def _get_first_unlocked_in_batches(tasks_query: QuerySet[Task], user) -> Union[Task, None]:
+    # Same as _get_first_unlocked, but reads the ordered ids in batches: a Data Manager tab can hold
+    # many tasks, and usually one of the first few is free
+    offset = 0
+    while True:
+        batch = tasks_query[offset : offset + DM_QUEUE_SCAN_BATCH_SIZE]
+        task = _get_first_unlocked(batch, user)
+        if task is not None or not batch.exists():
+            return task
+        offset += DM_QUEUE_SCAN_BATCH_SIZE
+
+
 def _try_onboarding_ground_truth(tasks: QuerySet[Task], project: Project, user: User) -> Union[Task, None]:
     """Returns task from ground truth set for onboarding. Continuous GT flows through regular ordering."""
     # Check if user is in onboarding window - return early if not
@@ -544,7 +559,12 @@ def get_next_task(
             if dm_queue:
                 queue_info += (' & ' if queue_info else '') + 'Data manager queue'
                 logger.debug(f'User={user.id} tries sequence sampling from prepared tasks')
-                next_task = not_solved_tasks.first()
+                if assigned_flag:
+                    # locks don't apply to manually assigned tasks (see skipped_queue)
+                    next_task = not_solved_tasks.first()
+                else:
+                    # keep the tab's order, but skip tasks other users have reserved
+                    next_task = _get_first_unlocked_in_batches(not_solved_tasks, user)
 
             else:
                 next_task, queue_info = get_task_from_qs_with_sampling(
