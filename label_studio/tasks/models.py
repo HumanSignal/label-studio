@@ -858,12 +858,40 @@ class Annotation(AnnotationMixin, FsmHistoryStateModel):
     def increase_project_summary_counters(self):
         if hasattr(self.project, 'summary'):
             logger.debug(f'Increase project.summary counters from {self}')
+            from projects.functions.summary_delta import (
+                SummaryDelta,
+                add_annotation_results,
+                schedule_summary_increment,
+                use_summary_increment,
+            )
+
+            organization_id = self.project.organization_id
+            if use_summary_increment(organization_id):
+                # applied after commit: the summary row is not held for the rest of the annotation request
+                delta = add_annotation_results(SummaryDelta(), [self.result])
+                schedule_summary_increment(self.project_id, organization_id, delta)
+                return
             summary = self.project.summary
             summary.update_created_annotations_and_labels([self])
 
     def decrease_project_summary_counters(self):
         if hasattr(self.project, 'summary'):
             logger.debug(f'Decrease project.summary counters from {self}')
+            from projects.functions.summary_delta import (
+                SummaryDelta,
+                add_annotation_results,
+                schedule_summary_delta,
+                use_summary_increment,
+            )
+
+            organization_id = self.project.organization_id
+            if use_summary_increment(organization_id):
+                # increments run after commit, so decrements must too: on_commit keeps them in order, and a
+                # decrement waits behind a parked increment. Exact counts, no reset: a reset applied before a
+                # parked increment would bring the deleted labels back.
+                delta = add_annotation_results(SummaryDelta(), [self.result])
+                schedule_summary_delta(self.project_id, organization_id, delta)
+                return
             summary = self.project.summary
             summary.remove_created_annotations_and_labels([self])
 
@@ -1086,6 +1114,35 @@ class AnnotationDraft(FsmHistoryStateModel):
     def delete(self, *args, **kwargs):
         with transaction.atomic():
             project = self.task.project
+            if hasattr(project, 'summary'):
+                from projects.functions.summary_delta import (
+                    SummaryDelta,
+                    add_draft_results,
+                    schedule_summary_delta,
+                    use_summary_increment,
+                )
+
+                if use_summary_increment(project.organization_id):
+                    # applied after commit: the summary row is not locked for the rest of the annotation request
+                    delta = add_draft_results(SummaryDelta(), [self.result])
+                    project_id, organization_id = project.id, project.organization_id
+
+                    def remove_draft_labels():
+                        # decided after commit, so drafts deleted by concurrent requests are seen as gone
+                        if not AnnotationDraft.objects.filter(task__project_id=project_id).exists():
+                            # no drafts left: clear the column as remove_created_drafts_and_labels does, every
+                            # draft save adds its labels again, so exact decrements would leave a surplus
+                            delta.reset.add('created_labels_drafts')
+                        schedule_summary_delta(project_id, organization_id, delta)
+
+                    # the draft row is still locked as in the legacy path, so rows referencing the draft (comments)
+                    # cannot be added while Django collects and deletes them
+                    AnnotationDraft.objects.select_for_update().filter(pk=self.pk).first()
+                    _, deleted = super().delete(*args, **kwargs)
+                    if deleted.get(self._meta.label):
+                        transaction.on_commit(remove_draft_labels, robust=True)
+                    # else: a concurrent delete of the same draft has already removed its labels
+                    return
             # Lock projectsummary first to match save() and annotation-reviews lock ordering.
             # This prevents deadlocks with concurrent operations that access
             # projectsummary before annotationdraft.
