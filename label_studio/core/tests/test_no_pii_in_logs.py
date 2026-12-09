@@ -3,8 +3,10 @@
 A log line names a user by ``user.id``. It never formats the user object itself (``str(user)`` is the email) or the
 user's email, name or username. LSE also has ``htx.log_privacy.email_log_key`` for an address that has no user yet.
 
-The scan is static: it reads every ``<logger>.<level>(...)`` call and flags arguments that are a user object, a
-personal-data attribute (``.email``, ``.first_name``, ...), or a variable whose name contains ``email``.
+The scan is static: it reads every ``<logger>.<level>(...)`` call, and every ``print(...)`` and
+``.stdout.write(...)`` / ``.stderr.write(...)`` (management command output lands in the same logs), and flags
+arguments that are a user object, a personal-data attribute (``.email``, ``.first_name``, ...), a variable whose name
+contains ``email``, or a client IP address (log ``htx.log_privacy.ip_log_key(ip)`` in LSE).
 """
 
 import ast
@@ -16,7 +18,11 @@ USER_OBJECT_NAMES = {'user', 'owner', 'recipient', 'scheduled_by', 'created_by'}
 # Variables with "email" in the name that hold no address
 NON_PII_EMAIL_NAME_SUFFIXES = ('_domain', '_type', '_types', '_count', '_key', '_id', '_ids', '_enabled', '_sent')
 # Calls whose arguments may hold an address: they log something derived from it
-SAFE_WRAPPERS = {'email_log_key', 'len', 'bool'}
+SAFE_WRAPPERS = {'email_log_key', 'ip_log_key', 'len', 'bool'}
+IP_NAMES = {'ip', 'client_ip', 'remote_addr', 'ip_address', 'x_forwarded_for'}
+IP_META_KEYS = {'REMOTE_ADDR', 'HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP'}
+IP_GETTERS = {'get_client_ip'}
+OUTPUT_WRITERS = ('stdout.write', 'stderr.write')
 
 
 def _is_user_object(node):
@@ -40,6 +46,10 @@ def _pii_in(node, formatted=True):
     """
     if isinstance(node, ast.Call) and _call_name(node) in SAFE_WRAPPERS:
         return None
+    if isinstance(node, ast.Call) and _call_name(node) in IP_GETTERS:
+        return ast.unparse(node)
+    if isinstance(node, ast.Constant) and node.value in IP_META_KEYS:
+        return node.value
     if formatted and _is_user_object(node):
         return ast.unparse(node)
     if isinstance(node, ast.Attribute) and node.attr in PII_ATTRIBUTES:
@@ -47,6 +57,8 @@ def _pii_in(node, formatted=True):
     if isinstance(node, ast.Name):
         name = node.id.lower()
         if 'email' in name and not name.endswith(NON_PII_EMAIL_NAME_SUFFIXES):
+            return node.id
+        if name in IP_NAMES:
             return node.id
         return None
     if isinstance(node, ast.FormattedValue):
@@ -59,8 +71,12 @@ def _pii_in(node, formatted=True):
 
 
 def _is_log_call(node):
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == 'print':
+        return True
     if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
         return False
+    if ast.unparse(node.func).endswith(OUTPUT_WRITERS):
+        return True
     if node.func.attr not in LOG_METHODS:
         return False
     receiver = ast.unparse(node.func.value).lower()
@@ -104,12 +120,29 @@ logger.info('login %s', email_log_key(email))
 logger.info('%d addresses', len(emails))
 logger.info('skipping domain %s', email_domain)
 logger.info(f'{user.id} {project.title}')
+logger.warning('throttled ip=%s', get_client_ip(request))
+logger.info('login from %s', request.META.get('REMOTE_ADDR'))
+logger.info('login ip_key=%s', ip_log_key(ip))
+self.stdout.write(f'  not found: {email}')
+print('created', user)
+self.stdout.write(f'  user={user.pk}')
 logger.info('done', extra={'user': user})
 logger.info('done', extra={'user_id': user.id})
 """
     (tmp_path / 'module.py').write_text(source)
     found = [line.split(': ', 1)[1] for line in find_pii_log_calls(tmp_path)]
-    assert found == ['user.email', 'user', 'request.user', 'email', 'org.created_by.first_name', 'user']
+    assert found == [
+        'user.email',
+        'user',
+        'request.user',
+        'email',
+        'org.created_by.first_name',
+        'get_client_ip(request)',
+        'REMOTE_ADDR',
+        'email',
+        'user',
+        'user',
+    ]
 
 
 def test_no_personal_data_in_lso_log_calls():

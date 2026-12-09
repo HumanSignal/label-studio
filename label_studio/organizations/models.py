@@ -156,7 +156,7 @@ class Organization(OrganizationMixin, models.Model):
     def find_by_user(cls, user, check_deleted=False):
         memberships = OrganizationMember.objects.filter(user=user).prefetch_related('organization')
         if not memberships.exists():
-            raise ValueError(f'No memberships found for user {user}')
+            raise ValueError(f'No memberships found for user {getattr(user, "pk", user)}')
         # Prefer a live membership: the oldest one may have been removed while others remain
         membership = memberships.filter(deleted_at__isnull=True).first() or memberships.first()
         if check_deleted:
