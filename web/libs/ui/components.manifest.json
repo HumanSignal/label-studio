@@ -802,6 +802,8 @@
       "props_rules": [
         "stepper side by default; compact only where space is tight",
         "unit for %, minutes and the like, never text placed over the field",
+        "wide for a word placeholder (No limit) or to line up with a field that has a unit",
+        "emptyBelowMin where empty means no limit: minus from min empties the field",
         "clampTyped={false} when a typed number out of range must be refused with a message, not changed"
       ],
       "replaces": [

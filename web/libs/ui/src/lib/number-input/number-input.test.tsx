@@ -29,6 +29,37 @@ describe("NumberInput", () => {
     expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([10, 9, 8]);
   });
 
+  it.each([
+    ["min 1", { min: 1 }, 1],
+    ["min 0", { min: 0 }, 1],
+    ["no min", {}, 1],
+    ["min above the step", { min: 5 }, 5],
+  ])("steps an empty field with %s to the first allowed value", (_, bounds, expected) => {
+    render(<NumberInput aria-label="Limit" defaultValue={null} {...bounds} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Increase" }));
+    expect(field().value).toBe(String(expected));
+  });
+
+  it("empties a field below min when empty means no limit, and stops there", () => {
+    const onValueChange = mock();
+    render(<NumberInput aria-label="Limit" defaultValue={2} min={1} emptyBelowMin onValueChange={onValueChange} />);
+    const decrease = () => screen.getByRole("button", { name: "Decrease" }) as HTMLButtonElement;
+
+    fireEvent.click(decrease());
+    expect(decrease().disabled).toBe(false);
+    fireEvent.click(decrease());
+    expect(field().value).toBe("");
+    expect(decrease().disabled).toBe(true);
+    expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([1, null]);
+  });
+
+  it("takes the wide width when asked", () => {
+    const { container } = render(<NumberInput aria-label="Limit" wide />);
+
+    expect(container.querySelector("[class*='wide']")).not.toBeNull();
+  });
+
   it("lets the user type freely and clamps when the field is left", () => {
     const onValueChange = mock();
     render(<NumberInput aria-label="Score" defaultValue={50} min={0} max={100} onValueChange={onValueChange} />);

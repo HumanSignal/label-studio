@@ -32,6 +32,10 @@ export interface NumberInputProps
    * arrows at the right edge, for tight layouts. `none`: no buttons; arrow keys still step.
    */
   stepper?: "side" | "compact" | "none";
+  /** The wide width, for a word placeholder such as "No limit", or to line up with a field that has a unit. */
+  wide?: boolean;
+  /** For a field where empty means "no limit": stepping down from min empties the field instead of stopping there. */
+  emptyBelowMin?: boolean;
 }
 
 /** From five digits on, the largest number would not fit the standard width of a field. */
@@ -68,6 +72,8 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
       precision,
       unit,
       stepper = "side",
+      wide = false,
+      emptyBelowMin = false,
       size = "medium",
       disabled,
       readOnly,
@@ -114,12 +120,17 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
 
     const stepBy = (direction: 1 | -1) => {
       if (disabled || readOnly) return;
-      const base = parse(draft) ?? current ?? min ?? 0;
+      // An empty field steps from 0, so the first step lands on the first allowed value, as in the browser's field.
+      const base = parse(draft) ?? current ?? 0;
+      if (direction === -1 && emptyBelowMin && min !== undefined && base <= min) {
+        commit(null);
+        return;
+      }
       commit(clamp(Number((base + direction * step).toFixed(10))));
     };
 
     const editable = !disabled && !readOnly;
-    const atMin = min !== undefined && current !== null && current <= min;
+    const atMin = emptyBelowMin ? current === null : min !== undefined && current !== null && current <= min;
     const atMax = max !== undefined && current !== null && current >= max;
 
     const stepButton = (direction: 1 | -1, compact = false) => (
@@ -175,7 +186,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
           styles.field,
           stepper === "side" && styles.side,
           shortUnitEnd && styles.unitEnd,
-          ((max !== undefined && Math.abs(Math.trunc(max)) >= WIDE_FROM) || isWordUnit(unit)) && styles.wide,
+          (wide || (max !== undefined && Math.abs(Math.trunc(max)) >= WIDE_FROM) || isWordUnit(unit)) && styles.wide,
           wrapperClassName,
         )}
         leading={stepper === "side" ? stepButton(-1) : leading}
