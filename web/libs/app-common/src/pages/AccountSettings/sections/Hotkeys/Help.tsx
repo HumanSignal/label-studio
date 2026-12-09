@@ -111,7 +111,7 @@ const HotkeyHelpModal = ({ sectionsToShow }: HotkeyHelpModalProps) => {
 
       return (
         <div key={sectionId} className="border border-neutral-border rounded-lg">
-          <div className="px-base py-3 border-b border-neutral-border">
+          <div className="px-base py-base border-b border-neutral-border">
             <h3 className="font-medium">{section.title}</h3>
             <p className="text-sm text-neutral-content-subtler">{section.description}</p>
           </div>
@@ -122,11 +122,11 @@ const HotkeyHelpModal = ({ sectionsToShow }: HotkeyHelpModalProps) => {
                 <div
                   key={subgroup}
                   className={clsx(
-                    subgroup !== "default" && "mt-base pt-tight border rounded-md border-neutral-border p-3",
+                    subgroup !== "default" && "mt-base pt-tight border rounded-md border-neutral-border p-base",
                   )}
                 >
                   {subgroup !== "default" && (
-                    <div className="mb-3">
+                    <div className="mb-base">
                       <div className="text-sm font-medium mb-tighter capitalize">
                         {currentSections.find((s: Section) => s.id === subgroup)?.title || subgroup}
                       </div>

@@ -19,6 +19,36 @@ describe("spacingToTokens", () => {
     expect(spacingToTokens(source)).toEqual({ source, count: 0 });
   });
 
+  test("rewrites bracketed px and rem values and numbered tokens that equal a token", () => {
+    expect(
+      spacingToTokens(
+        `<a className="gap-[4px] ml-[32px] py-[2px] p-[1rem] mt-50 pr-800" />; <b className="gap-100 -mt-[8px]" />`,
+      ).source,
+    ).toBe(
+      `<a className="gap-tighter ml-wider py-tightest p-base mt-tightest pr-wider" />; <b className="gap-tighter -mt-tight" />`,
+    );
+  });
+
+  test("leaves bracketed values that are not one px or rem length alone", () => {
+    const source = `<div className="m-[4px_8px] pb-[30vh] ml-[1.4%] px-[calc(var(--spacing-tight)+1px)] p-[var(--x)]" />`;
+    expect(spacingToTokens(source)).toEqual({ source, count: 0 });
+  });
+
+  test("rounds 6, 10, 12 and 20px to their token only with round", () => {
+    const source = `<a className="gap-1.5 py-2.5 px-3 p-5 mt-[10px] pl-[20px]" />; <b className="px-300 gap-[6px] p-7 py-16" />`;
+    expect(spacingToTokens(source).count).toBe(0);
+    expect(spacingToTokens(source, "file.tsx", new Map(), { round: true }).source).toBe(
+      `<a className="gap-tight py-tight px-base p-wide mt-tight pl-wide" />; <b className="px-base gap-tight p-7 py-16" />`,
+    );
+  });
+
+  test("never rounds negative margins, which cancel an exact padding", () => {
+    const source = `<div className="-ml-3 -mr-[10px] -mt-1" />`;
+    expect(spacingToTokens(source, "file.tsx", new Map(), { round: true }).source).toBe(
+      `<div className="-ml-3 -mr-[10px] -mt-tighter" />`,
+    );
+  });
+
   test("does not match inside longer names", () => {
     const source = `<div className="step-2 data-p-2 top-p-4 sp-2 xp-2 p-2x" />`;
     expect(spacingToTokens(source).count).toBe(0);

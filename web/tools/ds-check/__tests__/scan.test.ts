@@ -261,6 +261,21 @@ describe("ds-check scanner", () => {
     expect(rules("a { @apply p-4 bg-red-500; }", path.join(webRoot, "apps/labelstudio/src/a.css"))).toEqual([]);
   });
 
+  test("ds-allow-spacing with a reason allows spacing on its line and the next, never colours", () => {
+    expect(rules('<div className="pb-[30vh]" /> {/* ds-allow-spacing: lifts above centre */}')).toEqual([]);
+    expect(rules('// ds-allow-spacing: editor gutter\nconst PAD = "px-[54px]";')).toEqual([]);
+    expect(rules('// ds-allow-spacing: editor gutter\nconst A = "px-[54px]";\nconst B = "p-3";')).toEqual([
+      "tailwind-primitive",
+    ]);
+    expect(rules('// ds-allow-spacing:\nconst PAD = "px-[54px]";')).toEqual(["tailwind-primitive"]);
+    expect(rules('<a className="pb-[30vh]" /> {/* ds-allow-spacing: lifts */}\n<b className="p-3" />')).toEqual([
+      "tailwind-primitive",
+    ]);
+    expect(rules('// ds-allow-spacing: decoration\n<i className="ml-[2%] text-red-500" />')).toEqual([
+      "tailwind-primitive",
+    ]);
+  });
+
   test("dialogs opened from a function", () => {
     expect(
       rules(

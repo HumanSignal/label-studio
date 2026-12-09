@@ -6,20 +6,45 @@ import ts from "typescript";
 
 export type Rewrite = { source: string; count: number };
 
-// The default Tailwind scale and the spacing tokens resolve to the same rem values.
-const SPACING_TOKENS: Record<string, string> = {
-  "0.5": "tightest",
-  "1": "tighter",
-  "2": "tight",
-  "4": "base",
-  "6": "wide",
-  "8": "wider",
-  "10": "widest",
+// The spacing tokens by their size in px.
+const SPACING_TOKENS: Record<number, string> = {
+  2: "tightest",
+  4: "tighter",
+  8: "tight",
+  16: "base",
+  24: "wide",
+  32: "wider",
+  40: "widest",
 };
+// Off-scale sizes design rounds to a token: only applied with `round`, never to negative margins,
+// which cancel another element's exact padding.
+export const SPACING_ROUNDING: Record<number, number> = { 6: 8, 10: 8, 12: 16, 20: 24 };
 const SPACING_UTILITIES = "gap-x|gap-y|gap|space-x|space-y|px|py|pt|pr|pb|pl|ps|pe|p|mx|my|mt|mr|mb|ml|ms|me|m";
-// Matched against the utility of one class, after its variants (`md:hover:`), so bracket values stay untouched.
-const SPACING_UTILITY = new RegExp(`^(!?-?(?:${SPACING_UTILITIES})-)(0\\.5|10|1|2|4|6|8)$`);
+// Matched against the utility of one class, after its variants (`md:hover:`).
+const SPACING_UTILITY = new RegExp(`^(!?(-?)(?:${SPACING_UTILITIES})-)(\\S+)$`);
 const ANY_SPACING_UTILITY = new RegExp(`^(!?-?(?:${SPACING_UTILITIES})-)\\S+$`);
+
+/**
+ * The size in px of a spacing value: the Tailwind scale (`3` = 12px), the numbered spacing tokens (`300` = 12px)
+ * or a single px / rem length in brackets (`[12px]`, `[0.75rem]`).
+ */
+export function spacingPx(value: string): number | undefined {
+  const bracket = value.match(/^\[(\d*\.?\d+)(px|rem)\]$/);
+  if (bracket) return Number(bracket[1]) * (bracket[2] === "rem" ? 16 : 1);
+  if (!/^\d*\.?\d+$/.test(value)) return undefined;
+  const n = Number(value);
+  // The numbered tokens are 50, 100 … 1600; the Tailwind scale stops at 96 and has no multiple of 50.
+  if (n >= 50 && n % 50 === 0) return n / 25;
+  return n * 4;
+}
+
+/** The token class value for a spacing value, if it equals a token (or rounds to one with `round`). */
+function spacingToken(value: string, negative: boolean, round: boolean): string | undefined {
+  const px = spacingPx(value);
+  if (px === undefined) return undefined;
+  const target = SPACING_TOKENS[px] ? px : round && !negative ? SPACING_ROUNDING[px] : undefined;
+  return target === undefined ? undefined : SPACING_TOKENS[target];
+}
 
 // Where a string holds Tailwind classes: names ending in class / className / classes (attributes, properties,
 // variables, parameters, functions that return classes), and these class helpers.
@@ -359,11 +384,14 @@ function conflictingKeys(literals: Literal[], source: string): Map<ts.Node, Set<
  * Numeric spacing classes become token classes, only inside class strings (never in comments, prose or data).
  * A class stays numeric when another class of its utility can apply with it: in the same class expression, or in
  * the base classes of the JSX component it is passed to (`mergedBases`, from `clsxMergedBases`).
+ * Without `round` only values equal to a token change, so nothing renders differently; with it the sizes in
+ * SPACING_ROUNDING move to their token too.
  */
 export function spacingToTokens(
   source: string,
   fileName = "file.tsx",
   mergedBases: Map<string, Set<string>> = new Map(),
+  { round = false }: { round?: boolean } = {},
 ): Rewrite {
   let count = 0;
   const literals = literalRanges(source, fileName).filter((literal) => literal.classes);
@@ -379,9 +407,10 @@ export function spacingToTokens(
         if (!key || conflicts.get(literal.group)?.has(key) || base?.has(key)) return token;
         const split = utilityStart(token);
         const match = token.slice(split).match(SPACING_UTILITY);
-        if (!match) return token;
+        const name = match && spacingToken(match[3], match[2] === "-", round);
+        if (!match || !name) return token;
         count += 1;
-        return `${token.slice(0, split)}${match[1]}${SPACING_TOKENS[match[2]]}`;
+        return `${token.slice(0, split)}${match[1]}${name}`;
       })
       .join("");
   });

@@ -113,7 +113,7 @@ const SkeletonCell = ({ controlType }: { controlType?: string }) => {
   // For label-type controls, show chip-like skeleton shapes
   if (controlType?.endsWith("labels")) {
     return (
-      <div className="min-h-[2rem] flex items-center gap-1.5 flex-wrap">
+      <div className="min-h-[2rem] flex items-center gap-tight flex-wrap">
         <Skeleton className="h-5 w-16 rounded-small" />
         <Skeleton className="h-5 w-12 rounded-small" />
       </div>
@@ -123,7 +123,7 @@ const SkeletonCell = ({ controlType }: { controlType?: string }) => {
   // For choices/taxonomy, show smaller chips
   if (controlType === "choices" || controlType === "taxonomy") {
     return (
-      <div className="min-h-[2rem] flex items-center gap-1.5">
+      <div className="min-h-[2rem] flex items-center gap-tight">
         <Skeleton className="h-5 w-20 rounded-small" />
       </div>
     );
@@ -519,7 +519,7 @@ export const LabelingSummary = observer(({ hideInfo, annotations: all, controls,
                   zIndex: isSticky ? 10 : "auto",
                 }}
                 className={cnm(
-                  "px-base py-2.5 align-top overflow-hidden transition-colors",
+                  "px-base py-tight align-top overflow-hidden transition-colors",
                   isEvenRow ? "bg-neutral-surface" : "bg-neutral-background",
                   "group-hover:bg-neutral-surface-hover",
                   !isLastRow && "border-b border-neutral-border-subtle",
@@ -586,7 +586,7 @@ export const LabelingSummary = observer(({ hideInfo, annotations: all, controls,
                     }}
                     className={cnm(
                       hideAggregation ? "border-b border-neutral-border" : "",
-                      "px-base py-2.5 text-left whitespace-nowrap font-semibold text-sm bg-neutral-surface-active",
+                      "px-base py-tight text-left whitespace-nowrap font-semibold text-sm bg-neutral-surface-active",
                       index === 0 && "border-r border-neutral-border",
                     )}
                   >

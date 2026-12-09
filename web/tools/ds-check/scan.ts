@@ -342,11 +342,17 @@ const TAILWIND_SPACING = new RegExp(
   "g",
 );
 const COMMENT_LINE = /^\s*(\/\/|\/?\*)/;
+// A reviewed exception: a value that follows something outside our spacing (a third-party editor's gutter, the
+// viewport, decoration), with its reason, on the line or the line above.
+const ALLOW_SPACING = /ds-allow-spacing:\s*\S/;
 
 function tailwindPrimitives(file: string, source: string): Finding[] {
   const out: Finding[] = [];
-  source.split("\n").forEach((line, index) => {
+  const lines = source.split("\n");
+  lines.forEach((line, index) => {
     if (COMMENT_LINE.test(line)) return;
+    const above = lines[index - 1] ?? "";
+    const allowSpacing = ALLOW_SPACING.test(line) || (COMMENT_LINE.test(above) && ALLOW_SPACING.test(above));
     for (const match of line.matchAll(TAILWIND_COLOR)) {
       out.push({
         file,
@@ -355,7 +361,7 @@ function tailwindPrimitives(file: string, source: string): Finding[] {
         message: `Tailwind primitive colour class ${match[0]}: use a semantic colour class (bg-primary-background, text-neutral-content, border-neutral-border…).`,
       });
     }
-    for (const match of line.matchAll(TAILWIND_SPACING)) {
+    for (const match of allowSpacing ? [] : line.matchAll(TAILWIND_SPACING)) {
       out.push({
         file,
         line: index + 1,

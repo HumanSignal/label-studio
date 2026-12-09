@@ -4,6 +4,8 @@
  *
  *   bun tools/ds-codemod/cli.ts --web lso|lse [files…]   rewrite in place (default: every file ds:check scans)
  *   --dry-run                                            print the counts, write nothing
+ *   --round                                              also round the off-scale sizes design picked (6, 10, 12
+ *                                                        and 20px), which changes pixels
  *
  * Tailwind spacing is rewritten only in class strings (className, *ClassName, cn/clsx/cva calls), and never where a
  * class of the same utility can apply with it: in the same class expression, or in the base classes a component of
@@ -21,6 +23,7 @@ const args = process.argv.slice(2);
 const web = args.includes("--web") ? args[args.indexOf("--web") + 1] : "lso";
 if (web !== "lso" && web !== "lse") throw new Error(`--web must be lso or lse, got ${web}`);
 const dryRun = args.includes("--dry-run");
+const round = args.includes("--round");
 const webRoot = path.resolve(lsoWebRoot, "../..", web, "web");
 const positional = args.filter((arg, i) => !arg.startsWith("--") && args[i - 1] !== "--web");
 const files = positional.length
@@ -61,7 +64,7 @@ for (const file of files) {
   const before = fs.readFileSync(abs, "utf8");
   let source = before;
   if (SOURCE.test(file)) {
-    const spacing = spacingToTokens(source, file, mergedBases);
+    const spacing = spacingToTokens(source, file, mergedBases, { round });
     source = spacing.source;
     totals.spacing += spacing.count;
   }

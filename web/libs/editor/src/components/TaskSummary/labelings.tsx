@@ -139,7 +139,7 @@ export const renderers: Record<string, RendererType> = {
     const value: Record<string, number[]> = resultValue(results[0]);
 
     return (
-      <div className="space-y-1.5">
+      <div className="space-y-tight">
         {Object.entries(value).map(([bucket, items]) => {
           return (
             <div key={bucket} className="text-sm">

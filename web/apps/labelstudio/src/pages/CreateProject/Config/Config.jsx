@@ -148,7 +148,7 @@ const ConfigureControl = ({ control, template }) => {
           rows="5"
           ref={refLabels}
           onKeyPress={onKeyPress}
-          className="lsf-textarea-ls p-tight px-3"
+          className="lsf-textarea-ls p-tight px-base"
         />
         <Button type="button" size="small" look="outlined" onClick={onAddLabels} aria-label="Add labels">
           Add
