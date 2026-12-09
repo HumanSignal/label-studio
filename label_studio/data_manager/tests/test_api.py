@@ -4,6 +4,7 @@ This file tests TaskPagination: .only('id') during pagination and the
 single-Sum totals path (FIT-2416) used by the live DM list endpoint.
 """
 
+import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -284,6 +285,61 @@ class TestTaskListUnqueryableDataColumnFilter(APITestCase):
 
         assert response.status_code == 200
         assert [task['id'] for task in response.json()['tasks']] == [self.task.id]
+
+
+class TestTaskListUnknownFieldFilter(APITestCase):
+    """FIT-3897: a filter on a field Task does not have is a client error, not a 500."""
+
+    def _list_with_filter(self, project, field, operator='greater_or_equal', value=5, value_type='Number'):
+        self.client.force_authenticate(project.created_by)
+        query = {
+            'filters': {
+                'conjunction': 'and',
+                'items': [
+                    {'filter': f'filter:tasks:{field}', 'operator': operator, 'value': value, 'type': value_type}
+                ],
+            }
+        }
+        return self.client.get(
+            '/api/tasks/', {'project': project.id, 'query': json.dumps(query), 'fields': 'all', 'page_size': 100}
+        )
+
+    def test_unknown_field_returns_bad_request_naming_the_field(self):
+        project = ProjectFactory()
+        TaskFactory(project=project, data={'priority': 7})
+
+        response = self._list_with_filter(project, 'priority')
+
+        assert response.status_code == 400
+        assert 'priority' in str(response.json())
+
+    def test_unknown_field_on_project_without_tasks_returns_bad_request(self):
+        project = ProjectFactory()
+
+        response = self._list_with_filter(project, 'priority')
+
+        assert response.status_code == 400
+        assert 'priority' in str(response.json())
+
+    def test_predictions_score_filter_on_project_without_tasks_returns_empty_list(self):
+        # predictions_score is a real column: it must not be reported as an unknown field just
+        # because the project has no tasks yet.
+        project = ProjectFactory()
+
+        response = self._list_with_filter(project, 'predictions_score', operator='greater', value=0)
+
+        assert response.status_code == 200
+        assert response.json()['tasks'] == []
+
+    def test_data_key_filter_still_returns_matching_tasks(self):
+        project = ProjectFactory()
+        high = TaskFactory(project=project, data={'priority': 7})
+        TaskFactory(project=project, data={'priority': 1})
+
+        response = self._list_with_filter(project, 'data.priority')
+
+        assert response.status_code == 200
+        assert [task['id'] for task in response.json()['tasks']] == [high.id]
 
 
 class TestProjectUsersOptionsAPI(APITestCase):

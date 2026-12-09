@@ -234,6 +234,11 @@ KNOWN_FILTER_VALUE_TYPES = {
     'reviewed': 'bool',
 }
 
+
+class UnknownFilterFieldError(ValidationError):
+    """A Data Manager filter names a field the task queryset cannot resolve (FIT-3897)."""
+
+
 # Fields supported by the public `in_list` / `not_in_list` operators (BROS-1203 / FIT-2416).
 # `data__*` keys are accepted via _is_supported_in_list_field.
 # Number counter columns use Django `__in` directly (avoids N OR'd equal filters).
@@ -448,7 +453,7 @@ def _set_prefilter_task_ids_for_agreement(request, queryset, prepare_params, pro
     narrowed_filters = Filters(conjunction=filters.conjunction, items=narrowed_items)
     try:
         narrowed_queryset = apply_filters(queryset, narrowed_filters, project, request, exists_result_filters=True)
-    except FieldError:
+    except (FieldError, UnknownFilterFieldError):
         # Fail open: prefilter is an optimization only, the main filtered query still runs later.
         logger.warning('DM agreement prefilter skipped due to unresolved filter field', exc_info=True)
         return
@@ -1125,8 +1130,18 @@ def apply_filters(queryset, filters, project, request, exists_result_filters=Fal
 
             # get type of annotated field
             value_type = KNOWN_FILTER_VALUE_TYPES.get(field_name, 'str')
-            if field_name not in KNOWN_FILTER_VALUE_TYPES and queryset.exists():
-                value_type = type(queryset.values_list(field_name, flat=True)[0]).__name__
+            if field_name not in KNOWN_FILTER_VALUE_TYPES:
+                # values_list resolves the name without querying: a field Task does not have
+                # (e.g. `filter:tasks:priority` from an API client) is a client error (FIT-3897).
+                try:
+                    field_values = queryset.values_list(field_name, flat=True)
+                except FieldError:
+                    raise UnknownFilterFieldError(
+                        f'Cannot filter on column "{_filter.filter.removeprefix("filter:tasks:")}": '
+                        'no such task field. To filter on a task data key, use "filter:tasks:data.<key>".'
+                    ) from None
+                if queryset.exists():
+                    value_type = type(field_values[0]).__name__
 
             if (value_type == 'list' or value_type == 'tuple') and 'equal' in _filter.operator:
                 raise ValidationError('Not supported filter type')
@@ -1443,7 +1458,9 @@ def annotate_annotators(queryset):
 def annotate_predictions_score(queryset):
     first_task = queryset.first()
     if not first_task:
-        return queryset
+        # No rows, so no model version to pick; still annotate so filters and ordering on
+        # predictions_score resolve on an empty project (FIT-3897).
+        return queryset.annotate(predictions_score=Avg('predictions__score'))
 
     project = first_task.project
     model_version = project.model_version
