@@ -1191,7 +1191,7 @@ class AnnotationsListAPI(GetParentObjectMixin, generics.ListCreateAPIView):
                 prediction = prediction.first()
                 prediction_ser = PredictionSerializer(prediction).data
             else:
-                logger.debug(f'User={self.request.user}: there are no predictions for task={task}')
+                logger.debug(f'User={self.request.user.id}: there are no predictions for task={task}')
                 prediction_ser = {}
             # serialize annotation
             extra_args.update({'prediction': prediction_ser, 'updated_by': user})
@@ -1214,15 +1214,15 @@ class AnnotationsListAPI(GetParentObjectMixin, generics.ListCreateAPIView):
             extra_args['draft_created_at'] = draft.created_at
 
         # create annotation
-        logger.debug(f'User={self.request.user}: save annotation')
+        logger.debug(f'User={self.request.user.id}: save annotation')
         annotation = ser.save(**extra_args)
 
-        logger.debug(f'Save activity for user={self.request.user}')
+        logger.debug(f'Save activity for user={self.request.user.id}')
         self.request.user.activity_at = timezone.now()
         self.request.user.save()
 
         # Release task if it has been taken at work (it should be taken by the same user, or it makes sentry error
-        logger.debug(f'User={user} releases task={task}')
+        logger.debug(f'User={user.id} releases task={task}')
         task.release_lock(user)
 
         # if annotation created from draft - remove this draft
@@ -1263,7 +1263,7 @@ class AnnotationDraftListAPI(generics.ListCreateAPIView):
         task = self.task
         annotation_id = self.kwargs.get('annotation_id')
         user = self.request.user
-        logger.debug(f'User {user} is going to create draft for task={task.id}, annotation={annotation_id}')
+        logger.debug(f'User {user.id} is going to create draft for task={task.id}, annotation={annotation_id}')
         # When an annotation_id is supplied in the URL, make sure the annotation still exists before
         # persisting the draft. Otherwise the INSERT violates the annotation_id foreign key (the
         # annotation may have been deleted between the client loading the task and submitting the draft).

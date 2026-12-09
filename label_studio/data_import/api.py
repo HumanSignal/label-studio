@@ -1021,7 +1021,7 @@ class UploadedFileResponse(generics.RetrieveAPIView):
         filename = kwargs['filename']
         # XXX needed, on windows os.path.join generates '\' which breaks FileUpload
         file = settings.UPLOAD_DIR + ('/' if not settings.UPLOAD_DIR.endswith('/') else '') + filename
-        logger.debug(f'Fetch uploaded file by user {request.user} => {file}')
+        logger.debug(f'Fetch uploaded file by user {request.user.id} => {file}')
         file_upload = FileUpload.objects.filter(file=file).last()
 
         if not file_upload.has_permission(request.user):
@@ -1080,7 +1080,7 @@ class DownloadStorageData(APIView):
 
         file_obj = None
         if filepath.startswith(settings.UPLOAD_DIR):
-            logger.debug(f'Fetch uploaded file by user {request.user} => {filepath}')
+            logger.debug(f'Fetch uploaded file by user {request.user.id} => {filepath}')
             file_upload = get_readable_file_upload(request.user, filepath)
             if file_upload is not None:
                 file_obj = file_upload.file

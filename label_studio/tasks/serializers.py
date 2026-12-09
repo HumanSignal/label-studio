@@ -141,7 +141,9 @@ class PredictionSerializer(ImmutableOnUpdateMixin, ModelSerializer):
 
         if not flag_set('fflag_feat_utc_210_prediction_validation_15082025', user=ff_user):
             # Skip validation if feature flag is not set
-            logger.info(f'Skipping prediction validation in PredictionSerializer for user {ff_user}')
+            logger.info(
+                f'Skipping prediction validation in PredictionSerializer for user {getattr(ff_user, "id", ff_user)}'
+            )
             return super().validate(data)
 
         # Custom Interface projects normally keep the default <View></View>

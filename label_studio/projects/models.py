@@ -488,7 +488,7 @@ class Project(ProjectMixin, FsmHistoryStateModel):
                 ProjectMember.objects.create(user=user, project=self)
                 created = True
             else:
-                logger.debug(f'Project membership {self} for user {user} already exists')
+                logger.debug(f'Project membership {self} for user {user.id} already exists')
         return created
 
     def has_collaborator(self, user):

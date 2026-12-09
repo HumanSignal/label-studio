@@ -440,7 +440,7 @@ class Task(TaskMixin, FsmHistoryStateModel):
                 task_lock.save()
             logger.log(
                 get_next_task_logging_level(user),
-                f'User={user} acquires a lock for the task={self} ttl: {lock_ttl}',
+                f'User={user.id} acquires a lock for the task={self} ttl: {lock_ttl}',
             )
         else:
             logger.error(
