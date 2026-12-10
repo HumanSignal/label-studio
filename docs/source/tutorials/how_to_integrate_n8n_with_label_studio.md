@@ -54,7 +54,25 @@ For a shared deployment, keep SSRF protection enabled and use a reachable HTTPS 
 ## 2. Create the Label Studio project
 
 1. Create a project called **Invoice field review**.
-2. In the project, open **Settings > Labeling Interface > Code**, paste the contents of [label-config.xml](/downloads/n8n-label-studio-review-demo/label-config.xml), and save.
+2. In the project, open **Settings > Labeling Interface > Code**, paste the following XML, and save.
+
+   ```xml
+   <View>
+     <Header value="Invoice $invoice_id - check one field: $field"/>
+     <Image name="crop" value="$image" maxWidth="600px"/>
+     <Text name="extracted" value="$value"/>
+     <Header value="Model confidence: $confidence" size="6"/>
+     <Choices name="verdict" toName="extracted" choice="single" required="true" showInline="true">
+       <Choice value="Correct" hotkey="1"/>
+       <Choice value="Wrong" hotkey="2"/>
+     </Choices>
+     <View visibleWhen="choice-selected" whenTagName="verdict" whenChoiceValue="Wrong">
+       <TextArea name="fixed" toName="extracted" placeholder="Type the correct value" maxSubmissions="1"
+                 editable="true" required="true" rows="1"/>
+     </View>
+   </View>
+   ```
+
 3. Note the project ID from the URL. For example, the ID is `1` in `/projects/1/data`.
 4. Open **Account & Settings > Legacy Tokens** and copy your token. On new organizations where legacy tokens are disabled, an organization admin can enable them under **Organization > Settings > Access Token Settings**. The sample workflows use the `Authorization: Token <legacy-token>` header. If your organization uses personal access tokens, adapt the API requests to exchange the personal access token for a short-lived access token and send it as a bearer token. See [Access tokens](/guide/access_tokens.html#HTTP-API).
 
