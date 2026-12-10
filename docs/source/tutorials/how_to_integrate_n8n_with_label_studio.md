@@ -5,7 +5,7 @@ order: 1009
 tutorial: true
 repo_url: https://github.com/HumanSignal/label-studio/tree/develop/docs/source/downloads/n8n-label-studio-review-demo
 report_bug_url: https://github.com/HumanSignal/label-studio/issues/new/choose
-thumbnail: /images/tutorials/n8n-invoice-review/shot-labelstudio.png
+thumbnail: /images/tutorials/tutorials-n8n-invoice-review.png
 meta_title: How to Integrate n8n with Label Studio for Invoice Review
 meta_description: Send low-confidence invoice fields from n8n to Label Studio for human review, then resume the workflow with the corrected values.
 badges: n8n, Webhooks, Human Review
