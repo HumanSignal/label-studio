@@ -62,6 +62,7 @@ export {
 export * from "./lib/taxonomy-multi-tree-select";
 export * from "./lib/taxonomy-selection-list";
 export * from "./lib/skeleton/skeleton";
+export * from "./lib/history-action-icon";
 export * from "./lib/state-chip/state-chip";
 export * from "./lib/stepper";
 export * from "./lib/timeline";

@@ -24,6 +24,7 @@ export const manifestConfig: ManifestConfig = {
   },
   nonComponents: [
     "AVATAR_SIZES",
+    "HISTORY_ACTIONS",
     "SIZES",
     "CONTEXT_MENU_KEYS",
     "TAXONOMY_TREE_SCHEMA",

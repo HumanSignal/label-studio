@@ -1,0 +1,33 @@
+.root {
+  --history-action-color: var(--color-accent-grape-base);
+
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: var(--history-action-color);
+
+  & svg {
+    width: 20px;
+    height: 20px;
+    flex: none;
+  }
+
+  &[data-variant="positive"] {
+    --history-action-color: var(--color-positive-icon);
+  }
+
+  &[data-variant="negative"] {
+    --history-action-color: var(--color-negative-icon);
+  }
+
+  &[data-variant="warning"] {
+    --history-action-color: var(--color-warning-icon);
+  }
+
+  &[data-variant="prediction"] {
+    --history-action-color: var(--color-accent-grape-base);
+  }
+}

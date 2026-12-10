@@ -2,21 +2,8 @@ import { when } from "mobx";
 import { getEnv } from "mobx-state-tree";
 import { inject, observer } from "mobx-react";
 import { type FC, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import {
-  IconAnnotationAccepted,
-  IconAnnotationImported,
-  IconAnnotationPrediction,
-  IconAnnotationPropagated,
-  IconAnnotationRejected,
-  IconAnnotationReviewRemoved,
-  IconAnnotationSkipped,
-  IconAnnotationSubmitted,
-  IconCheck,
-  IconDraftCreated,
-  IconSparks,
-  IconHistoryRewind,
-} from "@humansignal/icons";
-import { Tooltip, Avatar } from "@humansignal/ui";
+import { IconCheck, IconSparks, IconHistoryRewind } from "@humansignal/icons";
+import { Tooltip, Avatar, HistoryActionIcon } from "@humansignal/ui";
 import { Space } from "../../common/Space/Space";
 import { cn } from "../../utils/bem";
 import { userDisplayName } from "@humansignal/core";
@@ -393,36 +380,12 @@ const HistoryComment: FC<{
 };
 
 const HistoryIcon: FC<{ type: HistoryItemType }> = ({ type }) => {
-  const icon = useMemo(() => {
-    switch (type) {
-      case "submitted":
-        return <IconAnnotationSubmitted style={{ color: "#617ADA" }} />;
-      case "updated":
-        return <IconAnnotationSubmitted style={{ color: "#617ADA" }} />;
-      case "draft_created":
-        return <IconDraftCreated style={{ color: "#617ADA" }} />;
-      case "accepted":
-        return <IconAnnotationAccepted style={{ color: "#2AA000" }} />;
-      case "rejected":
-        return <IconAnnotationRejected style={{ color: "#dd0000" }} />;
-      case "fixed_and_accepted":
-        return <IconAnnotationAccepted style={{ color: "#FA8C16" }} />;
-      case "prediction":
-        return <IconAnnotationPrediction style={{ color: "#944BFF" }} />;
-      case "imported":
-        return <IconAnnotationImported style={{ color: "#2AA000" }} />;
-      case "skipped":
-        return <IconAnnotationSkipped style={{ color: "#dd0000" }} />;
-      case "deleted_review":
-        return <IconAnnotationReviewRemoved style={{ color: "#dd0000" }} />;
-      case "propagated_annotation":
-        return <IconAnnotationPropagated style={{ color: "#2AA000" }} />;
-      default:
-        return null;
-    }
-  }, [type]);
-
-  return icon && <div className={cn("history-item").elem("history-icon").toClassName()}>{icon}</div>;
+  // FIT-3911: the same tile the Interface editor's History panel draws, so both panels match.
+  return (
+    <div className={cn("history-item").elem("history-icon").toClassName()}>
+      <HistoryActionIcon action={type} />
+    </div>
+  );
 };
 
 const HistoryItem = observer(HistoryItemComponent);
