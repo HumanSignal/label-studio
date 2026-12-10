@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useState, useRef } from "react";
 import CM from "codemirror";
 import { Button, cnm, Typography } from "@humansignal/ui";
-import { IconTrash, IconInfoOutline } from "@humansignal/icons";
+import { InfoIcon, TrashIcon } from "@humansignal/icons";
 import { ToggleItems } from "../../../components";
-import { Form, Input } from "../../../components/Form";
 import { useAPI } from "../../../providers/ApiProvider";
 import { cn } from "../../../utils/bem";
 import { Palette } from "../../../utils/colors";
@@ -16,7 +15,7 @@ import { TemplatesList } from "./TemplatesList";
 
 import tags from "@humansignal/core/lib/utils/schema/tags.json";
 import { UnsavedChanges } from "./UnsavedChanges";
-import { Checkbox, CodeEditor, Select } from "@humansignal/ui";
+import { Checkbox, CodeEditor, Input, Select } from "@humansignal/ui";
 import { snakeCase } from "@humansignal/core";
 import { useConfigResizer } from "./useConfigResizer";
 import { EditorResizer } from "./EditorResizer";
@@ -50,7 +49,7 @@ const AdaptivePreview = React.memo(
       return (
         <div className={configClass.elem("preview-container").toClassName()}>
           <div className={configClass.elem("preview-info-banner").toClassName()}>
-            <IconInfoOutline width={16} height={16} />
+            <InfoIcon size={16} weight="bold" />
             <span>{LARGE_CONFIG_MESSAGE}</span>
             <Button size="small" onClick={onUpdatePreview} waiting={isUpdating} disabled={isUpdating}>
               {isUpdating ? "Updating..." : "Update Preview"}
@@ -94,8 +93,9 @@ const Label = ({ label, template, color }) => {
     >
       <span className={cnm(configClass.elem("label-text").toClassName(), "flex")}>
         <label style={{ background: color }}>
-          <Input
+          <input
             type="color"
+            aria-label={`Color of ${value}`}
             className={configClass.elem("label-color").toClassName()}
             value={colorNames[color] || color}
             onChange={(e) => template.changeLabel(label, { background: e.target.value })}
@@ -111,7 +111,7 @@ const Label = ({ label, template, color }) => {
         onClick={() => template.removeLabel(label)}
         aria-label="delete label"
         className="hidden !p-0 z-10 absolute right-0 [&_span]:!p-0 group-hover:inline-flex"
-        leading={<IconTrash className="w-4 h-4 fill-[currentColor]" />}
+        leading={<TrashIcon size={16} weight="bold" />}
       />
     </li>
   );
@@ -194,7 +194,6 @@ const ConfigureSettings = ({ template }) => {
     if (value === "true") value = true;
     if (value === "false") value = false;
     let onChange;
-    let size;
 
     switch (type) {
       case Array:
@@ -237,7 +236,6 @@ const ConfigureSettings = ({ template }) => {
         );
       case String:
       case Number:
-        size = options.type === Number ? 5 : undefined;
         onChange = (e) => {
           if (typeof options.param === "function") {
             options.param($tag, e.target.value);
@@ -249,7 +247,15 @@ const ConfigureSettings = ({ template }) => {
         return (
           <li key={key}>
             <label>
-              {options.title} <Input type="text" onInput={onChange} value={value} size={size} />
+              {options.title}{" "}
+              <Input
+                type="text"
+                onInput={onChange}
+                value={value}
+                size="small"
+                wrapperClassName={options.type === Number ? "inline-flex w-20" : undefined}
+                aria-label={options.title}
+              />
             </label>
           </li>
         );
@@ -335,7 +341,7 @@ const ConfigureColumn = ({ template, obj, columns }) => {
   }, [columns, value]);
 
   return (
-    <p>
+    <div className={configClass.elem("column").toClassName()}>
       Use {obj.tagName.toLowerCase()}
       {template.objects > 1 && ` for ${obj.getAttribute("name")}`}
       {" from "}
@@ -348,8 +354,17 @@ const ConfigureColumn = ({ template, obj, columns }) => {
         isInline={true}
         dataTestid={`select-trigger-use-${obj.tagName.toLowerCase().replace(/\s/g, "-")}-from-field-${isManual ? "-" : value}`}
       />
-      {isManual && <Input value={newValue} onChange={handleChange} onBlur={handleBlur} onKeyDown={handleKeyDown} />}
-    </p>
+      {isManual && (
+        <Input
+          value={newValue}
+          onChange={handleChange}
+          onBlur={handleBlur}
+          onKeyDown={handleKeyDown}
+          aria-label="Data field name"
+          wrapperClassName="flex-1 min-w-40"
+        />
+      )}
+    </div>
   );
 };
 
@@ -619,13 +634,13 @@ const Configurator = ({
   const showUpdatingPlaceholder = loading && configToCheck != null && configToCheck !== configToDisplay;
 
   const extra = (
-    <p className={configClass.elem("tags-link").toClassName()}>
+    <span className={configClass.elem("tags-link").toClassName()}>
       Configure the labeling interface with tags.&nbsp;
       <a href="https://labelstud.io/tags/" target="_blank" rel="noreferrer">
         See all tags
       </a>
       .
-    </p>
+    </span>
   );
 
   return (
@@ -699,19 +714,22 @@ const Configurator = ({
             )}
           </div>
           {disableSaveButton !== true && onSaveClick && (
-            <Form.Actions size="small" extra={configure === "code" && extra} valid>
-              {saved && (
-                <div className={cn("form-indicator").toClassName()}>
-                  <span className={cn("form-indicator").elem("item").mod({ type: "success" }).toClassName()}>
+            <div className="mt-base flex items-center justify-between gap-tight">
+              <Typography variant="body" size="small" className="text-neutral-content-subtler">
+                {configure === "code" && extra}
+              </Typography>
+              <div className="flex items-center gap-tight">
+                {saved && (
+                  <Typography variant="label" size="small" className="text-positive-content">
                     Saved!
-                  </span>
-                </div>
-              )}
-              <Button className="w-[120px]" onClick={onSave} waiting={waiting} aria-label="Save configuration">
-                {waiting ? "Saving..." : "Save"}
-              </Button>
-              <UnsavedChanges hasChanges={hasChanges} onSave={onSave} />
-            </Form.Actions>
+                  </Typography>
+                )}
+                <Button className="w-[120px]" onClick={onSave} waiting={waiting} aria-label="Save configuration">
+                  {waiting ? "Saving..." : "Save"}
+                </Button>
+                <UnsavedChanges hasChanges={hasChanges} onSave={onSave} />
+              </div>
+            </div>
           )}
         </div>
         <div className="relative">

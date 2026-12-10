@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useHistory } from "react-router";
-import { Button, ModalWindow, Typography, useToast, Spinner } from "@humansignal/ui";
+import { Button, Card, Input, ModalWindow, Spinner, Typography, useToast } from "@humansignal/ui";
 import { useUpdatePageTitle, createTitleFromSegments } from "@humansignal/core";
-import { Label } from "../../components/Form";
-import Input from "../../components/Form/Elements/Input/Input";
 import { Space } from "../../components/Space/Space";
 import { useAPI } from "../../providers/ApiProvider";
 import { useProject } from "../../providers/ProjectProvider";
@@ -141,42 +139,47 @@ export const DangerZone = () => {
       <Typography variant="headline" size="medium" className="mb-tighter">
         Danger Zone
       </Typography>
-      <Typography variant="body" size="medium" className="text-neutral-content-subtler !mb-base">
+      <Typography variant="body" size="medium" className="text-neutral-content-subtler mb-base">
         Perform these actions at your own risk. Actions you take on this page can't be reverted. Make sure your data is
         backed up.
       </Typography>
 
       {project.id ? (
-        <div style={{ marginTop: 16 }}>
+        <div className="mt-base flex w-full max-w-[40rem] flex-col gap-wide">
           {buttons.map((btn) => {
             const waiting = processing === btn.type;
             const disabled = btn.disabled || (processing && !waiting);
 
             return (
               btn.disabled !== true && (
-                <div className={cn("settings-wrapper").toClassName()} key={btn.type}>
-                  <Typography variant="title" size="large">
-                    {btn.label}
-                  </Typography>
-                  {btn.help && <Label description={btn.help} style={{ width: 600, display: "block" }} />}
-                  <Button
-                    key={btn.type}
-                    variant="negative"
-                    look="outlined"
-                    disabled={disabled}
-                    waiting={waiting}
-                    onClick={handleOnClick(btn.type)}
-                    style={{ marginTop: 16 }}
-                  >
-                    {btn.label}
-                  </Button>
-                </div>
+                <Card key={btn.type}>
+                  <Card.Content className="flex flex-col items-start gap-tight">
+                    <Typography variant="title" size="large">
+                      {btn.label}
+                    </Typography>
+                    {btn.help && (
+                      <Typography variant="body" size="small" className="text-neutral-content-subtler">
+                        {btn.help}
+                      </Typography>
+                    )}
+                    <Button
+                      variant="negative"
+                      look="outlined"
+                      disabled={disabled}
+                      waiting={waiting}
+                      onClick={handleOnClick(btn.type)}
+                      className="mt-tight"
+                    >
+                      {btn.label}
+                    </Button>
+                  </Card.Content>
+                </Card>
               )
             );
           })}
         </div>
       ) : (
-        <div style={{ display: "flex", justifyContent: "center", marginTop: 32 }}>
+        <div className="mt-wider flex justify-center">
           <Spinner />
         </div>
       )}

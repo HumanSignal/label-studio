@@ -8,19 +8,13 @@ globalThis.location ??= window.location;
 
 // mock.module is process-wide in Bun, so put the real modules back once this file is done.
 const realStorageProviderForm = { ...(await import("@humansignal/app-common/blocks/StorageProviderForm")) };
-const realStorageForm = { ...(await import("../StorageForm")) };
 
 afterAll(() => {
   mock.module("@humansignal/app-common/blocks/StorageProviderForm", () => realStorageProviderForm);
-  mock.module("../StorageForm", () => realStorageForm);
 });
 
 mock.module("@humansignal/app-common/blocks/StorageProviderForm", () => ({
   StorageProviderForm: ({ dataTestId, title }) => <div data-testid={dataTestId}>{title}</div>,
-}));
-
-mock.module("../StorageForm", () => ({
-  StorageForm: () => <div data-testid="legacy-storage-form" />,
 }));
 
 const { StorageSet } = await import("../StorageSet");
@@ -60,14 +54,13 @@ describe("StorageSet storage dialog", () => {
     expect(document.querySelector('[data-slot="modal-window-body"]')).toBeNull();
   });
 
-  it("keeps the legacy storage form inside the default dialog", () => {
+  it("opens the storage wizard when the new storages flag is off", () => {
     spyOn(ff, "isActive").mockReturnValue(false);
     renderStorageSet();
 
     openAddSourceStorage();
 
-    const body = screen.getByTestId("storage-form-modal").querySelector('[data-slot="modal-window-body"]');
-    expect(body).toContainElement(screen.getByTestId("legacy-storage-form"));
-    expect(body.className).toContain("px-wide");
+    expect(screen.getByTestId("storage-form-modal")).toHaveTextContent("Connect Source Storage");
+    expect(document.querySelector('[data-slot="modal-window-body"]')).toBeNull();
   });
 });

@@ -62,35 +62,5 @@
   & form.project-name {
     width: 500px;
     margin: 32px auto;
-
-    & > *:not(:first-child) {
-      margin-top: 32px;
-    }
-
-    & label {
-      display: inline-flex;
-      align-items: center;
-    }
-
-    & input,
-    textarea {
-      background: var(--color-neutral-background);
-      border: 1px solid var(--color-neutral-border);
-      color: var(--color-neutral-content);
-      border-radius: var(--corner-radius-smaller);
-      box-shadow: inset 0 1px 2px rgba(var(--color-neutral-shadow-raw) / 12%);
-      transition: all 150ms ease-out;
-
-      &:hover {
-        border-color: var(--color-neutral-border-bold);
-      }
-
-      &:focus,
-      &:focus-visible {
-        border-color: var(--color-neutral-border-bolder);
-        outline: none;
-        box-shadow: 0 0 0 4px var(--color-primary-focus-outline);
-      }
-    }
   }
 }

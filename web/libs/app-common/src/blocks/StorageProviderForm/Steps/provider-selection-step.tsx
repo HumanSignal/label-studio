@@ -32,7 +32,10 @@ export const ProviderSelectionStep = ({ form, providers, onPick }: ProviderSelec
               key={provider.name}
               value={provider.name}
               label={provider.title}
-              description={provider.badge}
+              // The badge sits under the name with a little more room than a line of text would.
+              description={
+                provider.badge ? <span className="mt-tighter inline-flex">{provider.badge}</span> : undefined
+              }
               icon={Icon ? <Icon className="h-8 w-8" /> : undefined}
               data-testid={`storage-provider-${provider.name}`}
               onClick={() => onPick?.(provider.name)}

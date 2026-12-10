@@ -2,12 +2,12 @@ import { useCallback, useContext, useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { Button, Typography, Spinner, EmptyState, Card, ModalWindow } from "@humansignal/ui";
 import { useUpdatePageTitle, createTitleFromSegments } from "@humansignal/core";
-import { Form, Label, Toggle } from "../../../components/Form";
-import { IconModels, IconExternal } from "@humansignal/icons";
+import { ArrowSquareOutIcon, GraphIcon } from "@humansignal/icons";
 import { useAPI } from "../../../providers/ApiProvider";
 import { ProjectContext } from "../../../providers/ProjectProvider";
 import { MachineLearningList } from "./MachineLearningList";
-import { CustomBackendForm } from "./Forms";
+import { CustomBackendDialog } from "./Forms";
+import { ModelTrainingSection } from "./ModelTrainingSection";
 import { TestRequest } from "./TestRequest";
 import { StartModelTraining } from "./StartModelTraining";
 import "./MachineLearningSettings.prefix.css";
@@ -60,7 +60,7 @@ export const MachineLearningSettings = () => {
             <EmptyState
               size="medium"
               variant="primary"
-              icon={<IconModels />}
+              icon={<GraphIcon weight="bold" />}
               title="Let's connect your first model"
               description="Connect a machine learning model to generate live predictions for your project. Compare predictions, accelerate labeling with automatic prelabeling, and direct your team to the most impactful tasks through active learning."
               actions={
@@ -85,7 +85,7 @@ export const MachineLearningSettings = () => {
                       className="inline-flex items-center gap-tighter hover:underline"
                     >
                       Learn more
-                      <IconExternal width={16} height={16} />
+                      <ArrowSquareOutIcon size={16} weight="bold" />
                     </a>
                   </Typography>
                 )
@@ -126,68 +126,31 @@ export const MachineLearningSettings = () => {
           </div>
         )}
 
-        <Form
-          action="updateProject"
-          formData={{ ...project }}
-          params={{ pk: project.id }}
-          onSubmit={() => fetchProject()}
-        >
-          {backends.length > 0 && (
-            <div className="p-wide border border-neutral-border rounded-md">
-              <Form.Row columnCount={1}>
-                <Label text="Configuration" large />
-
-                <div>
-                  <Toggle
-                    label="Start model training on annotation submission"
-                    description="This option will send a request to /train with information about annotations. You can use this to enable an Active Learning loop. You can also manually start training through model menu in its card."
-                    name="start_training_on_annotation_update"
-                  />
-                </div>
-              </Form.Row>
-            </div>
-          )}
-
-          {backends.length > 0 && (
-            <Form.Actions>
-              <Form.Indicator>
-                <span case="success">Saved!</span>
-              </Form.Indicator>
-              <Button type="submit" className="w-[120px]" aria-label="Save machine learning settings">
-                Save
-              </Button>
-            </Form.Actions>
-          )}
-        </Form>
+        {backends.length > 0 && <ModelTrainingSection project={project} onSaved={() => fetchProject()} />}
       </div>
       <ModalWindow
-        open={mlDialog !== null}
+        open={mlDialog?.kind === "train" || mlDialog?.kind === "test"}
         onOpenChange={(open) => !open && closeMlDialog()}
-        title={
-          mlDialog?.kind === "train"
-            ? "Start Model Training"
-            : mlDialog?.kind === "test"
-              ? "Test Request"
-              : `${mlDialog?.backend ? "Edit" : "Connect"} Model`
-        }
+        title={mlDialog?.kind === "train" ? "Start Model Training" : "Test Request"}
         size="medium"
-        closeOnScrimClick={mlDialog?.kind !== "form"}
         dataTestId="ml-settings-modal"
       >
         {mlDialog?.kind === "train" && <StartModelTraining backend={mlDialog.backend} />}
         {mlDialog?.kind === "test" && <TestRequest backend={mlDialog.backend} />}
-        {mlDialog?.kind === "form" && (
-          <CustomBackendForm
-            action={mlDialog.backend ? "updateMLBackend" : "addMLBackend"}
-            backend={mlDialog.backend}
-            project={project}
-            onSubmit={() => {
-              fetchBackends();
-              closeMlDialog();
-            }}
-          />
-        )}
       </ModalWindow>
+      {mlDialog?.kind === "form" && (
+        <CustomBackendDialog
+          open
+          action={mlDialog.backend ? "updateMLBackend" : "addMLBackend"}
+          backend={mlDialog.backend}
+          project={project}
+          onClose={closeMlDialog}
+          onSubmit={() => {
+            fetchBackends();
+            closeMlDialog();
+          }}
+        />
+      )}
     </section>
   );
 };

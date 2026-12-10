@@ -80,4 +80,45 @@ describe("CreateProject", () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByTestId("create-project-modal")).toBeInTheDocument();
   });
+
+  it("starts from the draft's title and creates the project with the name and description", async () => {
+    renderPage();
+    const name = screen.getByLabelText("Project Name");
+    await waitFor(() => expect(name).toHaveValue("Draft project"));
+
+    fireEvent.change(name, { target: { value: "Cats" } });
+    fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Cat pictures" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(callApi).toHaveBeenCalledWith("updateProject", {
+        params: { pk: 5 },
+        body: { title: "Cats", description: "Cat pictures", label_config: "<View></View>", is_draft: false },
+      }),
+    );
+  });
+
+  it("shows a name the API refuses on the field and blocks Save until it changes", async () => {
+    callApi.mockImplementation(async (method, options) =>
+      method === "updateProjectRaw" && options?.body?.title === "Taken"
+        ? { ok: false, json: async () => ({ validation_errors: { title: ["Project with this name already exists"] } }) }
+        : { ok: true },
+    );
+    renderPage();
+    const name = screen.getByLabelText("Project Name");
+
+    fireEvent.change(name, { target: { value: "Taken" } });
+    fireEvent.blur(name);
+
+    expect(await screen.findByText("Project with this name already exists")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+    fireEvent.change(name, { target: { value: "Free" } });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).not.toBeDisabled());
+    expect(screen.queryByText("Project with this name already exists")).toBeNull();
+
+    fireEvent.blur(name);
+    await waitFor(() => expect(callApi).toHaveBeenCalledWith("updateProjectRaw", expect.anything()));
+    expect(screen.queryByText("Project with this name already exists")).toBeNull();
+  });
 });

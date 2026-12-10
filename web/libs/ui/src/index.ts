@@ -5,6 +5,7 @@ export * from "./lib/input/input";
 export { Field, type FieldChromeProps, type FieldLayout, type FieldProps } from "./lib/field/field";
 export * from "./lib/number-input/number-input";
 export * from "./lib/radio-group/radio-group";
+export * from "./lib/color-swatch-group/color-swatch-group";
 export * from "./lib/summary-label";
 export * from "./lib/segmented-control/segmented-control";
 export * from "./lib/choice-chip/choice-chip";

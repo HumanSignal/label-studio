@@ -100,6 +100,8 @@ export type AppForm<TIn extends FormValues, TOut = TIn> = {
   getValues: () => TIn;
   setValue: <N extends FieldName<TIn>>(name: N, value: FieldValue<TIn, N>) => void;
   setError: (name: FieldName<TIn>, message: string) => void;
+  /** Removes the error shown on a field, such as one set with `setError` that a change made out of date. */
+  clearError: (name: FieldName<TIn>) => void;
   /** Something differs from the starting values. */
   isDirty: boolean;
   /** A valid submit is waiting for its request. */
@@ -332,6 +334,7 @@ export function useAppForm<TIn extends FormValues, TOut = TIn>(options: AppFormO
     [form],
   );
 
+  const clearError = useCallback((name: FieldName<TIn>) => form.clearErrors(name), [form]);
   const setError = useCallback(
     (name: FieldName<TIn>, message: string) => form.setError(name, { type: "manual", message }),
     [form],
@@ -360,13 +363,14 @@ export function useAppForm<TIn extends FormValues, TOut = TIn>(options: AppFormO
       getValues: form.getValues,
       setValue,
       setError,
+      clearError,
       isDirty,
       isSubmitting,
       status,
       formError,
       _kit: kit,
     }),
-    [submit, reset, form.getValues, setValue, setError, isDirty, isSubmitting, status, formError, kit],
+    [submit, reset, form.getValues, setValue, setError, clearError, isDirty, isSubmitting, status, formError, kit],
   );
 }
 

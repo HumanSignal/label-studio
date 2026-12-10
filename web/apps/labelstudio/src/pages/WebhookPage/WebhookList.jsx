@@ -1,9 +1,8 @@
-import { IconCross, IconExternal, IconPencil, IconWebhook } from "@humansignal/icons";
-import { Button, Card, ConfirmDialog, EmptyState, Typography } from "@humansignal/ui";
+import { ArrowSquareOutIcon, PencilSimpleIcon, WebhooksLogoIcon, XIcon } from "@humansignal/icons";
+import { Button, Card, ConfirmDialog, EmptyState, Typography, Toggle } from "@humansignal/ui";
 import clsx from "clsx";
 import { format } from "date-fns";
 import { useCallback, useState } from "react";
-import { Toggle } from "../../components/Form";
 import { useAPI } from "../../providers/ApiProvider";
 import { ABILITY, useAuth } from "@humansignal/core/providers/AuthProvider";
 
@@ -21,8 +20,9 @@ const WebhookListItem = ({ webhook, onSelectActive, onActiveChange, onDelete, ca
         <div className="flex items-center">
           <div>
             <Toggle
-              name={webhook.id}
+              name={String(webhook.id)}
               checked={webhook.is_active}
+              aria-label="Webhook is active"
               onChange={onActiveChange}
               disabled={!canChangeWebhooks}
             />
@@ -43,10 +43,20 @@ const WebhookListItem = ({ webhook, onSelectActive, onActiveChange, onDelete, ca
       </div>
       {canChangeWebhooks && (
         <div className="hidden group-hover:flex gap-tight">
-          <Button variant="primary" look="outlined" onClick={() => onSelectActive(webhook.id)} icon={<IconPencil />}>
+          <Button
+            variant="primary"
+            look="outlined"
+            onClick={() => onSelectActive(webhook.id)}
+            icon={<PencilSimpleIcon size={16} weight="bold" />}
+          >
             Edit
           </Button>
-          <Button variant="negative" look="outlined" onClick={() => setConfirmDeleteOpen(true)} icon={<IconCross />}>
+          <Button
+            variant="negative"
+            look="outlined"
+            onClick={() => setConfirmDeleteOpen(true)}
+            icon={<XIcon size={16} weight="bold" />}
+          >
             Delete
           </Button>
         </div>
@@ -106,7 +116,7 @@ const WebhookList = ({ onSelectActive, onAddWebhook, webhooks, fetchWebhooks }) 
             <EmptyState
               size="medium"
               variant="primary"
-              icon={<IconWebhook />}
+              icon={<WebhooksLogoIcon weight="bold" />}
               title="Add your first webhook"
               description="Setup integrations that subscribe to certain events using Webhooks. When an event is triggered, Label Studio sends an HTTP POST request to the configured webhook URL."
               actions={
@@ -131,7 +141,7 @@ const WebhookList = ({ onSelectActive, onAddWebhook, webhooks, fetchWebhooks }) 
                       aria-label="Learn more about webhooks (opens in new window)"
                     >
                       Learn more
-                      <IconExternal width={16} height={16} />
+                      <ArrowSquareOutIcon size={16} weight="bold" />
                     </a>
                   </Typography>
                 )

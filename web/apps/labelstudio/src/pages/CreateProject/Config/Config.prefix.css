@@ -340,7 +340,7 @@
 }
 
 .wizard .configure__object {
-  & > p {
+  & > .configure__column {
     line-height: 32px;
     display: flex;
     flex-wrap: wrap;
@@ -352,12 +352,6 @@
       min-width: 160px;
       flex: 1;
     }
-
-    .input-ls {
-      min-width: 160px;
-      flex: 1;
-      margin-left: 0;
-    }
   }
 
   & > p.configure__object-error {
@@ -365,7 +359,7 @@
     color: var(--color-negative-content);
   }
 
-  & input {
+  & input[type="checkbox"] {
     margin-left: 8px;
   }
 }
@@ -566,7 +560,6 @@
     margin-right: 8px;
   }
 
-  & input[type="text"],
   & select {
     font: inherit;
     line-height: 1.2em;
