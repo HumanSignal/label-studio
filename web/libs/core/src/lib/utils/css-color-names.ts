@@ -1,4 +1,5 @@
-export const colorNames = {
+/** The CSS colour keywords and their hex values, to read colours written by name in a labeling config. */
+export const colorNames: Record<string, string> = {
   aliceblue: "#f0f8ff",
   antiquewhite: "#faebd7",
   aqua: "#00ffff",

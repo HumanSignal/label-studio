@@ -1,6 +1,6 @@
 import path from "node:path";
 import { describe, expect, test } from "bun:test";
-import { buildContext, scanSource } from "../scan";
+import { COLOR_DATA_FILES, buildContext, scanSource } from "../scan";
 
 const repoRoot = "/repo";
 const webRoot = "/repo/services/lse/web";
@@ -43,6 +43,22 @@ describe("ds-check scanner", () => {
       "color-literal",
       "color-literal",
     ]);
+  });
+
+  test("a raw token with an alpha is a token, a literal with one is not", () => {
+    const css =
+      ".a { box-shadow: 0 1px rgb(var(--color-neutral-shadow-raw) / 10%); color: rgba( var( --color-primary-shadow-raw ), 0.5); }";
+    expect(rules(css, file.replace(".tsx", ".css"))).not.toContain("color-literal");
+    expect(rules("const shadow = `0 0 0 2px rgb(var(--color-primary-border-subtle-raw) / 20%)`;")).toEqual([]);
+    expect(
+      rules(".a { color: rgb(0 0 0 / 10%); background: rgba(var(--local), 0.5); }", file.replace(".tsx", ".css")),
+    ).toEqual(["color-literal", "color-literal"]);
+  });
+
+  test("colour data files are not styling; any other file still counts", () => {
+    const source = `export const colorNames = { red: "#ff0000" };`;
+    for (const data of Object.keys(COLOR_DATA_FILES)) expect(rules(source, path.join(webRoot, data))).toEqual([]);
+    expect(rules(source, path.join(webRoot, "apps/labelstudio/src/config/Other.ts"))).toEqual(["color-literal"]);
   });
 
   test("css comments and url() payloads never count", () => {

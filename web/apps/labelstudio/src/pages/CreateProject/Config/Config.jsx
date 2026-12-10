@@ -6,7 +6,7 @@ import { ToggleItems } from "../../../components";
 import { useAPI } from "../../../providers/ApiProvider";
 import { cn } from "../../../utils/bem";
 import { Palette } from "../../../utils/colors";
-import { colorNames } from "./colors";
+import { colorNames } from "@humansignal/core";
 import "./Config.prefix.css";
 import { Preview } from "./Preview";
 import { LARGE_CONFIG_MESSAGE, LARGE_CONFIG_TAG_THRESHOLD, countConfigTags } from "@humansignal/core";

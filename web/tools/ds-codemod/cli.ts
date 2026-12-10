@@ -11,11 +11,13 @@
  * class of the same utility can apply with it: in the same class expression, or in the base classes a component of
  * either web joins with its className without tailwind-merge. Colour fallbacks
  * are only dropped under apps/, outside comments: libraries can render where the token stylesheet is not loaded,
- * so their fallbacks stay.
+ * so their fallbacks stay. Colour literals become a token, also under apps/ only, when one semantic token of the
+ * right kind has that value in both the light and the dark scheme.
  */
 import fs from "node:fs";
 import path from "node:path";
-import { listScanFiles, loadTokenNames } from "../ds-check/scan";
+import { COLOR_DATA_FILES, listScanFiles, loadTokenNames } from "../ds-check/scan";
+import { literalsToTokens, stableTokens } from "./color-literals";
 import { clsxMergedBases, dropTokenFallbacks, spacingToTokens } from "./token-values";
 
 const lsoWebRoot = path.resolve(import.meta.dir, "../..");
@@ -29,9 +31,9 @@ const positional = args.filter((arg, i) => !arg.startsWith("--") && args[i - 1] 
 const files = positional.length
   ? positional.map((file) => path.relative(webRoot, path.resolve(file)))
   : listScanFiles(webRoot);
-const tokenNames = loadTokenNames(
-  fs.readFileSync(path.join(lsoWebRoot, "libs/ui/src/tokens/tokens.prefix.css"), "utf8"),
-);
+const tokensCss = fs.readFileSync(path.join(lsoWebRoot, "libs/ui/src/tokens/tokens.prefix.css"), "utf8");
+const tokenNames = loadTokenNames(tokensCss);
+const stable = stableTokens(tokensCss);
 
 const SOURCE = /\.[jt]sx?$/;
 
@@ -58,7 +60,7 @@ function mergedBasesOfBothWebs(): Map<string, Set<string>> {
   return out;
 }
 const mergedBases = mergedBasesOfBothWebs();
-const totals = { spacing: 0, fallbacks: 0, files: 0 };
+const totals = { spacing: 0, fallbacks: 0, literals: 0, files: 0 };
 for (const file of files) {
   const abs = path.join(webRoot, file);
   const before = fs.readFileSync(abs, "utf8");
@@ -72,6 +74,11 @@ for (const file of files) {
     const fallbacks = dropTokenFallbacks(source, tokenNames, file);
     source = fallbacks.source;
     totals.fallbacks += fallbacks.count;
+    if (!(file in COLOR_DATA_FILES)) {
+      const literals = literalsToTokens(source, stable, file);
+      source = literals.source;
+      totals.literals += literals.count;
+    }
   }
   if (source !== before) {
     totals.files += 1;
@@ -79,5 +86,5 @@ for (const file of files) {
   }
 }
 console.log(
-  `[ds-codemod] ${web}: ${totals.spacing} spacing classes, ${totals.fallbacks} colour fallbacks, ${totals.files} files${dryRun ? " (dry run)" : ""}`,
+  `[ds-codemod] ${web}: ${totals.spacing} spacing classes, ${totals.fallbacks} colour fallbacks, ${totals.literals} colour literals, ${totals.files} files${dryRun ? " (dry run)" : ""}`,
 );
