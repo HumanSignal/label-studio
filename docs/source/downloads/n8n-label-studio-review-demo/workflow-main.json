@@ -1,0 +1,234 @@
+{
+  "name": "Invoice review - main",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "invoice-in",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "name": "Invoice in",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "id": "invoice-in",
+      "webhookId": "b1c0a7a2-1111-4a8e-9e10-000000000001"
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Input: { invoice_id, fields: [{ name, value, confidence, crop }] }\nconst body = $json.body ?? $json;\nconst threshold = 0.85;\nconst fields = body.fields || [];\nconst low = fields.filter(f => Number(f.confidence) < threshold);\nreturn [{ json: {\n  invoice_id: body.invoice_id,\n  fields,\n  low_fields: low.map(f => f.name),\n  needs_review: low.length > 0,\n} }];\n"
+      },
+      "name": "Split by confidence",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "id": "split-by-confidence"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.needs_review }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Any low field?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        300
+      ],
+      "id": "any-low-field?"
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// One Label Studio task per low-confidence field. Every task carries the resume URL of THIS execution,\n// so the router can wake it up once all fields of the invoice are reviewed.\nconst inv = $json;\nconst resumeUrl = $execution.resumeUrl;\nconst low = inv.fields.filter(f => inv.low_fields.includes(f.name));\nreturn [{ json: { tasks: low.map(f => ({ data: {\n  invoice_id: inv.invoice_id,\n  field: f.name,\n  value: String(f.value),\n  confidence: Number(f.confidence).toFixed(2),\n  image: f.crop || '',\n  resume_url: resumeUrl,\n  fields_to_review: low.length,\n}})) } }];\n"
+      },
+      "name": "Build review tasks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        200
+      ],
+      "id": "build-review-tasks"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://label-studio:8080/api/projects/1/import",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Token YOUR_LABEL_STUDIO_LEGACY_TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.tasks) }}",
+        "options": {}
+      },
+      "name": "Create Label Studio tasks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        200
+      ],
+      "id": "create-label-studio-tasks"
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": 48,
+        "resumeUnit": "hours",
+        "options": {}
+      },
+      "name": "Wait for reviewer",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        200
+      ],
+      "id": "wait-for-reviewer",
+      "webhookId": "b1c0a7a2-1111-4a8e-9e10-000000000002"
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Runs after the Wait node. $json is the body the router POSTed (or empty if the 48h cap hit).\nconst inv = $('Split by confidence').first().json;\nconst fixes = ($json.body && $json.body.corrections) || {};\nconst timedOut = Object.keys(fixes).length === 0;\nconst fields = inv.fields.map(f => {\n  if (!inv.low_fields.includes(f.name)) return { name: f.name, value: f.value, source: 'model' };\n  if (timedOut) return { name: f.name, value: f.value, source: 'unreviewed' };\n  const c = fixes[f.name];\n  return { name: f.name, value: c.value, source: c.verdict === 'Correct' ? 'model, confirmed' : 'human fix' };\n});\nreturn [{ json: {\n  invoice_id: inv.invoice_id,\n  status: timedOut ? 'needs_manual_review' : 'approved',\n  fields,\n} }];\n"
+      },
+      "name": "Merge corrections",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        200
+      ],
+      "id": "merge-corrections"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst inv = $json;\nreturn [{ json: { invoice_id: inv.invoice_id, status: 'auto_approved',\n  fields: inv.fields.map(f => ({ name: f.name, value: f.value, source: 'model' })) } }];\n"
+      },
+      "name": "Auto-approve",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        420
+      ],
+      "id": "auto-approve"
+    }
+  ],
+  "connections": {
+    "Invoice in": {
+      "main": [
+        [
+          {
+            "node": "Split by confidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split by confidence": {
+      "main": [
+        [
+          {
+            "node": "Any low field?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any low field?": {
+      "main": [
+        [
+          {
+            "node": "Build review tasks",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Auto-approve",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build review tasks": {
+      "main": [
+        [
+          {
+            "node": "Create Label Studio tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Label Studio tasks": {
+      "main": [
+        [
+          {
+            "node": "Wait for reviewer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for reviewer": {
+      "main": [
+        [
+          {
+            "node": "Merge corrections",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all"
+  }
+}
