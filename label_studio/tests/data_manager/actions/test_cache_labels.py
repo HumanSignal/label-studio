@@ -1,8 +1,11 @@
 """Tests for the cache_labels action."""
 
+from datetime import timedelta
+
 import pytest
 from data_manager.actions.cache_labels import cache_labels_job, extract_labels
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 from projects.models import Project
 from tasks.models import Annotation, Prediction, Task
 
@@ -150,6 +153,44 @@ def test_cache_labels_job_caches_brushlabels_with_counters():
 
     task.refresh_from_db()
     assert task.data['cache_brush'] == 'Tumor: 2, Vessel: 1'
+
+
+@pytest.mark.django_db
+def test_cache_labels_job_bumps_task_updated_at():
+    """Changed-since task list polls (`filter:tasks:updated_at`) must see the cached labels column."""
+    User = get_user_model()
+    test_user = User.objects.create(username='cache_updated_at_user')
+    project, tasks = _brush_project(test_user, 2)
+    day_ago = timezone.now() - timedelta(days=1)
+    Task.objects.filter(project=project).update(updated_at=day_ago)
+
+    cache_labels_job(
+        project,
+        [task.id for task in tasks],
+        request_data={'source': 'predictions', 'control_tag': 'ALL', 'with_counters': 'No'},
+    )
+
+    for task in Task.objects.filter(project=project):
+        assert task.data['cache_predictions_all']
+        assert task.updated_at > day_ago + timedelta(hours=23)
+
+
+@pytest.mark.django_db
+def test_cache_labels_job_never_moves_updated_at_backwards():
+    """A write that committed with a later timestamp keeps it."""
+    User = get_user_model()
+    test_user = User.objects.create(username='cache_monotonic_user')
+    project, tasks = _brush_project(test_user, 1)
+    later = timezone.now() + timedelta(hours=1)
+    Task.objects.filter(id=tasks[0].id).update(updated_at=later)
+
+    cache_labels_job(
+        project,
+        [tasks[0].id],
+        request_data={'source': 'predictions', 'control_tag': 'ALL', 'with_counters': 'No'},
+    )
+
+    assert Task.objects.get(id=tasks[0].id).updated_at == later
 
 
 def _brush_project(user, n_tasks, labels=('Tumor', 'Vessel')):
