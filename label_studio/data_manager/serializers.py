@@ -17,9 +17,10 @@ from drf_spectacular.utils import extend_schema_field
 from fsm.serializer_fields import FSMStateField, fsm_state_fields_enabled
 from projects.models import Project
 from psycopg import errors as pg_errors
+from rest_flex_fields import FlexFieldsModelSerializer
 from rest_framework import serializers, status
 from rest_framework.exceptions import APIException, PermissionDenied
-from tasks.models import Task
+from tasks.models import Annotation, Task
 from tasks.ordering import (
     get_task_annotations_queryset,
     get_task_predictions_queryset,
@@ -28,11 +29,13 @@ from tasks.serializers import (
     AnnotationDraftSerializer,
     AnnotationSerializer,
     AnnotationStubSerializer,
+    BaseTaskSerializer,
     CompletedByDMSerializer,
     PredictionSerializer,
     TaskSerializer,
 )
 from users.models import User
+from users.serializers import AnonymizedUserPrimaryKeyRelatedField
 
 from label_studio.core.utils.common import round_floats
 
@@ -967,6 +970,49 @@ class SelectedItemsSerializer(serializers.Serializer):
 
 class ViewResetSerializer(serializers.Serializer):
     project = serializers.IntegerField()
+
+
+class TaskStatusAnnotationSerializer(serializers.ModelSerializer):
+    completed_by = AnonymizedUserPrimaryKeyRelatedField(read_only=True, allow_null=True)
+
+    class Meta:
+        model = Annotation
+        fields = ('id', 'completed_by', 'was_cancelled')
+
+
+class TaskResultsAnnotationSerializer(TaskStatusAnnotationSerializer):
+    class Meta(TaskStatusAnnotationSerializer.Meta):
+        fields = TaskStatusAnnotationSerializer.Meta.fields + ('created_at', 'result')
+
+
+class TaskStatusSerializer(FlexFieldsModelSerializer):
+    """Task in GET /api/tasks/?fields=status: ids, timestamps and annotation status, no task data."""
+
+    data = serializers.SerializerMethodField(help_text='Always empty: fields=status returns no task data')
+    annotations = TaskStatusAnnotationSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Task
+        fields = ('id', 'created_at', 'updated_at', 'data', 'annotations')
+
+    def get_data(self, task) -> dict[str, Any]:
+        return {}
+
+
+class TaskResultsSerializer(BaseTaskSerializer):
+    """Task in GET /api/tasks/?fields=results: task data and annotation results."""
+
+    annotations = TaskResultsAnnotationSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Task
+        fields = ('id', 'created_at', 'updated_at', 'data', 'annotations')
+
+    def to_representation(self, task):
+        visible_data_keys = self.context.get('dm_visible_data_keys')
+        if visible_data_keys is not None and isinstance(task.data, dict):
+            task.data = {key: value for key, value in task.data.items() if key in visible_data_keys}
+        return super().to_representation(task)
 
 
 class ViewOrderSerializer(serializers.Serializer):

@@ -715,6 +715,10 @@ LABEL_STREAM_HISTORY_LIMIT = int(get_env('LABEL_STREAM_HISTORY_LIMIT', default=1
 RANDOM_NEXT_TASK_SAMPLE_SIZE = int(get_env('RANDOM_NEXT_TASK_SAMPLE_SIZE', 50))
 
 TASK_API_PAGE_SIZE_MAX = int(get_env('TASK_API_PAGE_SIZE_MAX', 0)) or None
+# Page size caps for GET /api/tasks/ with fields=status / fields=results. They replace TASK_API_PAGE_SIZE_MAX
+# for those requests when it is set (the larger of the two applies); with no global cap they are uncapped too.
+TASK_API_STATUS_PAGE_SIZE_MAX = int(get_env('TASK_API_STATUS_PAGE_SIZE_MAX', 5000))
+TASK_API_RESULTS_PAGE_SIZE_MAX = int(get_env('TASK_API_RESULTS_PAGE_SIZE_MAX', 200))
 
 # Email backend
 FROM_EMAIL = get_env('FROM_EMAIL', 'Label Studio <hello@labelstud.io>')

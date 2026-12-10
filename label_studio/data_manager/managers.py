@@ -232,6 +232,9 @@ operators = {
 
 KNOWN_FILTER_VALUE_TYPES = {
     'reviewed': 'bool',
+    'id': 'int',
+    'created_at': 'datetime',
+    'updated_at': 'datetime',
 }
 
 

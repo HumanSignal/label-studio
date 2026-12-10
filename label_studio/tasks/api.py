@@ -104,6 +104,8 @@ def check_annotation_author(project, completed_by):
         summary='Get tasks list',
         description="""
     Retrieve a list of tasks with pagination for a specific view or project, by using filters and ordering.
+
+    To poll large projects, use `fields=status` (or `fields=results`) with a large `page_size` and `project` (not `view`: the filters stored on a view replace `query`). Always request `page=1` with a `query` filter on `filter:tasks:id` `greater` than the last id returned, and stop when a page comes back empty (the server may cap `page_size`, so a short page is not the end). Add `filter:tasks:updated_at` filters (`greater_or_equal` / `less`) to fetch only tasks changed in a time window; start each window slightly before the previous one ended and deduplicate by id, since timestamps are set before the write commits. Deleted tasks never appear in such a window. A page-number scan ends with a 404 for the page after the last. Servers without the presets treat `fields=status` / `fields=results` as `task_only`, which has no `annotations` key.
     """,
         parameters=[
             OpenApiParameter(name='view', type=OpenApiTypes.INT, location='query', description='View ID'),
@@ -117,10 +119,19 @@ def check_annotation_author(project, completed_by):
             OpenApiParameter(
                 name='fields',
                 type=OpenApiTypes.STR,
-                enum=['all', 'task_only'],
+                enum=['all', 'task_only', 'status', 'results'],
                 default='task_only',
                 location='query',
-                description='Set to "all" if you want to include annotations and predictions in the response',
+                description=(
+                    'Which task fields to return. Defaults to `task_only` (task fields, no annotations). '
+                    '`all` adds annotations, predictions, drafts and every Data Manager column. '
+                    '`status` returns only `id`, `created_at`, `updated_at` and per annotation `id`, `completed_by` (user id), '
+                    '`was_cancelled`, with `data` always `{}`. `results` adds task `data` and per annotation `created_at` and `result`. '
+                    '`status` and `results` allow larger pages (up to 5000 and 200 by default), return '
+                    '`total_annotations`/`total_predictions` on the first page only, and reject `review`. '
+                    '`results` resolves storage URIs like `all` does; pass `resolve_uri=false` to skip that when the raw '
+                    'URIs are enough'
+                ),
             ),
             OpenApiParameter(
                 name='review',
@@ -171,11 +182,13 @@ def check_annotation_author(project, completed_by):
                             'type': 'integer',
                         },
                         'total_annotations': {
-                            'description': 'Total number of annotations',
+                            'description': 'Total number of annotations. With `fields=status` or `fields=results`, '
+                            'returned on the first page only',
                             'type': 'integer',
                         },
                         'total_predictions': {
-                            'description': 'Total number of predictions',
+                            'description': 'Total number of predictions. With `fields=status` or `fields=results`, '
+                            'returned on the first page only',
                             'type': 'integer',
                         },
                     },
