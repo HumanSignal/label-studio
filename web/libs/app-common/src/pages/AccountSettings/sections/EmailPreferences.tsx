@@ -24,7 +24,7 @@ const NotificationCheckbox = ({ id, label, checked, onToggle }: NotificationChec
       <Checkbox checked={checked} disabled={isLoading} onChange={(e) => onToggle(e, id, setIsLoading)}>
         {label}
       </Checkbox>
-      {isLoading && <Spinner className="h-full" />}
+      {isLoading && <Spinner size="small" />}
     </div>
   );
 };

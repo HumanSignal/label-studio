@@ -27,6 +27,7 @@ describe("design-system Biome plugins", () => {
         "18 avatar-size",
         "19 button-look",
         "22 button-look",
+        "23 spinner-in-button",
       ].sort(),
     );
   });

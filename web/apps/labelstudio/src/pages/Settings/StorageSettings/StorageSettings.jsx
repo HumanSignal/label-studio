@@ -50,7 +50,7 @@ export const StorageSettings = () => {
   }, [location, history, isLoaded]);
 
   return (
-    <section className="max-w-[680px]">
+    <section className="max-w-[680px] flex flex-col min-h-full">
       <Typography variant="headline" size="medium" className="mb-base">
         Cloud Storage
       </Typography>
@@ -61,11 +61,7 @@ export const StorageSettings = () => {
         </Typography>
       )}
 
-      {isLoading && !isLoaded && (
-        <div className="flex items-center justify-center h-[50rem]">
-          <Spinner />
-        </div>
-      )}
+      {isLoading && !isLoaded && <Spinner size="large" fill />}
 
       {/* Always render StorageSet components (hidden when showing EmptyState) so refs are populated */}
       <div className={!hasAnyStorages && isLoaded ? "hidden" : ""}>

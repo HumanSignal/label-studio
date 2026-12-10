@@ -1,12 +1,36 @@
 .spinner {
-  --spinner-size: 50px;
+  --spinner-size: 32px;
   --corner-size: calc(var(--spinner-size) * 0.375);
   --spinner-duration: 2.5s;
   --spinner-color: var(--persimmon_400);
 
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-tight);
+  vertical-align: middle;
+}
+
+/* Centred in the parent's full box. min-height follows a parent that only sets a minimum; in a flex column it takes the space left. */
+.fill {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: inherit;
+}
+
+.mark {
   position: relative;
+  flex: none;
   width: var(--spinner-size);
   height: var(--spinner-size);
+}
+
+.label {
+  font-size: var(--font-size-body-small);
+  line-height: var(--line-height-body-small);
+  color: var(--color-neutral-content-subtle);
 }
 
 .body {
@@ -55,7 +79,7 @@
   }
 }
 
-.body:not(.stopped) {
+.body {
   animation: logo-spin var(--spinner-duration) ease infinite;
 }
 

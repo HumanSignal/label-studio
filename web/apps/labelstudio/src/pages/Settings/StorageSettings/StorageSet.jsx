@@ -1,10 +1,9 @@
 import { StorageProviderForm } from "@humansignal/app-common/blocks/StorageProviderForm";
 import { ff } from "@humansignal/core";
-import { ConfirmDialog, Button, ModalWindow } from "@humansignal/ui";
+import { ConfirmDialog, Button, ModalWindow, Spinner } from "@humansignal/ui";
 import { useAtomValue } from "jotai";
 import { useState, forwardRef, useCallback, useContext, useImperativeHandle } from "react";
 import { Columns } from "../../../components";
-import { Spinner } from "../../../components/Spinner/Spinner";
 import { ApiContext } from "../../../providers/ApiProvider";
 import { projectAtom } from "../../../providers/ProjectProvider";
 import { providers } from "./providers";
@@ -102,7 +101,7 @@ export const StorageSet = forwardRef(
 
         {loading && !loaded ? (
           <div className={rootClass.elem("empty").toClassName()}>
-            <Spinner size={32} />
+            <Spinner />
           </div>
         ) : storagesLoaded && storages.length === 0 ? null : (
           storages?.map?.((storage) => (

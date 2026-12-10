@@ -20,5 +20,8 @@ export const Violations = ({ u, onPick }: { u: unknown; onPick: () => void }) =>
       Go
     </Button>
     <Button look="outline" onClick={onPick} />
+    <Button onClick={onPick}>
+      <Spinner size="small" /> Saving
+    </Button>
   </div>
 );

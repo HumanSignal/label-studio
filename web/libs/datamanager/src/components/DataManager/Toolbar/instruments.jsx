@@ -11,7 +11,7 @@ import { GridSelectAll } from "./GridSelectAll";
 import { DensityToggle } from "./DensityToggle";
 import { GridWidthButton } from "./GridWidthButton";
 import { LabelButton } from "./LabelButton";
-import { LoadingPossum } from "./LoadingPossum";
+import { LoadingIndicator } from "./LoadingIndicator";
 import { OrderButton } from "./OrderButton";
 import { RefreshButton } from "./RefreshButton";
 import { ViewToggle } from "./ViewToggle";
@@ -97,7 +97,7 @@ export const instruments = {
     return <RefreshButton size={size} />;
   },
   "loading-possum": () => {
-    return <LoadingPossum />;
+    return <LoadingIndicator />;
   },
   "label-button": ({ size }) => {
     return <LabelButton size={size} />;

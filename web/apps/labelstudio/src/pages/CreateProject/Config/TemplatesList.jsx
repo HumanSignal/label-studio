@@ -1,10 +1,9 @@
 import React from "react";
-import { Spinner } from "../../../components";
 import { useAPI } from "../../../providers/ApiProvider";
 import { cn } from "../../../utils/bem";
 import "./Config.prefix.css";
 import { IconInfo } from "@humansignal/icons";
-import { Button, EnterpriseBadge } from "@humansignal/ui";
+import { Button, EnterpriseBadge, Spinner } from "@humansignal/ui";
 
 const listClass = cn("templates-list");
 
@@ -110,7 +109,11 @@ export const TemplatesList = ({ selectedGroup, selectedRecipe, onCustomTemplate,
         </Button>
       </aside>
       <main>
-        {!templates && <Spinner style={{ width: "100%", height: 200 }} />}
+        {!templates && (
+          <div className="w-full h-[200px]">
+            <Spinner fill />
+          </div>
+        )}
         <TemplatesInGroup
           templates={templates || []}
           group={selected}

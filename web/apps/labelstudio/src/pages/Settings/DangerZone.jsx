@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useHistory } from "react-router";
-import { Button, ModalWindow, Typography, useToast } from "@humansignal/ui";
+import { Button, ModalWindow, Typography, useToast, Spinner } from "@humansignal/ui";
 import { useUpdatePageTitle, createTitleFromSegments } from "@humansignal/core";
 import { Label } from "../../components/Form";
 import Input from "../../components/Form/Elements/Input/Input";
 import { Space } from "../../components/Space/Space";
-import { Spinner } from "../../components/Spinner/Spinner";
 import { useAPI } from "../../providers/ApiProvider";
 import { useProject } from "../../providers/ProjectProvider";
 import { cn } from "../../utils/bem";
@@ -178,7 +177,7 @@ export const DangerZone = () => {
         </div>
       ) : (
         <div style={{ display: "flex", justifyContent: "center", marginTop: 32 }}>
-          <Spinner size={32} />
+          <Spinner />
         </div>
       )}
       <DangerConfirmDialog config={danger} onClose={() => setDanger(null)} />

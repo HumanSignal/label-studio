@@ -134,16 +134,9 @@ export const AnnotationPreview = injector(
       />
     ) : (
       <div className={cn("annotation-preview").toClassName()} width={props.width} height={props.height}>
-        <Spinner
-          size={props.size ?? "default"}
-          style={{
-            position: "absolute",
-            left: "50%",
-            top: "50%",
-            transform: "translate3d(-50%, -50%, 0)",
-            zIndex: 100,
-          }}
-        />
+        <div className="absolute inset-0 z-[100]">
+          <Spinner fill />
+        </div>
         <img
           src={props.fallbackImage}
           style={{ ...(style ?? {}), opacity: 0.5 }}

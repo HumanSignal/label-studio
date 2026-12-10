@@ -198,7 +198,7 @@ function TreeSelectBranch({
             tabIndex={accessible ? -1 : undefined}
           >
             {loading ? (
-              <Spinner size={12} />
+              <Spinner size="small" />
             ) : (
               <IconChevronRight
                 className={`size-3.5 shrink-0 text-neutral-content-subtle transition-transform duration-200 ${expanded ? "rotate-90" : ""}`}

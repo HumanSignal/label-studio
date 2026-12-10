@@ -180,7 +180,7 @@ export const MediaPlayer = ({ src, video = false }) => {
         </div>
       ) : (
         <div className={cn("player").elem("loading").toClassName()}>
-          <Spinner size="24" />
+          <Spinner size="small" />
         </div>
       )}
 

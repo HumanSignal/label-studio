@@ -1,12 +1,11 @@
 import { useCallback, useContext, useEffect, useState } from "react";
 import { Divider } from "../../../components/Divider/Divider";
-import { EmptyState, Card } from "@humansignal/ui";
+import { EmptyState, Card, Spinner } from "@humansignal/ui";
 import { Typography } from "@humansignal/ui";
 import { IconExternal, IconPredictions } from "@humansignal/icons";
 import { useUpdatePageTitle, createTitleFromSegments } from "@humansignal/core";
 import { useAPI } from "../../../providers/ApiProvider";
 import { ProjectContext } from "../../../providers/ProjectProvider";
-import { Spinner } from "../../../components/Spinner/Spinner";
 import { PredictionsList } from "./PredictionsList";
 import { ImportPredictionsExample } from "./ImportPredictionsExample";
 
@@ -45,7 +44,7 @@ export const PredictionsSettings = () => {
         Predictions
       </Typography>
       <div>
-        {loading && <Spinner size={32} />}
+        {loading && <Spinner />}
 
         {loaded && versions.length > 0 && (
           <>

@@ -2,8 +2,8 @@
  * StateHistoryPopoverContent - Popover content for displaying state history as a timeline
  */
 
-import { Button, Typography } from "@humansignal/ui";
-import { IconSync, IconError, IconHistoryRewind, IconCross } from "@humansignal/icons";
+import { Button, Spinner, Typography } from "@humansignal/ui";
+import { IconError, IconHistoryRewind, IconCross } from "@humansignal/icons";
 import { useStateHistory, type StateHistoryItem } from "../../hooks/useStateHistory";
 import { StateHistoryTimeline } from "./StateHistoryTimeline";
 
@@ -55,11 +55,8 @@ export function StateHistoryPopoverContent({ entityType, entityId, isOpen, onClo
       {/* Content */}
       <div className="flex-1 overflow-y-auto p-base">
         {isLoading && (
-          <div className="flex flex-col items-center justify-center py-wider gap-base">
-            <IconSync className="w-8 h-8 text-primary-icon animate-spin" />
-            <Typography variant="body" size="small" className="text-neutral-content-subtle">
-              Loading...
-            </Typography>
+          <div className="py-wider">
+            <Spinner fill />
           </div>
         )}
 

@@ -68,7 +68,7 @@ const AppComponent: React.FC<AppComponentProps> = ({ app }) => {
                   </div>
                 ) : app.loading ? (
                   <div className={cn("app-loader").toClassName()}>
-                    <Spinner size="large" />
+                    <Spinner size="large" fill />
                   </div>
                 ) : app.isLabeling ? (
                   <Labeling />

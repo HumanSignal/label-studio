@@ -30,6 +30,7 @@ export const DS_RULES = [
   "raw-input",
   "replaced-import",
   "shad-import",
+  "spinner-in-button",
   "tailwind-primitive",
   "template-dialog",
   "template-raw-control",

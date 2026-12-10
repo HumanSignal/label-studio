@@ -1,0 +1,8 @@
+language js(jsx)
+
+// Use Button waiting, not a Spinner inside a Button.
+`<Button $attrs>$children</Button>` where {
+  $filename <: not r".*libs/ui/.*",
+  $children <: contains `<Spinner $_ />`,
+  register_diagnostic(span=$attrs, message="[ds/spinner-in-button] Use Button waiting, not a Spinner inside a Button.", severity="warn")
+}

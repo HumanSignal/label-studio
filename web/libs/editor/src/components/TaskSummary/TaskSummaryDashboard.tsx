@@ -33,7 +33,7 @@ import type { ReviewStats } from "./agreement-dashboard/task-summary-control-pan
 import { commitGroundTruth, commitGroundTruthConfirmation } from "./agreement-dashboard/commit-ground-truth-dialog";
 import { autoReviewConfirmation } from "./agreement-dashboard/auto-review-dialog";
 
-import { CollapsiblePanel, ConfirmDialog, type ConfirmDialogContent } from "@humansignal/ui";
+import { CollapsiblePanel, ConfirmDialog, type ConfirmDialogContent, Skeleton } from "@humansignal/ui";
 
 // ---------------------------------------------------------------------------
 // Props
@@ -82,9 +82,9 @@ export type TaskSummaryDashboardProps = {
 // ---------------------------------------------------------------------------
 
 const DashboardSkeleton = () => (
-  <div className="space-y-base animate-pulse">
-    <div className="h-48 bg-neutral-surface-subtle rounded-small" />
-    <div className="h-24 bg-neutral-surface-subtle rounded-small" />
+  <div className="space-y-base">
+    <Skeleton className="h-48 rounded-small" />
+    <Skeleton className="h-24 rounded-small" />
   </div>
 );
 

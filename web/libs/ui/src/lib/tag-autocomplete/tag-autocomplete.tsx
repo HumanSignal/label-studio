@@ -332,7 +332,7 @@ export const TagAutocomplete = forwardRef(
             >
               {isLoading ? (
                 <div className={styles.loadingContainer}>
-                  <Spinner size="smaller" />
+                  <Spinner size="small" />
                 </div>
               ) : (
                 <>

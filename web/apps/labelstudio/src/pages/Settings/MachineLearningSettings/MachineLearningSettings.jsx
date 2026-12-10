@@ -54,7 +54,7 @@ export const MachineLearningSettings = () => {
         <Typography variant="headline" size="medium" className="mb-base">
           Model
         </Typography>
-        {loading && <Spinner size="medium" />}
+        {loading && <Spinner />}
         {loaded && backends.length === 0 && (
           <Card size="compact" title="" className="bg-primary-background border-primary-border-subtler p-base">
             <EmptyState

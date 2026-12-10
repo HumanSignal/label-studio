@@ -9,6 +9,6 @@ const injector = inject(({ store }) => {
   };
 });
 
-export const LoadingPossum = injector(({ loading }) => {
+export const LoadingIndicator = injector(({ loading }) => {
   return <Spinner size="small" visible={loading} />;
 });

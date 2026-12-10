@@ -179,8 +179,8 @@ export const HomePage: Page = () => {
             }
           >
             {isFetching ? (
-              <div className="h-64 flex justify-center items-center">
-                <Spinner />
+              <div className="h-64">
+                <Spinner fill />
               </div>
             ) : isError ? (
               <div className="h-64 flex justify-center items-center">can't load projects</div>
