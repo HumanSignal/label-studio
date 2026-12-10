@@ -31,8 +31,7 @@ from django.conf import settings
 from django.contrib.postgres.search import SearchVectorField
 from django.core.validators import MaxLengthValidator, MinLengthValidator
 from django.db import connection, models, transaction
-from django.db.models import Avg, BooleanField, Case, Count, GeneratedField, JSONField, Max, Q, Sum, Value, When
-from django.db.models.expressions import RawSQL
+from django.db.models import Avg, BooleanField, Case, Count, JSONField, Max, Q, Sum, Value, When
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 from fsm.models import FsmHistoryStateModel
@@ -163,6 +162,21 @@ ProjectMixin = load_func(settings.PROJECT_MIXIN)
 
 # LSE recalculate all stats
 recalculate_all_stats = load_func(settings.RECALCULATE_ALL_STATS)
+
+
+class TriggerSearchVectorField(SearchVectorField):
+    """A tsvector column a database trigger computes (project.search_vector, see projects.0039).
+
+    db_returning reads the trigger's value back on INSERT (INSERT ... RETURNING), as Django did for the
+    GeneratedField this column used to be, so a newly created instance holds the stored vector instead of None.
+    Deconstructs as a plain SearchVectorField: db_returning is not part of the schema.
+    """
+
+    db_returning = True
+
+    def deconstruct(self):
+        name, _path, args, kwargs = super().deconstruct()
+        return name, 'django.contrib.postgres.search.SearchVectorField', args, kwargs
 
 
 class Project(ProjectMixin, FsmHistoryStateModel):
@@ -1368,17 +1382,11 @@ class Project(ProjectMixin, FsmHistoryStateModel):
         return f'{self.title} (id={self.id})' or _('Business number %d') % self.pk
 
     if connection.vendor == 'postgresql':
-        search_vector = GeneratedField(
-            expression=RawSQL(
-                "setweight(to_tsvector('english', COALESCE(CAST(id AS TEXT), '')), 'A') || "
-                "setweight(to_tsvector('english', COALESCE(title, '')), 'B') || "
-                "setweight(to_tsvector('english', COALESCE(SUBSTRING(description, 1, 250000), '')), 'C')",
-                params=[],
-                output_field=SearchVectorField(),
-            ),
-            output_field=SearchVectorField(),
-            db_persist=True,
-        )
+        # Computed by the database trigger project_search_vector_trg from id, title and description; whatever
+        # Django writes here is replaced. It was a generated column until projects.0039, which turned it into a
+        # trigger so that title could be widened (PostgreSQL can't change the type of a column a generated column
+        # reads). To change the expression, replace the function project_search_vector_update() in a migration.
+        search_vector = TriggerSearchVectorField(null=True, editable=False)
     else:
         search_vector = models.TextField(null=True, blank=True)
 

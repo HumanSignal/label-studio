@@ -7,7 +7,7 @@ from django.utils.http import urlencode
 from organizations.models import OrganizationMember
 from organizations.tests.factories import OrganizationFactory
 from projects.api import ProjectListAPI
-from projects.models import ProjectManager, ProjectQuerySetWithFSM
+from projects.models import Project, ProjectManager, ProjectQuerySetWithFSM
 from projects.tests.factories import ProjectFactory
 from rest_framework.test import APIClient, APIRequestFactory, APITestCase, force_authenticate
 from tasks.models import Task
@@ -258,3 +258,38 @@ class TestProjectOrganizationIsReadOnly(APITestCase):
 
         assert response.status_code == 201
         assert response.json()['organization'] == self.own_organization.id
+
+
+class TestProjectTitleLength(APITestCase):
+    """UTC-1785: project titles can be up to PROJECT_TITLE_MAX_LEN (100) characters"""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.project = ProjectFactory()
+        cls.user = cls.project.created_by
+
+    def setUp(self):
+        self.client.force_authenticate(user=self.user)
+
+    def test_create_accepts_100_character_title(self):
+        title = 'a' * 100
+
+        response = self.client.post('/api/projects/', {'title': title}, format='json')
+
+        assert response.status_code == 201, response.content
+        assert Project.objects.get(id=response.json()['id']).title == title
+
+    def test_create_rejects_101_character_title(self):
+        response = self.client.post('/api/projects/', {'title': 'a' * 101}, format='json')
+
+        assert response.status_code == 400
+        assert 'title' in response.json()['validation_errors']
+
+    def test_rename_to_100_character_title(self):
+        title = 'b' * 100
+
+        response = self.client.patch(f'/api/projects/{self.project.id}/', {'title': title}, format='json')
+
+        assert response.status_code == 200, response.content
+        self.project.refresh_from_db()
+        assert self.project.title == title
