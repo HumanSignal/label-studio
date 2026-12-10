@@ -485,7 +485,7 @@ class ImportStorage(Storage):
 
             resolved = data
             any_resolved = False
-            for extracted_uri, _ in all_uris:
+            for extracted_uri, _prefix in all_uris:
                 if not self.can_resolve_url(extracted_uri):
                     continue
                 proxy_url = urljoin(
