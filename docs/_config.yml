@@ -27,9 +27,7 @@ archive_dir: archives
 category_dir: categories
 code_dir: downloads/code
 i18n_dir: :lang
-skip_render:
-  - source/playground/render.html
-  - downloads/n8n-label-studio-review-demo/*.json
+skip_render: source/playground/render.html
 favicon: images/favicon.ico
 
 # Writing

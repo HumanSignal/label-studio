@@ -3,7 +3,7 @@ title: How to Integrate n8n with Label Studio for Invoice Review
 hide_sidebar: true
 order: 1009
 tutorial: true
-repo_url: https://github.com/HumanSignal/label-studio/tree/develop/docs/source/downloads/n8n-label-studio-review-demo
+repo_url: https://github.com/HumanSignal/awesome-label-studio-tutorials/tree/main/tutorials/n8n-label-studio-review-demo
 report_bug_url: https://github.com/HumanSignal/label-studio/issues/new/choose
 thumbnail: /images/tutorials/tutorials-n8n-invoice-review.png
 meta_title: How to Integrate n8n with Label Studio for Invoice Review
@@ -19,7 +19,7 @@ This tutorial uses the demo contributed by [Vincent Pham (GTO308)](https://aipro
 
 1. **Invoice review - main** receives an extraction result at `POST /webhook/invoice-in`. It creates one Label Studio task per field with confidence below `0.85`. Each task stores the invoice ID, crop, extracted value, confidence, the number of fields to review, and the n8n execution's resume URL. If every field meets the threshold, the invoice is automatically approved.
 2. **Wait for reviewer** pauses the main execution for up to 48 hours while reviewers submit their decisions in Label Studio. If the time limit expires first, the execution returns `needs_manual_review` and keeps the original values, marking the flagged fields `unreviewed`.
-3. **Invoice review - Label Studio router** receives `ANNOTATION_CREATED` events at `POST /webhook/ls-annotation`. For each event, it checks the tasks for that invoice and execution. Once every flagged field has a usable annotation, it posts the `corrections` object to the stored resume URL. The main execution then returns the approved invoice with the source of each value. See the [n8n Wait node documentation](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.wait/).
+3. **Invoice review - Label Studio router** receives `ANNOTATION_CREATED` events at `POST /webhook/ls-annotation`. For each event, it finds tasks with the same invoice ID. Once every flagged field has a submitted annotation, it posts the `corrections` object to the stored resume URL. The main execution then returns the approved invoice with the source of each value. See the [n8n Wait node documentation](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.wait/).
 
 ## 1. Set up Label Studio and n8n
 
@@ -80,10 +80,10 @@ The labeling interface displays the crop, model value, and confidence. The revie
 
 ## 3. Import and publish the n8n workflows
 
-Download <a href="/downloads/n8n-label-studio-review-demo/workflow-main.json" download>workflow-main.json</a> and <a href="/downloads/n8n-label-studio-review-demo/workflow-router.json" download>workflow-router.json</a>. In n8n, create a workflow for each file and use the workflow menu's **Import from File** option. See [Export and import workflows](https://docs.n8n.io/workflows/export-import/).
+The [n8n invoice review demo repository](https://github.com/HumanSignal/awesome-label-studio-tutorials/tree/main/tutorials/n8n-label-studio-review-demo) contains `workflow-main.json` and `workflow-router.json`. In n8n, create a workflow for each file and use the workflow menu's **Import from File** option. See [Export and import workflows](https://docs.n8n.io/workflows/export-import/).
 
 1. In the **Create Label Studio tasks** node in the main workflow, update the URL `http://label-studio:8080/api/projects/1/import` with your project ID and the Label Studio base URL that n8n can reach. The Docker setup above uses `http://label-studio:8080`.
-2. In the **List project tasks** node in the router workflow, update the Label Studio base URL if needed. Keep the `project` expression so the router uses the project ID from the webhook event, and keep `fields=all` so the response includes annotations.
+2. In the **List project tasks** node in the router workflow, update the Label Studio base URL if needed. Keep the `project` expression so the router uses the project ID from the webhook event, and keep `fields=all` so the response includes annotations. Set `page_size=100` for the demo.
 3. In both HTTP Request nodes, under **Authentication**, choose **Generic Credential Type**, then **Header Auth**. Create a credential with **Name** set to `Authorization` and **Value** set to `Token <your legacy token>`. Turn off **Send Headers** to remove the placeholder header from each node.
 4. Save and publish both workflows. The published webhooks use `/webhook/`. The editor's test webhooks use `/webhook-test/` and only listen when you run a test.
 
@@ -101,16 +101,16 @@ Download <a href="/downloads/n8n-label-studio-review-demo/workflow-main.json" do
 
 The intake webhook expects an `invoice_id` and a `fields` array. Use a unique invoice ID for each submission and a unique `name` for each field in the invoice. Each field includes an extracted `value`, numeric `confidence`, and a `crop` image URL or data URL that the reviewer can open.
 
-Download <a href="/downloads/n8n-label-studio-review-demo/test_flow.py" download>test_flow.py</a>. It generates synthetic invoice crops and sends four fields to the intake webhook. From the directory where you saved it, run the following commands with your project ID in place of `1`.
+The demo's [test_flow.py](https://github.com/HumanSignal/awesome-label-studio-tutorials/blob/main/tutorials/n8n-label-studio-review-demo/test_flow.py) script generates synthetic invoice crops and sends four fields to the intake webhook. In your local copy, set the `Authorization` header in `HDR` to `Token <your legacy token>` and replace project ID `1` in `project=1` and `/projects/1/data`. Change the task list query to `page_size=100`. If you use different host addresses, set `N8N` and `LS` to URLs reachable from the machine running the script.
+
+Run the following commands from your local copy of the demo directory.
 
 ```shell
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install Pillow
-python test_flow.py --project-id 1 --ui
+python test_flow.py --ui
 ```
-
-If you use different host addresses, pass `--n8n-url` and `--label-studio-url` with URLs reachable from the machine running the script.
 
 1. In the Label Studio Data Manager, open the two tasks for the invoice ID printed by the script. The other two fields meet the confidence threshold and go straight to the output.
 2. For `total`, compare the extracted `1,240.00` with `1,248.00` in the crop. Select **Wrong**, enter `1,248.00`, and click **Submit**. In n8n, the main execution should still be waiting.
@@ -118,7 +118,7 @@ If you use different host addresses, pass `--n8n-url` and `--label-studio-url` w
 
 ![Label Studio task with Wrong selected and 1,248.00 entered as the corrected invoice total.](/images/tutorials/n8n-invoice-review/shot-labelstudio-fix.png)
 
-To submit both annotations through the API, make the Label Studio legacy token available as the `LABEL_STUDIO_LEGACY_TOKEN` environment variable and run `python test_flow.py --project-id 1` without `--ui`. The script sends a new invoice each time.
+To send a new invoice and submit both annotations through the API, run `python test_flow.py`.
 
 ## 6. Check the output in n8n
 
@@ -145,4 +145,4 @@ To test the other paths, send an invoice with all confidences at or above `0.85`
 - **The Label Studio webhook fails to save or deliver.** Check the URL from the Label Studio server's point of view. In Docker, use the dotted n8n alias to reach the other container. With SSRF protection enabled, Label Studio can reject destinations that resolve to private IP addresses. See [Troubleshoot a webhook connection](/guide/webhooks.html#Troubleshoot-a-webhook-connection).
 - **The main execution stays waiting.** Check that the router received both **Annotation Created** events with their payloads, and inspect **All fields reviewed?** and **Resume main workflow** in the router execution. Use a fresh project for the demo. The router reads the first page of up to 100 project tasks. For larger projects, paginate or filter by invoice to retrieve all the matching tasks.
 
-To change the default confidence threshold in the import files, edit `THRESHOLD` in [build_workflows.py](/downloads/n8n-label-studio-review-demo/build_workflows.py) and run `python build_workflows.py` in a working copy of the demo files. The script writes both workflow JSON files to the same directory.
+To change the default confidence threshold in the import files, edit `THRESHOLD` in [build_workflows.py](https://github.com/HumanSignal/awesome-label-studio-tutorials/blob/main/tutorials/n8n-label-studio-review-demo/build_workflows.py) and run `python build_workflows.py` in your local copy of the demo. The script writes both workflow JSON files to the same directory.
