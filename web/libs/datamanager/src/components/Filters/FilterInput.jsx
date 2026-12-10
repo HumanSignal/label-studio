@@ -1,5 +1,5 @@
 import React from "react";
-import Input from "../Common/Input/Input";
+import { Input } from "@humansignal/ui";
 
 export const FilterInput = ({ value, type, onChange, placeholder, schema, style, disabled, readOnly }) => {
   const inputRef = React.useRef();
@@ -12,8 +12,8 @@ export const FilterInput = ({ value, type, onChange, placeholder, schema, style,
 
   return (
     <Input
-      rawClassName="min-w-[100px]"
-      size="small"
+      className="min-w-[100px]"
+      size="smaller"
       type={type}
       value={value ?? ""}
       ref={inputRef}

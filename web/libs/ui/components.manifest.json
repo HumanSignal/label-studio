@@ -622,7 +622,8 @@
       ],
       "props_rules": [
         "required shows the Required badge; nothing marks optional fields",
-        "layout horizontal puts the control at the right and the error full width under the label"
+        "layout horizontal puts the control at the right and the error full width under the label",
+        "layout inline sets a short label and a small control side by side, centred, as wide as they are (a toolbar popover)"
       ],
       "replaces": [
         "services/lso/web/apps/labelstudio/src/components/Form/Elements/Label/Label.jsx",
@@ -698,7 +699,7 @@
       "retired": [
         "services/lso/web/libs/editor/src/common/Input/Input.jsx"
       ],
-      "notes": "The form-bound copies (LSE and LSO app Form/Elements/Input, Data Manager Common/Form and Common/Input) carry form registration; they move with the Forms epic UTC-1672 (stages 3 and 4), not by an import swap.",
+      "notes": "The form-bound copies (LSE and LSO app Form/Elements/Input, Data Manager Common/Form) carry form registration; they move with the Forms epic UTC-1672 (stages 3 and 4), not by an import swap.",
       "dir": "lib/input"
     },
     "InputFile": {

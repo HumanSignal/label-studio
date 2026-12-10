@@ -1,5 +1,6 @@
 import React from "react";
 import { observer } from "mobx-react";
+import { FormControl, useFormRows, useFormValue } from "@humansignal/app-common/forms";
 import { cn } from "../../../utils/bem";
 import { Button, Tooltip, Typography } from "@humansignal/ui";
 import { PlusIcon, XIcon } from "@humansignal/icons";
@@ -9,17 +10,18 @@ import { FilterOperation } from "./FilterOperation";
 import { ColumnPicker, ColumnPickerOptionContent, RECENT_COLUMN_PREFIX } from "../../Common/ColumnPicker";
 import { REVIEW_INDICATOR_CHILD_ALIASES } from "../../../stores/Tabs/tab_filter";
 import { findChildFilterType } from "../../../stores/Tabs/child_filter_types";
+import type { FiltersForm } from "../filters-form";
 
 const RECENTS_AUTOSAVE_DELAY_MS = 500;
 /** Chrome action icons in the Filters pane (remove, add child, pin/unpin). */
 export const FILTER_CHROME_ICON_SIZE = 20;
 
-export const isFilterEditingDisabled = (field) => field?.disabled || field?.filter_available === false;
+export const isFilterEditingDisabled = (field: any) => field?.disabled || field?.filter_available === false;
 
 /** Title-case label for the shared view conjunction ("and" | "or"). */
-export const formatConjunctionLabel = (conjunction) => (conjunction === "or" ? "Or" : "And");
+export const formatConjunctionLabel = (conjunction: string) => (conjunction === "or" ? "Or" : "And");
 
-export const UnavailableFilterNotice = ({ reason }) => (
+export const UnavailableFilterNotice = ({ reason }: { reason: string }) => (
   <Typography
     as="div"
     variant="body"
@@ -32,7 +34,7 @@ export const UnavailableFilterNotice = ({ reason }) => (
 );
 
 /** Child filters hold on the same review, annotation or prediction as their parent filter, not on any one of the task. */
-export const childFilterScopeHint = (field) => {
+export const childFilterScopeHint = (field: any) => {
   if (field?.isReviewsFilterColumn) return "Applies to the same review as the filter above";
   if (field?.isAnnotationResultsFilterColumn) {
     return `Applies to the same ${field.id.includes("predictions_") ? "prediction" : "annotation"} as the filter above`;
@@ -40,7 +42,7 @@ export const childFilterScopeHint = (field) => {
   return null;
 };
 
-const ConjunctionLabel = ({ children }) => (
+const ConjunctionLabel = ({ children }: { children: React.ReactNode }) => (
   <Typography as="span" variant="body" size="smaller" className="block w-full text-right">
     {children}
   </Typography>
@@ -48,27 +50,31 @@ const ConjunctionLabel = ({ children }) => (
 
 /**
  * Row 1: editable And/Or (shared across all top-level filters).
- * Rows 2+: static text matching view.conjunction — avoids a disabled Select that looks broken.
+ * Rows 2+: static text matching the conjunction — avoids a disabled Select that looks broken.
  */
-const Conjunction = observer(({ index, view, disabled }) => {
-  const label = formatConjunctionLabel(view.conjunction);
+const Conjunction = ({ index, form, disabled }: { index: number; form: FiltersForm; disabled: boolean }) => {
+  const conjunction = useFormValue(form, "conjunction");
 
   if (index > 1) {
-    return <ConjunctionLabel>{label}</ConjunctionLabel>;
+    return <ConjunctionLabel>{formatConjunctionLabel(conjunction)}</ConjunctionLabel>;
   }
 
   return (
-    <FilterDropdown
-      items={[
-        { value: "and", label: "And" },
-        { value: "or", label: "Or" },
-      ]}
-      disabled={disabled}
-      value={view.conjunction}
-      onChange={(value) => view.setConjunction(value)}
-    />
+    <FormControl form={form} name="conjunction">
+      {({ value, onChange }) => (
+        <FilterDropdown
+          items={[
+            { value: "and", label: "And" },
+            { value: "or", label: "Or" },
+          ]}
+          disabled={disabled}
+          value={value}
+          onChange={onChange}
+        />
+      )}
+    </FormControl>
   );
-});
+};
 
 /**
  * Column picker for a single filter row (pinned sidebar and unpinned popup).
@@ -77,8 +83,22 @@ const Conjunction = observer(({ index, view, disabled }) => {
  * filtersToPickerGroups always gets {id, field, ...} objects.
  */
 const FilterColumnPicker = observer(
-  ({ filter, pickerFilters, recentEntries, onSaveOnSwitch, onSaveInPlace, disabled, onOpen, onClose }) => {
-    const handleChange = (id) => {
+  ({
+    form,
+    path,
+    commit,
+    filter,
+    pickerFilters,
+    recentEntries,
+    onSaveOnSwitch,
+    onSaveInPlace,
+    disabled,
+    onOpen,
+    onClose,
+  }: any) => {
+    const handleChange = (id: string) => {
+      // The column reshapes the row (condition, value, child filters): the store changes it, the form follows.
+      commit();
       const departingId = filter.filter.id;
       const departingOperator = filter.operator;
       const departingValue = filter.value;
@@ -88,7 +108,7 @@ const FilterColumnPicker = observer(
 
       if (id?.startsWith(RECENT_COLUMN_PREFIX)) {
         const realId = id.slice(RECENT_COLUMN_PREFIX.length);
-        const entry = recentEntries?.find((e) => e.id === realId);
+        const entry = recentEntries?.find((e: any) => e.id === realId);
         if (departingIsValid) onSaveInPlace?.(departingId, departingOperator, departingValue);
         filter.setFilterFromRecent(realId, entry?.operator ?? null, entry?.value ?? null);
       } else {
@@ -98,39 +118,59 @@ const FilterColumnPicker = observer(
     };
 
     return (
-      <ColumnPicker
-        availableFilters={pickerFilters}
-        recentEntries={recentEntries}
-        value={filter.filter.id ?? null}
-        onChange={handleChange}
-        placeholder={filter.field?.title || "Column"}
-        size="small"
-        disabled={disabled || isFilterEditingDisabled(filter.field)}
-        onOpen={onOpen}
-        onClose={onClose}
-        renderSelected={(selectedOptions, placeholder) => {
-          const opt = selectedOptions?.[0];
-          if (!opt)
-            return (
-              <Typography as="span" variant="body" size="smallest" className="truncate block min-w-0">
-                {placeholder}
-              </Typography>
-            );
-          // Closed trigger shows Group > Field (same as Recent items); label truncates when narrow.
-          return (
-            <ColumnPickerOptionContent
-              option={{
-                ...opt,
-                groupTitle: opt.groupTitle ?? opt.group ?? undefined,
-              }}
-              truncate
-            />
-          );
-        }}
-      />
+      <FormControl form={form} name={`${path}.column`}>
+        {({ value }: { value: string | null }) => (
+          <ColumnPicker
+            availableFilters={pickerFilters}
+            recentEntries={recentEntries}
+            value={value ?? null}
+            onChange={handleChange}
+            placeholder={filter.field?.title || "Column"}
+            size="small"
+            disabled={disabled || isFilterEditingDisabled(filter.field)}
+            onOpen={onOpen}
+            onClose={onClose}
+            renderSelected={(selectedOptions: any[], placeholder: string) => {
+              const opt = selectedOptions?.[0];
+              if (!opt)
+                return (
+                  <Typography as="span" variant="body" size="smallest" className="truncate block min-w-0">
+                    {placeholder}
+                  </Typography>
+                );
+              // Closed trigger shows Group > Field (same as Recent items); label truncates when narrow.
+              return (
+                <ColumnPickerOptionContent
+                  option={{
+                    ...opt,
+                    groupTitle: opt.groupTitle ?? opt.group ?? undefined,
+                  }}
+                  truncate
+                />
+              );
+            }}
+          />
+        )}
+      </FormControl>
     );
   },
 );
+
+type FilterLineProps = {
+  form: FiltersForm;
+  /** Writes the form's pending values before a change on the store reshapes a row. */
+  commit: () => void;
+  filter: any;
+  pickerFilters: any[];
+  recentEntries?: any[];
+  /** The row's index in the form's filters. */
+  index: number;
+  view: any;
+  onSaveOnSwitch?: (id: string, operator: string, value: unknown) => void;
+  onSaveInPlace?: (id: string, operator: string, value: unknown) => void;
+  disabled?: boolean;
+  disabledTooltip?: string;
+};
 
 /**
  * A single filter row: column selector + operator + value input + delete button.
@@ -151,6 +191,8 @@ const FilterColumnPicker = observer(
  */
 export const FilterLine = observer(
   ({
+    form,
+    commit,
     filter,
     pickerFilters,
     recentEntries,
@@ -160,8 +202,11 @@ export const FilterLine = observer(
     onSaveInPlace,
     disabled = false,
     disabledTooltip,
-  }) => {
-    const childFilters = filter.child_filters;
+  }: FilterLineProps) => {
+    const path = `filters.${index}` as const;
+    const childFilters: any[] = filter.child_filters;
+    // The child rows the form holds; each is drawn with its filter in the store, found by key.
+    const { rows: childRows } = useFormRows(form, `${path}.children`);
     const configuredChildAliases =
       filter.field.allowed_child_filters?.length > 0
         ? filter.field.allowed_child_filters
@@ -171,9 +216,9 @@ export const FilterLine = observer(
     const canConfigureChildren = filter.field.allowed_child_filters?.length > 0;
     const allFilterTypes = view.parent?.availableFilters ?? view.availableFilters;
     const childFilterTypes = configuredChildAliases
-      .map((alias) => findChildFilterType(allFilterTypes, filter.field, alias, filter.target))
+      .map((alias: string) => findChildFilterType(allFilterTypes, filter.field, alias, filter.target))
       .filter(Boolean);
-    const childColumnItems = childFilterTypes.map((filterType) => ({
+    const childColumnItems = childFilterTypes.map((filterType: any) => ({
       value: filterType.id,
       label: filterType.field.title,
       disabled:
@@ -182,7 +227,7 @@ export const FilterLine = observer(
         filterType.field.filter_available === false,
     }));
     const defaultChildFilterType = childFilterTypes.find(
-      (filterType) =>
+      (filterType: any) =>
         !filterType.field.disabled &&
         filterType.field.available_for_new_filters &&
         filterType.field.filter_available !== false,
@@ -195,7 +240,7 @@ export const FilterLine = observer(
     const unavailableReason = filter.field.filter_available === false ? filter.field.unavailable_reason : null;
 
     // Debounced auto-save: persist current filter state to recents after it settles.
-    const saveTimerRef = React.useRef(null);
+    const saveTimerRef = React.useRef<ReturnType<typeof setTimeout>>();
     const filterId = filter.filter?.id;
     const filterOperator = filter.operator;
     const filterValue = filter.value;
@@ -228,13 +273,16 @@ export const FilterLine = observer(
           {index === 0 ? (
             <ConjunctionLabel>Where</ConjunctionLabel>
           ) : (
-            <Conjunction index={index} view={view} disabled={disabled} />
+            <Conjunction index={index} form={form} disabled={disabled} />
           )}
         </div>
 
         <Tooltip title={filter.field.help} disabled={!filter.field.help || isPickerOpen}>
           <div className={cn("filterLine").elem("column").mix("field").toClassName()} data-testid="filter-line-column">
             <FilterColumnPicker
+              form={form}
+              path={path}
+              commit={commit}
               filter={filter}
               pickerFilters={pickerFilters}
               recentEntries={recentEntries}
@@ -248,15 +296,17 @@ export const FilterLine = observer(
         </Tooltip>
 
         <FilterOperation
+          form={form}
+          path={path}
+          commit={commit}
           filter={filter}
-          value={filter.currentValue}
-          operator={filter.operator}
           field={filter.field}
           disabled={isDisabled}
         />
 
         <div className={cn("filterLine").elem("remove").toClassName()}>
           <Button
+            type="button"
             look="ghost"
             variant="negative"
             size="smaller"
@@ -277,7 +327,12 @@ export const FilterLine = observer(
         {/* Nest under the field column so children read as refinements of the parent, not peers */}
         {showNest && (
           <div className={cn("filterLine").elem("nest").toClassName()} data-testid="filter-line-nest">
-            {childFilters.map((childFilter) => {
+            {childRows.map((row) => {
+              const childPath = `${path}.children.${row.index}` as const;
+              const childKey = form.getValues(`${childPath}.key`);
+              const childFilter = childFilters.find((child) => child.id === childKey);
+              // A child the store removed stays in the form until it follows; it is not drawn.
+              if (!childFilter) return null;
               const childAliasIsAllowed = configuredChildAliases.includes(childFilter.field.alias);
               const isReviewIndicatorChild = REVIEW_INDICATOR_CHILD_ALIASES.has(childFilter.field.alias);
               const childIsDisabled =
@@ -301,20 +356,29 @@ export const FilterLine = observer(
 
                   <Tooltip title={childFilter.field.help}>
                     <div className={cn("filterLine").elem("column").mix("field").toClassName()}>
-                      <FilterDropdown
-                        placeholder={childFilter.field.title}
-                        value={childFilter.filter.id}
-                        items={childColumnItems}
-                        disabled={childIsDisabled}
-                        onChange={(filterTypeId) => childFilter.setFilterDelayed(filterTypeId)}
-                      />
+                      <FormControl form={form} name={`${childPath}.column`}>
+                        {({ value }) => (
+                          <FilterDropdown
+                            placeholder={childFilter.field.title}
+                            value={value}
+                            items={childColumnItems}
+                            disabled={childIsDisabled}
+                            // The column reshapes the child row: the store changes it, the form follows.
+                            onChange={(filterTypeId: string) => {
+                              commit();
+                              childFilter.setFilterDelayed(filterTypeId);
+                            }}
+                          />
+                        )}
+                      </FormControl>
                     </div>
                   </Tooltip>
 
                   <FilterOperation
+                    form={form}
+                    path={childPath}
+                    commit={commit}
                     filter={childFilter}
-                    value={childFilter.currentValue}
-                    operator={childFilter.operator}
                     field={childFilter.field}
                     disabled={childIsDisabled}
                     inputType={isReviewIndicatorChild ? "Boolean" : undefined}
@@ -322,6 +386,7 @@ export const FilterLine = observer(
 
                   <div className={cn("filterLine").elem("remove").toClassName()}>
                     <Button
+                      type="button"
                       look="ghost"
                       variant="negative"
                       size="smaller"
@@ -345,6 +410,7 @@ export const FilterLine = observer(
             {canConfigureChildren && (
               <div className={cn("filterLine").elem("child-actions").toClassName()}>
                 <Button
+                  type="button"
                   look="ghost"
                   size="smaller"
                   disabled={isDisabled || !defaultChildFilterType}

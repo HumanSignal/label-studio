@@ -22,6 +22,19 @@
       grid-column: 1 / -1;
     }
   }
+
+  /* Inline: a short label and a small control side by side, as wide as they are (a toolbar popover). */
+  &[data-layout="inline"] {
+    grid-template-columns: auto auto;
+    justify-content: start;
+    column-gap: var(--spacing-base);
+    align-items: center;
+
+    & .error,
+    & .hint {
+      grid-column: 1 / -1;
+    }
+  }
 }
 
 .text {
@@ -36,7 +49,7 @@
 }
 
 /* The label and description sit a little further from the control than the message under it does. */
-.field:not([data-layout="horizontal"]) > .text {
+.field[data-layout="stacked"] > .text {
   padding-bottom: var(--spacing-tighter);
 }
 

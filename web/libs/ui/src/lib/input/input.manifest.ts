@@ -21,5 +21,5 @@ export default defineManifest({
   replaces: ['jsx:<input type="text">'],
   retired: ["services/lso/web/libs/editor/src/common/Input/Input.jsx"],
   notes:
-    "The form-bound copies (LSE and LSO app Form/Elements/Input, Data Manager Common/Form and Common/Input) carry form registration; they move with the Forms epic UTC-1672 (stages 3 and 4), not by an import swap.",
+    "The form-bound copies (LSE and LSO app Form/Elements/Input, Data Manager Common/Form) carry form registration; they move with the Forms epic UTC-1672 (stages 3 and 4), not by an import swap.",
 });

@@ -19,6 +19,8 @@ export type ServerField = {
   step?: number;
   /** Changing this field changes which fields the form has: the form asks for them again. */
   trigger_form_update?: boolean;
+  /** Shows the field only while another field holds one of `values`. A hidden field is not checked or sent. */
+  visible_when?: { field: string; values: unknown[] | unknown };
   [prop: string]: unknown;
 };
 
@@ -34,6 +36,24 @@ export type ServerFieldGroup = {
  */
 export function serverFieldNames(groups: ServerFieldGroup[]): string[] {
   return serverFieldList(groups).map((field) => field.name);
+}
+
+/** Whether a field shows for these values: always, or while the field it depends on holds one of its values. */
+export function isServerFieldVisible(field: ServerField, values: Record<string, unknown>): boolean {
+  const rule = field.visible_when;
+  if (!rule) return true;
+  const allowed = ([] as unknown[]).concat(rule.values).map(String);
+  return allowed.includes(String(values[rule.field] ?? ""));
+}
+
+/** The values of the fields that show, as the old form builders sent them: hidden fields are left out. */
+export function visibleServerValues(groups: ServerFieldGroup[], values: Record<string, unknown>) {
+  const hidden = new Set(
+    serverFieldList(groups)
+      .filter((field) => !isServerFieldVisible(field, values))
+      .map((field) => field.name),
+  );
+  return Object.fromEntries(Object.entries(values).filter(([name]) => !hidden.has(name)));
 }
 
 /** The described fields that hold a value, in order. */
@@ -66,12 +86,22 @@ function Refetch({ form, field, onChange }: { form: LooseForm; field: ServerFiel
   return null;
 }
 
+/** Renders its field only while the field it depends on holds one of the values that show it. */
+function WhenVisible({ form, field, children }: { form: LooseForm; field: ServerField; children: ReactNode }) {
+  const controlling = useFormValue(form, (field.visible_when?.field ?? field.name) as never);
+  if (!field.visible_when) return <>{children}</>;
+  return isServerFieldVisible(field, { [field.visible_when.field]: controlling }) ? <>{children}</> : null;
+}
+
 function ServerControl({ form, field }: { form: LooseForm; field: ServerField }) {
-  const { type, trigger_form_update, name, ...rest } = field;
+  // Builder-only keys are not control props.
+  const { type, trigger_form_update, visible_when, allowEmpty, name, ...rest } = field;
   const bound = { form, name: name as never, ...rest };
   switch (type) {
     case "select":
       return <FormSelect {...(bound as never as Parameters<typeof FormSelect>[0])} />;
+    case "multiselect":
+      return <FormSelect {...(bound as never as Parameters<typeof FormSelect>[0])} multiple />;
     case "counter":
     case "number":
       return <FormNumberInput {...bound} />;
@@ -82,7 +112,8 @@ function ServerControl({ form, field }: { form: LooseForm; field: ServerField })
     case "message":
       return <Message {...(rest as unknown as Parameters<typeof Message>[0])} />;
     default:
-      return <FormInput {...bound} type={type} />;
+      // `input` is the old builders' name for a text field.
+      return <FormInput {...bound} type={!type || type === "input" ? "text" : type} />;
   }
 }
 
@@ -97,12 +128,14 @@ export function ServerFields<TIn extends FormValues, TOut>({
   const render = (fields: (ServerField | null)[]) =>
     fields.map((field, index) =>
       field ? (
-        <div key={field.name ?? index} className="min-w-0">
-          <ServerControl form={form} field={field} />
-          {field.trigger_form_update && onFieldsChange && (
-            <Refetch form={form} field={field} onChange={() => onFieldsChange(field)} />
-          )}
-        </div>
+        <WhenVisible key={field.name ?? index} form={form} field={field}>
+          <div className="min-w-0">
+            <ServerControl form={form} field={field} />
+            {field.trigger_form_update && onFieldsChange && (
+              <Refetch form={form} field={field} onChange={() => onFieldsChange(field)} />
+            )}
+          </div>
+        </WhenVisible>
       ) : (
         <div key={`spacer-${index}`} />
       ),

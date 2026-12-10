@@ -24,7 +24,7 @@ import {
   useWatch,
 } from "react-hook-form";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
-import { useAPI } from "@humansignal/core";
+import { ApiContext, type ApiContextType } from "@humansignal/core";
 import { ToastContext } from "@humansignal/ui";
 import { isFailure, isRequestError, readServerErrors } from "./server-errors";
 
@@ -137,11 +137,17 @@ const withoutEmpty = (params: Record<string, unknown> = {}) =>
 const withoutUndefined = (data: unknown) =>
   Object.fromEntries(Object.entries(data as Record<string, unknown>).filter(([, value]) => value !== undefined));
 
+const requireApi = (api: ApiContextType | null): ApiContextType => {
+  if (!api) throw new Error("A form with an action must be used within an ApiProvider");
+  return api;
+};
+
 export function useAppForm<TIn extends FormValues, TOut = TIn>(options: AppFormOptions<TIn, TOut>): AppForm<TIn, TOut> {
   const { schema, values, defaultValues } = options;
   const leaveGuard = Boolean(options.leaveGuard);
   const autosaveDelay = options.autosave ? (options.autosave === true ? AUTOSAVE_DELAY : options.autosave) : 0;
-  const api = useAPI();
+  // A form with its own onSubmit needs no API context: it can render outside an ApiProvider (the Data Manager).
+  const api = useContext(ApiContext);
   // Read from the context, not through useToast: a form may render where there is no toast host.
   const toast = useContext(ToastContext);
   const latest = useRef(options);
@@ -226,7 +232,7 @@ export function useAppForm<TIn extends FormValues, TOut = TIn>(options: AppFormO
               .then(() =>
                 onSubmit
                   ? onSubmit(data)
-                  : api.callApi(action ?? "", {
+                  : requireApi(api).callApi(action ?? "", {
                       params: withoutEmpty(params),
                       body: withoutUndefined(prepareData ? prepareData(data) : data),
                       errorFilter: isRequestError,

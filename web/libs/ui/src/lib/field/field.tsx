@@ -5,7 +5,7 @@ import { Badge } from "../badge/badge";
 import { Tooltip } from "../Tooltip/Tooltip";
 import styles from "./field.module.css";
 
-export type FieldLayout = "stacked" | "horizontal";
+export type FieldLayout = "stacked" | "horizontal" | "inline";
 
 /** The label, help and error props every form control accepts; the control renders them through Field. */
 export interface FieldChromeProps {
@@ -21,7 +21,10 @@ export interface FieldChromeProps {
   hint?: ReactNode;
   /** Error message. Sets the control's invalid state. */
   error?: ReactNode;
-  /** `stacked`: control under the label. `horizontal`: control at the right of the label and description. */
+  /**
+   * `stacked`: control under the label. `horizontal`: control at the right of the label and description, across
+   * the width. `inline`: a short label and a small control side by side, centred, as wide as they are.
+   */
   layout?: FieldLayout;
 }
 
