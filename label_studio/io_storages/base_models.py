@@ -11,7 +11,7 @@ import traceback as tb
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from datetime import datetime
-from typing import Any, Iterator, Union
+from typing import Any, Iterator, Optional, Union
 from urllib.parse import urljoin
 
 import django_rq
@@ -212,6 +212,10 @@ class StorageInfo(models.Model):
         else:
             # For non-ValidationError exceptions, use the full traceback
             self.traceback = str(tb.format_exc())
+
+        user_message = getattr(exc_value, 'user_message', None)
+        if isinstance(user_message, str) and user_message:
+            self.meta['error_message'] = user_message
 
         time_failure = timezone.now()
 
@@ -951,6 +955,79 @@ def export_sync_only_new_background(storage_class, storage_id, **kwargs):
     storage.save_only_new_annotations()
 
 
+class StorageSyncError(RuntimeError):
+    """A sync failure with a plain-language ``user_message`` for the storage card, next to the technical message
+    that goes to the stored traceback (FIT-3893)."""
+
+    def __init__(self, message: str, user_message: str):
+        super().__init__(message)
+        self.user_message = user_message
+
+
+_PERMISSION_ERROR_CODES = frozenset(
+    {
+        'AccessDenied',
+        'AllAccessDisabled',
+        'AccountProblem',
+        'InvalidAccessKeyId',
+        'SignatureDoesNotMatch',
+        'ExpiredToken',
+        'InvalidToken',
+        'AuthorizationFailure',
+        'AuthorizationPermissionMismatch',
+        'AuthenticationFailed',
+        'InsufficientAccountPermissions',
+    }
+)
+_PERMISSION_ERROR_CLASS_NAMES = frozenset(
+    {'Forbidden', 'Unauthorized', 'PermissionDenied', 'ClientAuthenticationError', 'NoCredentialsError'}
+)
+
+
+def _is_storage_permission_error(error: BaseException) -> bool:
+    """True when a cloud SDK error means the credentials may not access the target (S3 / GCS / Azure / local).
+
+    Duck-typed so the base module needs no cloud SDK imports: botocore ClientError carries
+    ``response['Error']['Code']``, google.api_core errors carry an HTTP ``code``, Azure errors a ``status_code``
+    or ``error_code``.
+    """
+    if isinstance(error, PermissionError):
+        return True
+    if any(cls.__name__ in _PERMISSION_ERROR_CLASS_NAMES for cls in type(error).__mro__):
+        return True
+    response = getattr(error, 'response', None)
+    if isinstance(response, dict):
+        details = response.get('Error') or {}
+        if details.get('Code') in _PERMISSION_ERROR_CODES:
+            return True
+        if (response.get('ResponseMetadata') or {}).get('HTTPStatusCode') in (401, 403):
+            return True
+    if getattr(error, 'error_code', None) in _PERMISSION_ERROR_CODES:
+        return True
+    for attr in ('status_code', 'code'):
+        if getattr(error, attr, None) in (401, 403):
+            return True
+    return False
+
+
+def _storage_error_code(error: BaseException) -> Optional[str]:
+    """Short provider error code for users (e.g. "AccessDenied", "403 Forbidden"), never the full message."""
+    response = getattr(error, 'response', None)
+    if isinstance(response, dict):
+        code = (response.get('Error') or {}).get('Code')
+        if code:
+            return str(code)
+    code = getattr(error, 'error_code', None)
+    if code:
+        return str(code)
+    status = getattr(error, 'status_code', None) or getattr(error, 'code', None)
+    if status in (401, 403):
+        return f'{status} {"Unauthorized" if status == 401 else "Forbidden"}'
+    if isinstance(error, PermissionError):
+        return 'permission denied'
+    return None
+
+
 def storage_background_failure(*args, **kwargs):
     # job is used in rqworker failure, extract storage id from job arguments
     if isinstance(args[0], rq.job.Job):
@@ -1013,6 +1090,46 @@ class ExportStorage(Storage, ProjectStorageMixin):
     def save_annotation(self, annotation):
         raise NotImplementedError
 
+    def _export_target_description(self) -> str:
+        """Human-readable target path (bucket/container and prefix) for error messages."""
+        location = getattr(self, 'bucket', None) or getattr(self, 'container', None) or getattr(self, 'path', None)
+        prefix = getattr(self, 'prefix', None)
+        if location and prefix:
+            return f'"{location}/{prefix}"'
+        return f'"{location}"' if location else 'the target storage'
+
+    def _export_failure_message(self, failed: int, error: Optional[Exception]) -> str:
+        """Message for a failed export: the count, plus why (FIT-3893). It is the last traceback line, which is
+        what the storage card shows, so a permissions failure must say so instead of only counting annotations."""
+        message = f'Export storage {self.id}: {failed} annotation(s) failed to export'
+        if error is None:
+            return message
+        cause = f'{type(error).__name__}: {error}'
+        if len(cause) > 500:
+            cause = cause[:500] + '…'
+        if _is_storage_permission_error(error):
+            return (
+                f'{message} because Label Studio is not allowed to write to {self._export_target_description()} '
+                f'(permission denied). Check that the storage credentials or role are allowed to write to this '
+                f'location. Cause: {cause}'
+            )
+        return f'{message}. First error: {cause}'
+
+    def _export_failure_user_message(self, failed: int, error: Optional[Exception]) -> str:
+        """Plain-language reason shown on the storage card: no exception class names or stack frames."""
+        if error is not None and _is_storage_permission_error(error):
+            code = _storage_error_code(error)
+            detail = f' The storage provider answered: {code}.' if code else ''
+            return (
+                f"Label Studio doesn't have permission to write to {self._export_target_description()}, so "
+                f"{failed} annotation(s) weren't exported. Check that the storage credentials or role are allowed "
+                f'to write to this location, then sync again.{detail}'
+            )
+        return (
+            f"{failed} annotation(s) couldn't be exported. Sync again; if it keeps failing, open the technical "
+            f'details and share them with your administrator.'
+        )
+
     def save_annotations(self, annotations: models.QuerySet[Annotation], update_status: bool = True):
         """Export a queryset of annotations to this storage.
 
@@ -1023,6 +1140,7 @@ class ExportStorage(Storage, ProjectStorageMixin):
         """
         annotation_exported = 0
         failed = 0
+        first_error = None
         total_annotations = annotations.count()
         if update_status:
             self.info_set_in_progress()
@@ -1054,8 +1172,9 @@ class ExportStorage(Storage, ProjectStorageMixin):
                     # are not silently swallowed. Best-effort: keep exporting the rest of the batch.
                     try:
                         future.result()
-                    except Exception:
+                    except Exception as exc:
                         failed += 1
+                        first_error = first_error or exc
                         logger.error(f'Export storage {self.id}: failed to export annotation', exc_info=True)
                         continue
                     annotation_exported += 1
@@ -1068,7 +1187,12 @@ class ExportStorage(Storage, ProjectStorageMixin):
         # storage FAILED via on_failure=storage_background_failure; partial exports (update_status=False)
         # leave the shared storage status untouched, which is the intended contract.
         if failed:
-            raise RuntimeError(f'Export storage {self.id}: {failed} annotation(s) failed to export')
+            # `from None`: the stored traceback (shown on the storage card) carries only this message and its short
+            # cause, as before; the full SDK error stays in the server log written above.
+            raise StorageSyncError(
+                self._export_failure_message(failed, first_error),
+                user_message=self._export_failure_user_message(failed, first_error),
+            ) from None
 
         if update_status:
             self.info_set_completed(last_sync_count=annotation_exported, total_annotations=total_annotations)
