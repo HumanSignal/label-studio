@@ -864,15 +864,6 @@ wheels = [
 ]
 
 [[package]]
-name = "expiringdict"
-version = "1.2.2"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/fc/62/c2af4ebce24c379b949de69d49e3ba97c7e9c9775dc74d18307afa8618b7/expiringdict-1.2.2.tar.gz", hash = "sha256:300fb92a7e98f15b05cf9a856c1415b3bc4f2e132be07daa326da6414c23ee09", size = 8137, upload-time = "2022-06-21T09:12:30.415Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/cb/84/a04c59324445f4bcc98dc05b39a1cd07c242dde643c1a3c21e4f7beaf2f2/expiringdict-1.2.2-py3-none-any.whl", hash = "sha256:09a5d20bc361163e6432a874edd3179676e935eb81b925eccef48d409a8a45e8", size = 8456, upload-time = "2022-06-21T09:12:28.652Z" },
-]
-
-[[package]]
 name = "factory-boy"
 version = "3.3.3"
 source = { registry = "https://pypi.org/simple" }
@@ -1712,7 +1703,7 @@ requires-dist = [
     { name = "google-cloud-storage", specifier = ">=3.8.0,<4.0.0" },
     { name = "ijson", specifier = ">=3.4.0,<4.0.0" },
     { name = "label-studio-sdk", git = "https://github.com/HumanSignal/label-studio-sdk.git?rev=938ed138690463fdf546a7e5acb11c0c9e9ca2b2" },
-    { name = "launchdarkly-server-sdk", specifier = "==8.2.1" },
+    { name = "launchdarkly-server-sdk", specifier = ">=9.21.1,<10.0.0" },
     { name = "lxml", extras = ["html-clean"], specifier = ">=6.1.0,<7.0.0" },
     { name = "numpy", specifier = ">=2.2.6,<3.0.0" },
     { name = "openai", specifier = ">=1.10.0,<2.0.0" },
@@ -1731,7 +1722,7 @@ requires-dist = [
     { name = "requests", specifier = ">=2.33.1,<2.35.0" },
     { name = "rq", specifier = ">=2.6,<2.7" },
     { name = "rules", specifier = "==3.4" },
-    { name = "sentry-sdk", specifier = ">=2.69.0,<3.0.0" },
+    { name = "sentry-sdk", specifier = ">=2.77.0,<3.0.0" },
     { name = "setuptools", specifier = ">=83.0.0,<85.0.0" },
     { name = "tldextract", specifier = ">=5.1.3,<6.0.0" },
     { name = "ujson", specifier = ">=5.12.1,<6.0.0" },
@@ -1797,19 +1788,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "launchdarkly-eventsource"
+version = "1.7.4"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "urllib3" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ac/6c/60862f8143c8185e953410b30125ff37ce4720fac2042771ca00f115f840/launchdarkly_eventsource-1.7.4.tar.gz", hash = "sha256:0a608da152a53bd05f5b4a2486828f21d48cd25a56986e36a8e47a8e9975e309", size = 46060, upload-time = "2026-10-19T15:27:17.989Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/8c/e3/6dae165ff56bba3ad4fc76b2aa8c4606c577d2e33a9053dc147b03b045b6/launchdarkly_eventsource-1.7.4-py3-none-any.whl", hash = "sha256:42bbaee1741675199be193d99229ecb710a94089e74fc68b8c4edb90cddbdc5e", size = 29560, upload-time = "2026-10-19T15:27:16.988Z" },
+]
+
+[[package]]
 name = "launchdarkly-server-sdk"
-version = "8.2.1"
+version = "9.21.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "certifi" },
-    { name = "expiringdict" },
+    { name = "launchdarkly-eventsource" },
     { name = "pyrfc3339" },
     { name = "semver" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/86/c1/ab3fc7ca235a4c5b7820d07fc0c8c3a278451a4de0c3002ee78540ac4968/launchdarkly-server-sdk-8.2.1.tar.gz", hash = "sha256:94adbd52f635ad2f1a8b4a835cbbe4ce77919a6915136b303eaca3e2a54903be", size = 134472, upload-time = "2023-10-23T14:44:48.295Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/dc/8f/19f0d703c84a9cfa5006557c99af2bac9bc03cd52c1b03eda7843d4faee4/launchdarkly_server_sdk-9.21.1.tar.gz", hash = "sha256:385d53fd1c3b7b87fd4ff5bf6015767784219ec98341bcb6341b16ab86f02676", size = 523719, upload-time = "2026-12-01T14:45:55.576Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/57/2e/c20d7024358dbcbb92cd851ee1c5f3ed9d4aaba19b473b2973dcbc07624a/launchdarkly_server_sdk-8.2.1-py3-none-any.whl", hash = "sha256:b7680a4d5856da133b0dad8eca820e48bb5f2fb6dc34ebbf7f1a3a681033b426", size = 171997, upload-time = "2023-10-23T14:44:46.556Z" },
+    { url = "https://files.pythonhosted.org/packages/cc/64/eba8ba1d9ac2ea8a6d5e71b2a3261c28f6d4e96185fd019fb590fe671d77/launchdarkly_server_sdk-9.21.1-py3-none-any.whl", hash = "sha256:b042fe83982c439f2dd9c58f2f879d02a1ccb699ccd097e8dbb076d1c74ea3df", size = 326157, upload-time = "2026-12-01T14:45:54.419Z" },
 ]
 
 [[package]]
@@ -3469,15 +3472,15 @@ wheels = [
 
 [[package]]
 name = "sentry-sdk"
-version = "2.69.2"
+version = "2.77.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "certifi" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/cc/08/1211e4652384195ef754f8ed570566088dc848f8eda7d005abf13f05f17f/sentry_sdk-2.69.2.tar.gz", hash = "sha256:b4d8915a526e626b0b14a2925907554b722d3b8e3e3781570fc35791712af323", size = 1043564, upload-time = "2026-09-15T15:25:09.018Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/22/68/d1e94ac6c96d47d7870510d1b46364cd1e9f106d22731c7064921d054460/sentry_sdk-2.77.0.tar.gz", hash = "sha256:23ae3aa73b440ad45f335a7e10218df73dce1a951d6e2743da7a03ad1f173870", size = 1098577, upload-time = "2026-11-25T13:07:42.49Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ee/78/5d8b79fd60330234317aa827a1f5e445980a6f4e0ea6ed4e1187acb70a0f/sentry_sdk-2.69.2-py3-none-any.whl", hash = "sha256:25bc0a6c55bba0b83398212a7247f4f9f3190f189a1909b68e4807ef4b785895", size = 528765, upload-time = "2026-09-15T15:25:07.362Z" },
+    { url = "https://files.pythonhosted.org/packages/d9/70/ce31a111a455c72d3b1c0036b2a77c06e6e3c587dc2877f92d14b4d53b5c/sentry_sdk-2.77.0-py3-none-any.whl", hash = "sha256:994e09dc433129323511c424c31f6f1a3c7ae2950c7b224d3cdea85d7b20d11e", size = 560729, upload-time = "2026-11-25T13:07:41.018Z" },
 ]
 
 [[package]]
