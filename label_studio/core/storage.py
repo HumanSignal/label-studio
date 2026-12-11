@@ -6,6 +6,7 @@ import threading
 from urllib.parse import unquote, urlsplit, urlunsplit
 
 import google.auth
+from botocore.config import Config
 from django.conf import settings
 from django.contrib.staticfiles.storage import ManifestStaticFilesStorage
 from storages.backends.azure_storage import AzureStorage
@@ -65,7 +66,23 @@ class StorageProxyMixin:
         return f'{settings.HOSTNAME}/storage-data/uploaded/?filepath={name}'
 
 
-class CustomS3Boto3Storage(StorageProxyMixin, S3Boto3Storage):
+class S3CompatibleConfigMixin:
+    """Disable botocore 1.36+ default flexible checksums when targeting a custom S3 endpoint."""
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        if self.endpoint_url:
+            self.config = Config(
+                request_checksum_calculation='when_required',
+                response_checksum_validation='when_required',
+            ).merge(self.config)
+
+
+class S3CompatibleBoto3Storage(S3CompatibleConfigMixin, S3Boto3Storage):
+    pass
+
+
+class CustomS3Boto3Storage(StorageProxyMixin, S3CompatibleConfigMixin, S3Boto3Storage):
     pass
 
 

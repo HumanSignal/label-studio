@@ -84,4 +84,10 @@ def init_sentry(release_name, release_version):
             send_default_pii=True,
             environment=settings.SENTRY_ENVIRONMENT,
             release=release_name + '@' + str(release_version),
+            # Never attach sentry-trace/baggage to outbound HTTP requests. Since sentry-sdk 2.69,
+            # Boto3Integration signs them into AWS SigV4 (SignedHeaders) and StdlibIntegration
+            # injects them on the wire for any URL matching trace_propagation_targets (default ".*").
+            # Third-party S3 gateways / proxies that rewrite or drop them break SigV4, and AWS/S3
+            # and external endpoints do not consume our Sentry traces (FIT-3941, FIT-3282).
+            trace_propagation_targets=[],
         )

@@ -8,12 +8,19 @@ from botocore.handlers import validate_bucket_name
 from core.utils.io import validate_url_for_ssrf
 from django.conf import settings
 from io_storages.s3.models import S3ExportStorage, S3ImportStorage
-from io_storages.s3.utils import custom_endpoint_needs_own_keys
+from io_storages.s3.utils import S3StorageError, custom_endpoint_needs_own_keys
 from io_storages.serializers import ExportStorageSerializer, ImportStorageSerializer, StorageTypeField
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
 logger = logging.getLogger(__name__)
+
+
+def _strip_optional_credential(value):
+    """Trim pasted whitespace; blank becomes '' so forms and boto None-normalization stay consistent."""
+    if value is None:
+        return value
+    return value.strip()
 
 
 class S3StorageSerializerMixin:
@@ -31,6 +38,15 @@ class S3StorageSerializerMixin:
         if value and settings.SSRF_PROTECTION_ENABLED:
             validate_url_for_ssrf(value, block_local_urls=True)
         return value
+
+    def validate_aws_access_key_id(self, value):
+        return _strip_optional_credential(value)
+
+    def validate_aws_secret_access_key(self, value):
+        return _strip_optional_credential(value)
+
+    def validate_aws_session_token(self, value):
+        return _strip_optional_credential(value)
 
     def validate_bucket(self, value):
         if not value:
@@ -65,20 +81,23 @@ class S3StorageSerializerMixin:
         except ParamValidationError:
             raise ValidationError('Wrong credentials for S3 {bucket_name}'.format(bucket_name=storage.bucket))
         except ClientError as e:
-            if (
-                e.response.get('Error').get('Code') in ['SignatureDoesNotMatch', '403']
-                or e.response.get('ResponseMetadata').get('HTTPStatusCode') == 403
-            ):
+            error_code = (e.response.get('Error') or {}).get('Code')
+            status_code = (e.response.get('ResponseMetadata') or {}).get('HTTPStatusCode')
+            if error_code in ['SignatureDoesNotMatch', '403'] or status_code == 403:
                 raise ValidationError(
                     'Cannot connect to S3 {bucket_name} with specified AWS credentials'.format(
                         bucket_name=storage.bucket
                     )
                 )
-            if (
-                e.response.get('Error').get('Code') in ['NoSuchBucket', '404']
-                or e.response.get('ResponseMetadata').get('HTTPStatusCode') == 404
-            ):
+            if error_code in ['NoSuchBucket', '404'] or status_code == 404:
                 raise ValidationError('Cannot find bucket {bucket_name} in S3'.format(bucket_name=storage.bucket))
+            if error_code:
+                raise ValidationError(f'Cannot connect to S3 {storage.bucket}: {error_code}')
+            raise ValidationError(f'Cannot connect to S3 {storage.bucket}')
+        except S3StorageError as e:
+            # Untrusted custom endpoints mask the underlying ClientError as S3StorageError. Surface it as a
+            # validation failure (HTTP 400) instead of an unhandled 500 Runtime error modal (FIT-3941).
+            raise ValidationError(str(e)) from e
         except TypeError as e:
             logger.info(f'It seems access keys are incorrect: {e}', exc_info=True)
             raise ValidationError('It seems access keys are incorrect')
