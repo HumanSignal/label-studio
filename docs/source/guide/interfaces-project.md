@@ -27,6 +27,19 @@ Once you have created an Interface, you can create a project from it.
 | **Project Title** | The name of the project. |
 | **Description** | A description of the project. |
 
+## Use an Interface in an existing project
+
+When you [create a project](setup_project#Create-a-project) from the **Projects** page, you choose its labeling setup afterward from **Settings > Labeling Interface**.
+
+1. Under **Interfaces**, click **Browse Interfaces**.
+2. Select an Interface. The list shows published Interfaces from the project's workspace and shared Interfaces. To build a new one, click **Create New Interface**. It opens in a new tab. When you have published it, refresh the list to select it.
+3. If the project already has tasks, Label Studio checks them against the Interface's expected input. Tasks that don't match are listed with the reason. You can still attach the Interface after acknowledging the warning, but tasks that don't match may not display correctly. Label Studio doesn't change your task data.
+
+Once you attach an Interface, the project can't be switched to a Classic XML configuration. You can still change the Interface's configuration and version.
+
+!!! note
+    Choosing an Interface requires the **Manage Interfaces** and **Author Interfaces** permissions.
+
 ## What each project inherits
 
 The project owns its own copy of the Interface code, pinned to the version you selected. 
