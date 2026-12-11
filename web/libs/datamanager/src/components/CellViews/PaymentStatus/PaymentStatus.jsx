@@ -1,5 +1,7 @@
+import { useMemo } from "react";
+import { AvatarStack } from "@humansignal/ui";
 import { cn } from "../../../utils/bem";
-import { Tooltip, Avatar } from "@humansignal/ui";
+import { keepOverflowClickInCell } from "../avatarStackCell";
 import "./PaymentStatus.prefix.css";
 
 // When one user has multiple line-level statuses, this order picks the most advanced for the badge.
@@ -53,62 +55,63 @@ function pickDisplayStatus(statuses) {
   return STATUS_PRIORITY[0];
 }
 
-// Avatar fallback when names are missing—keeps avatars identifiable in dense lists.
+export const payeeName = (group) =>
+  [group.first_name, group.last_name].filter(Boolean).join(" ") ||
+  group.username ||
+  group.email ||
+  `User ${group.user_id}`;
+
+const describeGroup = (group) => {
+  const roles = Array.from(group.workTypes)
+    .map((w) => (w === "annotation" ? "Annotator" : "Reviewer"))
+    .join(", ");
+  const allStatuses = Array.from(group.statuses)
+    .map((s) => STATUS_CONFIG[s]?.label || s)
+    .join(", ");
+  // The name leads the tooltip; this follows it: identity, roles, and every status on the underlying items.
+  return `${group.email ? `(${group.email}) ` : ""}— ${roles} · ${allStatuses}`;
+};
+
+const getAvatarProps = ({ group }) => {
+  const cfg = STATUS_CONFIG[pickDisplayStatus(group.statuses)] || STATUS_CONFIG.approved;
+  return { badge: { variant: cfg.variant, label: cfg.label, description: describeGroup(group) } };
+};
+
 // Data Manager cell: shows who is on the payment track for this task and at what lifecycle stage.
 export const PaymentStatus = (cell) => {
   const { value } = cell;
 
-  // No payment rows yet—hide the column chrome so non-pay tasks stay clean.
-  if (!value || !Array.isArray(value) || value.length === 0) {
-    return null;
-  }
+  const users = useMemo(
+    () =>
+      groupByUser(Array.isArray(value) ? value : []).map((group) => ({
+        id: group.user_id,
+        email: group.email,
+        username: group.username,
+        displayName: payeeName(group),
+        first_name: group.first_name,
+        last_name: group.last_name,
+        avatar: group.avatar,
+        group,
+      })),
+    [value],
+  );
 
-  const groups = groupByUser(value);
-  const visible = groups.slice(0, MAX_VISIBLE);
-  const overflow = groups.length - MAX_VISIBLE;
+  // No payment rows yet—hide the column chrome so non-pay tasks stay clean.
+  if (users.length === 0) return null;
 
   return (
-    <div className={statusCN.toClassName()}>
-      {visible.map((g) => {
-        const user = {
-          id: g.user_id,
-          email: g.email,
-          username: g.username,
-          first_name: g.first_name,
-          last_name: g.last_name,
-          avatar: g.avatar,
-        };
-
-        const status = pickDisplayStatus(g.statuses);
-        const cfg = STATUS_CONFIG[status] || STATUS_CONFIG.approved;
-
-        const roles = Array.from(g.workTypes)
-          .map((w) => (w === "annotation" ? "Annotator" : "Reviewer"))
-          .join(", ");
-        const allStatuses = Array.from(g.statuses)
-          .map((s) => STATUS_CONFIG[s]?.label || s)
-          .join(", ");
-
-        const displayName =
-          [g.first_name, g.last_name].filter(Boolean).join(" ") || g.username || g.email || `User ${g.user_id}`;
-        const identity = g.email ? `${displayName} (${g.email})` : displayName;
-        // Full tooltip supports ops: identity, roles, and every raw status on underlying items.
-        const tooltipText = `${identity} — ${roles} · ${allStatuses}`;
-
-        return (
-          <div key={`ps-${g.user_id}`} className={statusCN.elem("item").toClassName()}>
-            <Tooltip title={tooltipText}>
-              <Avatar user={user} size="large" badge={{ variant: cfg.variant, label: cfg.label }} />
-            </Tooltip>
-          </div>
-        );
-      })}
-      {/* +N communicates additional payees without expanding column width. */}
-      {overflow > 0 && (
-        <div className={statusCN.elem("item").toClassName()}>
-          <Avatar addCount={`+${overflow}`} size="large" />
-        </div>
-      )}
+    <div className={statusCN.toClassName()} onClick={keepOverflowClickInCell}>
+      {/* +N opens every payee without expanding the column width. */}
+      <AvatarStack
+        users={users}
+        max={MAX_VISIBLE}
+        inclusive
+        size="large"
+        overflow="list"
+        showUsernameTooltip
+        itemClassName={statusCN.elem("item").toClassName()}
+        getAvatarProps={getAvatarProps}
+      />
     </div>
   );
 };

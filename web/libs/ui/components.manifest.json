@@ -121,7 +121,9 @@
       ],
       "props_rules": [
         "size is a name (smaller, small, medium, large, larger), never a px number or CSS size",
-        "indicator is the top-right dot (presence, something new); badge is the bottom-right status, usually with an icon"
+        "indicator is the top-right dot (presence, something new); badge is the bottom-right status, usually with an icon",
+        "AvatarStack max is a number, or auto to draw the avatars the container width holds; never measure the width yourself",
+        "AvatarStack with a partial users list and a count: pass loadUsers so the list behind +N can show everyone"
       ],
       "replaces": [
         "services/lse/web/apps/labelstudio/src/pages/Organization/Models/@components/RunHistory/RunHistory.tsx"
@@ -1046,7 +1048,7 @@
       "intent": [
         "Pick one or several values from a flat list"
       ],
-      "use_when": "Choosing from a flat list of options, single or multiple, searchable or not. With multiple, add requireApply when picks should only take effect on an Apply click (long lists, or a change that reloads data). With readOnly set to display it is a display: a table cell or summary whose trigger shows the first values (renderSelected with a SummaryLabel) and opens the full list to read (optionRenderer for the row, listMeta for the count).",
+      "use_when": "Choosing from a flat list of options, single or multiple, searchable or not. With multiple, add requireApply when picks should only take effect on an Apply click (long lists, or a change that reloads data). With readOnly set to display it is a display: a table cell or summary whose trigger shows the first values (renderSelected with a SummaryLabel) and opens the full list to read (optionRenderer for the row, listMeta for the count). Pass trigger when another element (a +N tile, a count) opens that list in place of the Select button.",
       "never_when": [
         "A raw <select>",
         "Hierarchies (use TreeSelect)",

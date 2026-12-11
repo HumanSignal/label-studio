@@ -1,13 +1,13 @@
 import { inject } from "mobx-react";
-import { useMemo, useRef } from "react";
+import { useCallback, useMemo } from "react";
 import { useSDK } from "../../../providers/SDKProvider";
 import { cn } from "../../../utils/bem";
 import { isDefined } from "../../../utils/utils";
 import { Space } from "../../Common/Space/Space";
 import { CheckIcon, XIcon } from "@humansignal/icons";
-import { Tooltip, Avatar } from "@humansignal/ui";
+import { Avatar, AvatarStack } from "@humansignal/ui";
 import { Common } from "../../Filters/types";
-import { useAvatarOverflow } from "../../../hooks/useAvatarOverflow";
+import { keepOverflowClickInCell } from "../avatarStackCell";
 import "./Annotators.prefix.css";
 import { UserSelect } from "../../Common/UserSelect";
 
@@ -17,82 +17,76 @@ export const REVIEW_BADGES = {
   fixed: { variant: "grape", icon: <CheckIcon weight="bold" />, label: "Fixed review" },
 };
 
+const COUNT_FIELDS = {
+  annotators: "annotators_count",
+  reviewers: "reviewers_count",
+  comment_authors: "comment_authors_count",
+};
+
+const USER_FIELDS = ["firstName", "lastName", "first_name", "last_name", "username", "email", "avatar", "initials"];
+
+/** A cell entry or an API entry as a person of the stack; `entry` keeps what the cell was given. */
+export const toStackUser = (entry) => {
+  const user = entry.user ?? entry;
+  const person = { id: user.id ?? entry.user_id, entry };
+  for (const field of USER_FIELDS) if (isDefined(user[field])) person[field] = user[field];
+  const name = user.fullName || [user.firstName, user.lastName].filter(Boolean).join(" ");
+  if (name) person.displayName = name;
+  return person;
+};
+
 export const Annotators = (cell) => {
   const { value, column, original: task } = cell;
   const sdk = useSDK();
-  const containerRef = useRef(null);
-
-  // Use dynamic avatar overflow calculation based on container width
-  const visibleAvatarCount = useAvatarOverflow({
-    enabled: true,
-    containerRef,
-    itemCount: value.length,
-  });
-
-  // Fall back to max_users_to_display for backward compatibility if needed
-  const maxUsersToDisplay = window.APP_SETTINGS.data_manager?.max_users_to_display ?? 0;
-  const effectiveVisibleCount = visibleAvatarCount ?? (maxUsersToDisplay > 0 ? maxUsersToDisplay : value.length);
-  const userList = Array.from(value).slice(0, effectiveVisibleCount);
-
-  const annotatorsCN = cn("annotators");
   const isEnterprise = window.APP_SETTINGS.billing?.enterprise;
+  const suppressStats = column.alias === "comment_authors";
 
-  // Memoize the count field calculation
-  const extraCount = useMemo(() => {
-    const getCountField = () => {
-      switch (column.alias) {
-        case "annotators":
-          return task?.annotators_count || 0;
-        case "reviewers":
-          return task?.reviewers_count || 0;
-        case "comment_authors":
-          return task?.comment_authors_count || 0;
-        default:
-          return 0;
-      }
-    };
+  const users = useMemo(() => Array.from(value ?? []).map(toStackUser), [value]);
+  const count = Math.max(task?.[COUNT_FIELDS[column.alias]] ?? 0, users.length);
 
-    return getCountField() - effectiveVisibleCount;
-  }, [column.alias, task?.annotators_count, task?.reviewers_count, task?.comment_authors_count, effectiveVisibleCount]);
+  const getAvatarProps = useCallback(
+    ({ entry }) => {
+      const { annotated, reviewed, review } = entry;
+      const faded =
+        (isDefined(annotated) && annotated === false) || (isDefined(reviewed) && reviewed === false && isEnterprise);
+      return { faded, badge: review ? REVIEW_BADGES[review] : null };
+    },
+    [isEnterprise],
+  );
+
+  const onAvatarClick = useCallback(
+    ({ entry }, _index, event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      sdk.invoke("userCellClick", event, column.alias, task, entry.user ?? entry, suppressStats);
+    },
+    [sdk, column.alias, task, suppressStats],
+  );
+
+  // The host knows how to fetch everyone behind a partial list; without it the list shows what the cell has.
+  const canLoadAll = sdk.hasHandler?.("userCellLoadAll");
+  const loadUsers = useCallback(
+    () =>
+      new Promise((resolve, reject) => sdk.invoke("userCellLoadAll", column.alias, task, resolve, reject)).then(
+        (entries) => entries.map(toStackUser),
+      ),
+    [sdk, column.alias, task],
+  );
 
   return (
-    <div ref={containerRef} className={annotatorsCN.toClassName()}>
-      {userList.map((item, index) => {
-        const user = item.user ?? item;
-        const { annotated, reviewed, review } = item;
-
-        const userpicIsFaded =
-          (isDefined(annotated) && annotated === false) || (isDefined(reviewed) && reviewed === false && isEnterprise);
-        const suppressStats = column.alias === "comment_authors";
-
-        return (
-          <div
-            key={`user-${user.id}-${index}`}
-            className={annotatorsCN.elem("item").toClassName()}
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              sdk.invoke("userCellClick", e, column.alias, task, user, suppressStats);
-            }}
-          >
-            <Tooltip title={user.fullName || user.email}>
-              <Avatar user={user} size="large" faded={userpicIsFaded} badge={review && REVIEW_BADGES[review]} />
-            </Tooltip>
-          </div>
-        );
-      })}
-      {extraCount > 0 && (
-        <div
-          className={annotatorsCN.elem("item").toClassName()}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            sdk.invoke("userCellCounterClick", e, column.alias, task, userList);
-          }}
-        >
-          <Avatar addCount={`+${extraCount}`} size="large" />
-        </div>
-      )}
+    <div className={cn("annotators").toClassName()} onClick={keepOverflowClickInCell}>
+      <AvatarStack
+        users={users}
+        count={count}
+        max="auto"
+        size="large"
+        overflow="list"
+        showUsernameTooltip
+        itemClassName={cn("annotators").elem("item").toClassName()}
+        getAvatarProps={getAvatarProps}
+        onAvatarClick={onAvatarClick}
+        loadUsers={canLoadAll ? loadUsers : undefined}
+      />
     </div>
   );
 };

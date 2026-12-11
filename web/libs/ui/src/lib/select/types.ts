@@ -1,5 +1,5 @@
 import type { ControlSize } from "../../ds-manifest/control-sizes";
-import type { FC, ReactNode, HTMLAttributes, UIEventHandler } from "react";
+import type { FC, ReactElement, ReactNode, HTMLAttributes, UIEventHandler } from "react";
 
 export type SelectOptionData<T = any> = {
   value: T;
@@ -148,6 +148,8 @@ export type SelectProps<T, A extends SelectOption<T>[]> = {
   /** Test id of the search field (default `select-search-field`). */
   searchTestId?: string;
   triggerProps?: any;
+  /** Replaces the trigger button with this element, e.g. a +N tile that opens a `readOnly="display"` list. */
+  trigger?: ReactElement;
   isInline?: boolean;
   isLoading?: boolean;
   dataTestid?: string;

@@ -1,22 +1,16 @@
 .annotators {
-  display: grid;
-  grid-auto-flow: column;
-  grid-column-gap: var(--spacing-tighter);
   overflow: hidden;
   width: 100%;
-  justify-content: flex-start;
 
   /* Room for review badges that hang below the avatar, without changing the row height. */
   padding-bottom: var(--spacing-tight);
   margin-bottom: calc(-1 * var(--spacing-tight));
 
   &__item {
-    z-index: 1;
-    width: 28px;
-    height: 28px;
-    border-radius: 100%;
     position: relative;
-    flex-shrink: 0;
+    display: inline-flex;
+    flex: none;
+    border-radius: 100%;
 
     &:hover {
       z-index: 10;

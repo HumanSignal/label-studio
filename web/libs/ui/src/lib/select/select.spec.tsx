@@ -1883,3 +1883,24 @@ describe("Select label", () => {
     expect(screen.getByTestId("bare").getAttribute("aria-describedby")).toBeNull();
   });
 });
+
+describe("Select trigger", () => {
+  it("opens from the element given as trigger, in place of its own button", () => {
+    render(
+      <Select
+        options={["Apple", "Banana"]}
+        readOnly="display"
+        trigger={<button type="button">+2</button>}
+        dataTestid="own-trigger"
+      />,
+    );
+
+    expect(screen.queryByTestId("own-trigger")).toBeNull();
+    const trigger = screen.getByRole("button", { name: "+2" });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(within(screen.getByTestId("select-popup")).getAllByRole("option")).toHaveLength(2);
+  });
+});

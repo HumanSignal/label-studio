@@ -5,10 +5,26 @@
 
   display: inline-flex;
   align-items: center;
-  gap: var(--spacing-tight);
+  gap: var(--spacing-tighter);
   isolation: isolate;
 
-  & > .userpics__userpic {
+  /* Measured: the stack takes the width it is given and draws the avatars that fit in it. */
+  &[data-fit] {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+  }
+
+  & > [data-avatar-stack-item][role="button"] {
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--color-primary-border);
+      outline-offset: 2px;
+    }
+  }
+
+  & > [data-avatar-stack-item] {
     position: relative;
     z-index: var(--avatar-stack-layer, auto);
     display: inline-flex;
@@ -17,7 +33,7 @@
   }
 
   /* The +N tile: same size as an avatar, a visible neutral fill and the count centred. */
-  & > .userpics__userpic[data-overflow] [data-testid="userpic"] {
+  & > [data-avatar-stack-item][data-overflow] [data-testid="userpic"] {
     background: var(--color-neutral-emphasis);
     border-color: var(--color-neutral-border);
 
@@ -31,37 +47,37 @@
 .userpics_overlay[data-avatar-stack] {
   gap: 0;
 
-  & > .userpics__userpic + .userpics__userpic {
+  & > [data-avatar-stack-item] + [data-avatar-stack-item] {
     margin-left: calc(-1 * var(--avatar-stack-overlap));
   }
 
-  & > .userpics__userpic {
+  & > [data-avatar-stack-item] {
     transition:
       transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1),
       box-shadow 200ms ease-out;
   }
 
-  & > .userpics__userpic [data-testid="userpic"] {
+  & > [data-avatar-stack-item] [data-testid="userpic"] {
     box-shadow: 0 0 0 2px var(--avatar-stack-ring);
   }
 
   /* Hover or keyboard focus brings an avatar to the front, where its whole face or count shows. */
-  & > .userpics__userpic:hover,
-  & > .userpics__userpic:focus-within {
+  & > [data-avatar-stack-item]:hover,
+  & > [data-avatar-stack-item]:focus-within {
     z-index: 100;
     box-shadow: 0 2px 8px rgba(var(--color-neutral-shadow-raw) / 25%);
   }
 
   /* Every avatar but the first slides right by half the overlap, out from under its neighbour; nothing grows,
      so clipping containers keep it whole. */
-  & > .userpics__userpic + .userpics__userpic:hover,
-  & > .userpics__userpic + .userpics__userpic:focus-within {
+  & > [data-avatar-stack-item] + [data-avatar-stack-item]:hover,
+  & > [data-avatar-stack-item] + [data-avatar-stack-item]:focus-within {
     transform: translateX(calc(var(--avatar-stack-overlap) / 2));
   }
 
   /* Reduced motion: it moves at once instead of sliding. */
   @media (prefers-reduced-motion: reduce) {
-    & > .userpics__userpic {
+    & > [data-avatar-stack-item] {
       transition: none;
     }
   }
@@ -83,35 +99,16 @@
   }
 }
 
+/* The list of everyone is a Select panel: only what sits inside a row, and under the rows, is styled here. */
 .avatar-stack-list {
-  display: flex;
-  flex-direction: column;
   min-width: 15rem;
   max-width: 20rem;
-
-  &__search {
-    padding: var(--spacing-tight) var(--spacing-tight) 0;
-  }
-
-  &__meta {
-    padding: var(--spacing-tighter) var(--spacing-base);
-    text-align: right;
-    color: var(--color-neutral-content-subtle);
-  }
-
-  &__rows {
-    list-style: none;
-    margin: 0;
-    padding: 0 0 var(--spacing-tighter);
-    max-height: 20rem;
-    overflow: auto;
-  }
 
   &__row {
     display: flex;
     align-items: center;
     gap: var(--spacing-tight);
-    padding: var(--spacing-tighter) var(--spacing-base);
+    min-width: 0;
   }
 
   &__name {
@@ -122,7 +119,20 @@
   }
 
   &__more {
-    padding: var(--spacing-tighter) var(--spacing-base);
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-tight);
+    padding: 0 var(--spacing-tight);
     color: var(--color-neutral-content-subtle);
+  }
+
+  &__loading {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--spacing-tight);
+    padding: 0 var(--spacing-tight);
   }
 }

@@ -11,6 +11,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@humansignal/shad/components/ui/popover";
 import clsx from "clsx";
 import React, {
+  cloneElement,
   type ForwardedRef,
   forwardRef,
   type KeyboardEvent,
@@ -295,6 +296,7 @@ const SelectBase = forwardRef(
       onOpen,
       footer,
       listHeader,
+      trigger: customTrigger,
       listMeta,
       listMaxHeight,
       emptyLabel,
@@ -831,52 +833,59 @@ const SelectBase = forwardRef(
         }}
       >
         <PopoverTrigger asChild={true} disabled={disabled}>
-          <button
-            variant="outline"
-            aria-expanded={isOpen}
-            className={cnm(
-              styles.selectTrigger,
-              {
-                [styles.isInline]: isInline,
-                [styles.isOpen]: isOpen,
-                [styles.isDisabled]: disabled,
-                [styles.isInvalid]: invalid || error,
-                [styles.sizeSmaller]: size === "smaller",
-                [styles.sizeSmall]: size === "small",
-              },
-              // Last so documented triggerClassName overrides (e.g. FilterShell value half).
-              triggerClassName,
-            )}
-            type="button"
-            data-testid={
-              props?.dataTestid ??
-              props?.testId ??
-              `select-trigger${props?.name ? `-${props?.name?.replace?.(/\s/g, "-")}` : ""}${value ? `-${value}` : ""}`
-            }
-            ref={triggerRef}
-            data-name={props?.name}
-            data-value={value ?? ""}
-            aria-readonly={readOnly || undefined}
-            aria-invalid={invalid || error || undefined}
-            onBlur={onBlur}
-            {...triggerProps}
-            id={label ? triggerId : triggerProps?.id}
-            aria-describedby={
-              triggerProps?.["aria-describedby"] ?? (label && description ? `${triggerId}-description` : undefined)
-            }
-          >
-            <span className="flex flex-1 text-left gap-2 max-w-full overflow-hidden" data-testid="select-display-value">
-              {renderSelected ? renderSelected?.(selectedOptions, props?.placeholder) : displayValue}
-            </span>
-            <CaretDownIcon
-              weight={controlIconWeight(size)}
+          {customTrigger ? (
+            cloneElement(customTrigger, { ref: triggerRef } as any)
+          ) : (
+            <button
+              variant="outline"
+              aria-expanded={isOpen}
               className={cnm(
-                styles.selectCaret,
-                "shrink-0 text-neutral-content-subtler pointer-events-none transition-transform ease-out duration-150",
-                isOpen && "rotate-180",
+                styles.selectTrigger,
+                {
+                  [styles.isInline]: isInline,
+                  [styles.isOpen]: isOpen,
+                  [styles.isDisabled]: disabled,
+                  [styles.isInvalid]: invalid || error,
+                  [styles.sizeSmaller]: size === "smaller",
+                  [styles.sizeSmall]: size === "small",
+                },
+                // Last so documented triggerClassName overrides (e.g. FilterShell value half).
+                triggerClassName,
               )}
-            />
-          </button>
+              type="button"
+              data-testid={
+                props?.dataTestid ??
+                props?.testId ??
+                `select-trigger${props?.name ? `-${props?.name?.replace?.(/\s/g, "-")}` : ""}${value ? `-${value}` : ""}`
+              }
+              ref={triggerRef}
+              data-name={props?.name}
+              data-value={value ?? ""}
+              aria-readonly={readOnly || undefined}
+              aria-invalid={invalid || error || undefined}
+              onBlur={onBlur}
+              {...triggerProps}
+              id={label ? triggerId : triggerProps?.id}
+              aria-describedby={
+                triggerProps?.["aria-describedby"] ?? (label && description ? `${triggerId}-description` : undefined)
+              }
+            >
+              <span
+                className="flex flex-1 text-left gap-2 max-w-full overflow-hidden"
+                data-testid="select-display-value"
+              >
+                {renderSelected ? renderSelected?.(selectedOptions, props?.placeholder) : displayValue}
+              </span>
+              <CaretDownIcon
+                weight={controlIconWeight(size)}
+                className={cnm(
+                  styles.selectCaret,
+                  "shrink-0 text-neutral-content-subtler pointer-events-none transition-transform ease-out duration-150",
+                  isOpen && "rotate-180",
+                )}
+              />
+            </button>
+          )}
         </PopoverTrigger>
         <PopoverContent
           {...contentProps}

@@ -151,6 +151,26 @@ export const ReadOnlyDisplay: Story = {
 };
 
 /**
+ * `trigger`: another element opens the list in place of the Select button, here a count. With
+ * `readOnly="display"` it is how a +N opens everything behind it (see `AvatarStack` with `overflow="list"`).
+ */
+export const CustomTrigger: Story = {
+  render: () => (
+    <Select
+      readOnly="display"
+      options={[...readOnlySkills] as any[]}
+      trigger={
+        <Button look="outlined" variant="neutral" size="small" aria-label="Show all 5 skills">
+          +5
+        </Button>
+      }
+      listMeta={`${readOnlySkills.length} skills`}
+      contentClassName="min-w-[240px]"
+    />
+  ),
+};
+
+/**
  * One or several options disabled among many, side by side: a disabled row is dimmed and cannot be picked, the
  * rest work as usual.
  */
