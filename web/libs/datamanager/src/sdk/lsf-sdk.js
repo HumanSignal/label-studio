@@ -404,6 +404,10 @@ export class LSFWrapper {
   async setLSFTask(task, annotationID, fromHistory, selectPrediction = false) {
     if (!this.lsf) return;
 
+    // Present the task we were given. Only selectTask() refreshes this.task, and the direct task URL
+    // path (AppStore.setTask) calls this method without it, so the copy can be missing or stale (FIT-3936).
+    if (task) this.task = task;
+
     if (isFF(FF_FIT_1304_STRICT_OVERLAP)) {
       this.dismissOverlapToast();
     }

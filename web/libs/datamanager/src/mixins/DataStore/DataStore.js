@@ -19,6 +19,10 @@ const MixinBase = types
     loadingItems: types.optional(types.array(types.number), []),
     updated: guidGenerator(),
   })
+  .volatile(() => ({
+    // Ids of items added with updateItem() that no fetched page has included (FIT-3936)
+    itemsOutsidePages: new Set(),
+  }))
   .views((self) => ({
     get API() {
       return self.root.API;
@@ -88,6 +92,8 @@ const MixinBase = types
       self.total = total;
 
       newEntity.forEach((n) => {
+        self.itemsOutsidePages.delete(n.id);
+
         const index = self.list.findIndex((i) => i.id === n.id);
 
         if (index >= 0) {
@@ -96,7 +102,22 @@ const MixinBase = types
       });
 
       if (reload) {
-        self.list = [...newEntity];
+        // Keep the selected item when it was loaded outside the fetched pages (a task opened by URL
+        // and added with updateItem()), so `selected` still resolves after the reload (FIT-3936).
+        // A selected item that came from a page is dropped as before, e.g. when an action deleted it.
+        const selectedItem =
+          isDefined(self.selectedId) && self.itemsOutsidePages.has(self.selectedId)
+            ? self.list.find((item) => item.id === self.selectedId)
+            : undefined;
+
+        if (selectedItem) {
+          const selectedIndex = self.list.indexOf(selectedItem);
+
+          self.list.splice(selectedIndex + 1);
+          self.list.splice(0, selectedIndex, ...newEntity);
+        } else {
+          self.list = [...newEntity];
+        }
       } else {
         self.list.push(...newEntity);
       }
@@ -123,6 +144,7 @@ const MixinBase = types
     clear() {
       self.highlighted = undefined;
       self.list = [];
+      self.itemsOutsidePages.clear();
       self.page = 0;
       self.total = 0;
       // FIT-2376: keep Spinner (not EmptyState) while tab switch fetch is in flight
@@ -173,6 +195,7 @@ export const DataStore = (modelName, { listItemType, apiMethod, properties, asso
         } else {
           item = listItemType.create(patch);
           self.list.push(item);
+          self.itemsOutsidePages.add(item.id);
         }
 
         return item;
