@@ -1,4 +1,4 @@
-import { createContext, type FC, type ReactNode, useCallback, useContext, useState } from "react";
+import { createContext, type FC, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
 import * as ToastPrimitive from "@radix-ui/react-toast";
 import styles from "./toast.module.css";
 import clsx from "clsx";
@@ -150,9 +150,12 @@ export const ToastProvider: FC<ToastProviderWithTypes> = ({ swipeDirection = "do
     }
   }, []);
 
+  // Stable across show/dismiss: consumers keep `toast` in hook dependencies (e.g. the app's API error handler).
+  const contextValue = useMemo(() => ({ show, dismiss }), [show, dismiss]);
+
   const toastType = toastMessage?.type ?? type ?? ToastType.info;
   return (
-    <ToastContext.Provider value={{ show, dismiss }}>
+    <ToastContext.Provider value={contextValue}>
       <ToastPrimitive.Provider swipeDirection={swipeDirection} duration={duration} {...props}>
         <Toast
           className={clsx(styles.messageToast, {

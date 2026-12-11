@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useContext } from "react";
 import "@testing-library/jest-dom";
-import { Toast, ToastProvider, ToastType, ToastViewport } from "./toast";
+import { Toast, ToastContext, ToastProvider, ToastType, ToastViewport } from "./toast";
 
 function renderToast(props: Partial<Parameters<typeof Toast>[0]> = {}) {
   return render(
@@ -38,5 +39,36 @@ describe("Toast", () => {
     renderToast({ closeable: false });
 
     expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+  });
+});
+
+describe("ToastProvider", () => {
+  // Consumers put `toast` in hook dependencies (the app's API error handler, and through it `callApi`).
+  // A new context object on every show/dismiss re-runs their effects, e.g. reloading a settings page on save.
+  it("keeps the same context value when a toast is shown and dismissed", () => {
+    const seen: unknown[] = [];
+    const Probe = () => {
+      seen.push(useContext(ToastContext));
+      return null;
+    };
+
+    render(
+      <ToastProvider>
+        <Probe />
+        <ToastViewport />
+      </ToastProvider>,
+    );
+    const initial = seen[seen.length - 1] as { show: (args: { message: string }) => string; dismiss: () => void };
+
+    act(() => {
+      initial.show({ message: "Settings saved successfully" });
+    });
+    expect(screen.getByText("Settings saved successfully")).toBeInTheDocument();
+
+    act(() => {
+      initial.dismiss();
+    });
+
+    expect(seen.every((value) => value === initial)).toBe(true);
   });
 });
