@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render as renderBare, screen, waitFor } from "@testing-library/react";
+import type { ReactElement } from "react";
 
 const mockUseAuth = mock();
 const mockUpdateUser = mock();
@@ -34,7 +35,13 @@ mockModule("@humansignal/ui", () => ({
   useToast: () => mockToast,
 }));
 
+import { ApiContext } from "@humansignal/core";
 import { PersonalInfo } from "./PersonalInfo";
+
+// The form reads the API from its context, as it does in the app.
+const render = (ui: ReactElement) =>
+  renderBare(<ApiContext.Provider value={{ callApi: mock() } as any}>{ui}</ApiContext.Provider>);
+
 import { ProfileDirtyProvider, useDiscardProfileDrafts, useProfileFormsDirty } from "../ProfileDirtyContext";
 
 const DirtyReadout = () => {
@@ -105,6 +112,45 @@ describe("PersonalInfo", () => {
     });
   });
 
+  it("sends only the editable fields, not the read-only e-mail and connected accounts", async () => {
+    setupUser(
+      makeUser({
+        first_name: "Mika",
+        social_accounts: [{ provider: "google", date_joined: "2026-01-12T10:00:00Z" }],
+      }),
+    );
+
+    render(<PersonalInfo />);
+
+    expect(screen.getByLabelText("E-mail")).toHaveValue("mika@example.com");
+    expect(screen.getByLabelText("Connected Account")).toHaveValue("Google");
+    expect(screen.getByLabelText("Connected Since")).toHaveValue("12 Jan 2026");
+
+    fireEvent.change(screen.getByLabelText("Last Name"), { target: { value: "Kim" } });
+    fireEvent.submit(screen.getByRole("button", { name: "Save" }).closest("form") as HTMLFormElement);
+
+    await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledTimes(1));
+    expect(mockUpdateUser).toHaveBeenCalledWith({ first_name: "Mika", last_name: "Kim", phone: "" });
+  });
+
+  it("puts an error the API names on its field, with no toast", async () => {
+    setupUser(makeUser());
+    mockUpdateUser.mockImplementation(async () => ({
+      error: "Bad Request",
+      response: { validation_errors: { phone: ["Enter a valid phone number."] } },
+      $meta: { ok: false, status: 400 },
+    }));
+
+    render(<PersonalInfo />);
+
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "abc" } });
+    fireEvent.submit(screen.getByRole("button", { name: "Save" }).closest("form") as HTMLFormElement);
+
+    expect(await screen.findByText("Enter a valid phone number.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Phone")).toHaveAttribute("aria-invalid", "true");
+    expect(mockToastShow).not.toHaveBeenCalled();
+  });
+
   it("shows under-field errors when required profile fields are missing", async () => {
     setupUser(makeUser());
     setupRequiredFields(["first_name", "last_name", "phone"]);
@@ -114,8 +160,8 @@ describe("PersonalInfo", () => {
     fireEvent.change(screen.getByLabelText(/First Name/), { target: { value: "Mika" } });
     fireEvent.submit(screen.getByRole("button", { name: "Save" }).closest("form") as HTMLFormElement);
 
-    expect(await screen.findByText("Last Name is required.")).toHaveAttribute("role", "alert");
-    expect(screen.getByText("Phone is required.")).toHaveAttribute("role", "alert");
+    expect((await screen.findByText("Last Name is required.")).closest('[role="alert"]')).not.toBeNull();
+    expect(screen.getByText("Phone is required.").closest('[role="alert"]')).not.toBeNull();
     expect(screen.queryByText("First Name is required.")).not.toBeInTheDocument();
     expect(mockToastShow).not.toHaveBeenCalled();
     expect(mockUpdateUser).not.toHaveBeenCalled();
@@ -168,13 +214,17 @@ describe("PersonalInfo", () => {
       expect(badge).not.toHaveAttribute("data-required-missing");
     }
 
-    fireEvent.change(screen.getByLabelText(/Last Name/), { target: { value: "Kim" } });
-    fireEvent.change(screen.getByLabelText(/Phone/), { target: { value: "+1 555 0100" } });
+    // The form validates a changed field again once the save was attempted. The validation is async: act lets it
+    // finish and commit without waiting on timers.
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText(/Last Name/), { target: { value: "Kim" } });
+      fireEvent.change(screen.getByLabelText(/Phone/), { target: { value: "+1 555 0100" } });
+    });
 
-    expect(screen.getByLabelText(/Last Name/)).not.toHaveAttribute("aria-invalid");
-    expect(screen.getByLabelText(/Phone/)).not.toHaveAttribute("aria-invalid");
     expect(screen.queryByText("Last Name is required.")).not.toBeInTheDocument();
     expect(screen.queryByText("Phone is required.")).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Last Name/)).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByLabelText(/Phone/)).not.toHaveAttribute("aria-invalid");
   });
 
   describe("unsaved changes", () => {

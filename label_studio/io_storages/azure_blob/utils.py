@@ -2,6 +2,7 @@ import fnmatch
 import logging
 import re
 import types
+from urllib.parse import quote
 
 from azure.storage.blob import BlobServiceClient
 from core.utils.params import get_env
@@ -17,6 +18,25 @@ AZURE_ACCOUNT_URL_RE = re.compile(
     r'https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9-]+)*'
     r'\.blob\.core\.(windows\.net|usgovcloudapi\.net|chinacloudapi\.cn)/?'
 )
+
+
+def parse_azure_uri(uri: str) -> tuple[str, str]:
+    """Split `<scheme>://<container>/<blob name>` into container and blob name.
+
+    Not urlparse: a blob name may contain '?' or '#', which urlparse would cut off as query or fragment.
+    """
+    container, _, blob_name = uri.split('://', 1)[1].partition('/')
+    return container, blob_name.lstrip('/')
+
+
+def quote_blob_name(blob_name: str) -> str:
+    """Percent-encode a blob name for the path of a blob URL.
+
+    Azure decodes the request path before checking a SAS signature, so a name like `a%20b.pdf`
+    must travel as `a%2520b.pdf` while the SAS is signed for the raw name. Same encoding as the
+    Azure SDK's own blob URLs.
+    """
+    return quote(blob_name, safe='/~')
 
 
 def validate_azure_account_name(account_name):

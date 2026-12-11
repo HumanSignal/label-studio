@@ -23,6 +23,8 @@ def _lso_should_attempt_gt_first(user: User, project: Project) -> bool:
 
 
 get_tasks_agreement_queryset = load_func(settings.GET_TASKS_AGREEMENT_QUERYSET)
+# Enterprise: the rule for projects whose Low Agreement Resolution triggers from dimension scores
+low_agreement_by_dimension = load_func(settings.LOW_AGREEMENT_BY_DIMENSION)
 should_attempt_ground_truth_first = (
     load_func(settings.SHOULD_ATTEMPT_GROUND_TRUTH_FIRST) or _lso_should_attempt_gt_first
 )
@@ -87,6 +89,21 @@ def _get_first_unlocked(tasks_query: QuerySet[Task], user) -> Union[Task, None]:
 
         except Task.DoesNotExist:
             logger.debug('Task with id {} locked'.format(task_id))
+
+
+DM_QUEUE_SCAN_BATCH_SIZE = 100
+
+
+def _get_first_unlocked_in_batches(tasks_query: QuerySet[Task], user) -> Union[Task, None]:
+    # Same as _get_first_unlocked, but reads the ordered ids in batches: a Data Manager tab can hold
+    # many tasks, and usually one of the first few is free
+    offset = 0
+    while True:
+        batch = tasks_query[offset : offset + DM_QUEUE_SCAN_BATCH_SIZE]
+        task = _get_first_unlocked(batch, user)
+        if task is not None or not batch.exists():
+            return task
+        offset += DM_QUEUE_SCAN_BATCH_SIZE
 
 
 def _try_onboarding_ground_truth(tasks: QuerySet[Task], project: Project, user: User) -> Union[Task, None]:
@@ -218,21 +235,23 @@ def get_not_solved_tasks_qs(
     if not assigned_flag:
         # low agreement strategy for auto-assigned annotators:
         # Include tasks that have been completed if their agreement is not at threshold
-        lse_project = getattr(project, 'lse_project', None)
-        if (
-            lse_project
-            and lse_project.agreement_threshold is not None
-            and get_tasks_agreement_queryset
-            and user.is_project_annotator(project)
-        ):
+        if is_low_agreement_resolution_active(project, user, assigned_flag):
+            lse_project = project.lse_project
             qs = annotate_current_overlap(get_tasks_agreement_queryset(not_solved_tasks))
-
-            low_agreement_pred = Q(_agreement__lt=lse_project.agreement_threshold, is_labeled=True) | Q(
-                is_labeled=False
-            )
             capacity_pred = Q(
                 current_overlap__lt=F('overlap') + (lse_project.max_additional_annotators_assignable or 0)
             )
+
+            dimension_rule = low_agreement_by_dimension(project) if low_agreement_by_dimension else None
+            if dimension_rule:
+                # Low tasks are those with a candidate row, and only the fresh ones among the lowest are served
+                qs = dimension_rule.annotate_score(qs)
+                fresh_task_ids = dimension_rule.fresh_candidate_task_ids(qs.filter(capacity_pred), project)
+                low_agreement_pred = Q(pk__in=fresh_task_ids) | Q(is_labeled=False)
+            else:
+                low_agreement_pred = Q(_agreement__lt=lse_project.agreement_threshold, is_labeled=True) | Q(
+                    is_labeled=False
+                )
 
             if include_gt:
                 qs = _annotate_has_ground_truths(qs)
@@ -241,7 +260,9 @@ def get_not_solved_tasks_qs(
             else:
                 not_solved_tasks = qs.filter(low_agreement_pred & capacity_pred)
 
-            prioritized_on_agreement, not_solved_tasks = _prioritize_low_agreement_tasks(not_solved_tasks, lse_project)
+            prioritized_on_agreement, not_solved_tasks = _prioritize_low_agreement_tasks(
+                not_solved_tasks, lse_project, dimension_rule
+            )
 
         # otherwise, filtering out completed tasks is sufficient
         else:
@@ -256,7 +277,7 @@ def get_not_solved_tasks_qs(
         # show tasks with overlap > 1 first (unless tasks are already prioritized on agreement)
         if project.show_overlap_first and not prioritized_on_agreement:
             # don't output anything - just filter tasks with overlap
-            logger.debug(f'User={user} tries overlap first from prepared tasks')
+            logger.debug(f'User={user.id} tries overlap first from prepared tasks')
             _, not_solved_tasks = _try_tasks_with_overlap(not_solved_tasks)
             queue_info += (' & ' if queue_info else '') + 'Show overlap first'
 
@@ -295,9 +316,15 @@ def get_not_solved_tasks_qs(
     return not_solved_tasks, user_solved_tasks_array, queue_info, prioritized_on_agreement
 
 
-def _prioritize_low_agreement_tasks(tasks, lse_project):
+def _prioritize_low_agreement_tasks(tasks, lse_project, dimension_rule=None):
     # if there are any tasks with agreement below the threshold which are labeled, prioritize them over the rest
     # and return all tasks to be considered for sampling in order by least agreement
+    if dimension_rule:
+        # tasks keep only the fresh candidates; order by the candidate's lowest dimension score
+        if tasks.filter(_low_agreement_score__isnull=False, is_labeled=True).exists():
+            return True, tasks.order_by('-is_labeled', '_low_agreement_score')
+        return False, tasks
+
     prioritized_low_agreement = tasks.filter(_agreement__lt=lse_project.agreement_threshold, is_labeled=True)
 
     if prioritized_low_agreement.exists():
@@ -319,7 +346,7 @@ def get_next_task_without_dm_queue(
 
     # Manually assigned tasks
     if assigned_flag:
-        logger.debug(f'User={user} try to get task from assigned')
+        logger.debug(f'User={user.id} try to get task from assigned')
         next_task = not_solved_tasks.first()
         use_task_lock = False
         queue_info += (' & ' if queue_info else '') + 'Manually assigned queue'
@@ -328,20 +355,20 @@ def get_next_task_without_dm_queue(
     if not next_task:
         next_task = Task.get_locked_by(user, tasks=not_solved_tasks)
         if next_task:
-            logger.debug(f'User={user} got already locked for them {next_task}')
+            logger.debug(f'User={user.id} got already locked for them {next_task}')
             use_task_lock = False
             queue_info += (' & ' if queue_info else '') + 'Task lock'
 
     # Ground truth: attempt to label ground truth tasks in onboarding window
     if not next_task:
-        logger.debug(f'User={user} tries ground truth from prepared tasks')
+        logger.debug(f'User={user.id} tries ground truth from prepared tasks')
         next_task = _try_onboarding_ground_truth(not_solved_tasks, project, user)
         if next_task:
             queue_info += (' & ' if queue_info else '') + 'Onboarding ground truth queue'
 
     # Low agreement strategy: reassign this annotator to low agreement tasks
     if not next_task and prioritized_low_agreement:
-        logger.debug(f'User={user} tries low agreement from prepared tasks')
+        logger.debug(f'User={user.id} tries low agreement from prepared tasks')
         next_task = _get_first_unlocked(not_solved_tasks, user)
         if next_task:
             queue_info += (' & ' if queue_info else '') + 'Low agreement queue'
@@ -349,12 +376,50 @@ def get_next_task_without_dm_queue(
     # Breadth first: label in-progress tasks first;
     if not next_task and project.maximum_annotations > 1:
         # if there are already labeled tasks, but task.overlap still < project.maximum_annotations, randomly sampling from them
-        logger.debug(f'User={user} tries depth first from prepared tasks')
+        logger.debug(f'User={user.id} tries depth first from prepared tasks')
         next_task = _try_breadth_first(not_solved_tasks, user, project)
         if next_task:
             queue_info += (' & ' if queue_info else '') + 'Breadth first queue'
 
     return next_task, use_task_lock, queue_info
+
+
+def is_low_agreement_resolution_active(project: Project, user: User, assigned_flag: Union[bool, None]) -> bool:
+    """Whether Low Agreement Resolution hands labeled tasks below the agreement threshold to this user."""
+    if assigned_flag:
+        return False
+    lse_project = getattr(project, 'lse_project', None)
+    return bool(
+        lse_project
+        and lse_project.agreement_threshold is not None
+        and get_tasks_agreement_queryset
+        and user.is_project_annotator(project)
+        # Once the project used up its extra annotations, it behaves as if it had no agreement threshold
+        and not lse_project.extra_annotations_cap_reached()
+    )
+
+
+def _low_agreement_requeue_q(
+    project: Project, user: User, assigned_flag: Union[bool, None], requeued: QuerySet
+) -> Optional[Q]:
+    """Match the user's postponed or skipped tasks that are labeled and still below the agreement threshold.
+
+    Room for another annotator is left to ``Task.has_lock`` at hand-out. With no extra annotators a labeled
+    task has no room, and ``has_lock`` can't handle a null maximum, so those tasks stay out.
+    """
+    if not is_low_agreement_resolution_active(project, user, assigned_flag):
+        return None
+    lse_project = project.lse_project
+    if not lse_project.max_additional_annotators_assignable:
+        return None
+    # A skip stays after its annotator submits the task later: don't hand them the task a second time.
+    submitted = user.annotations.filter(project=project, was_cancelled=False).values('task_id')
+    low_agreement_tasks = (
+        get_tasks_agreement_queryset(Task.objects.filter(pk__in=requeued.values('task_id')), annotate=['_agreement'])
+        .filter(is_labeled=True, _agreement__lt=lse_project.agreement_threshold)
+        .exclude(pk__in=submitted)
+    )
+    return Q(task__in=low_agreement_tasks.values('pk'))
 
 
 def _eligible_unfinished_or_gt_q(*, include_gt: bool) -> Q:
@@ -373,9 +438,12 @@ def _eligible_unfinished_or_gt_q(*, include_gt: bool) -> Q:
 def skipped_queue(next_task, prepared_tasks, project, user, assigned_flag, queue_info):
     if not next_task and project.skip_queue == project.SkipQueue.REQUEUE_FOR_ME:
         include_gt = is_user_in_gt_evaluation_window(user, project)
-        q = Q(project=project, task__isnull=False, was_cancelled=True) & _eligible_unfinished_or_gt_q(
-            include_gt=include_gt
-        )
+        skipped = Q(project=project, task__isnull=False, was_cancelled=True)
+        eligible = _eligible_unfinished_or_gt_q(include_gt=include_gt)
+        low_agreement = _low_agreement_requeue_q(project, user, assigned_flag, user.annotations.filter(skipped))
+        if low_agreement is not None:
+            eligible |= low_agreement
+        q = skipped & eligible
         skipped_tasks = user.annotations.filter(q).order_by('updated_at').values_list('task__pk', flat=True).distinct()
         if skipped_tasks.exists():
             preserved_order = Case(*[When(pk=pk, then=pos) for pos, pk in enumerate(skipped_tasks)])
@@ -397,9 +465,12 @@ def skipped_queue(next_task, prepared_tasks, project, user, assigned_flag, queue
 def postponed_queue(next_task, prepared_tasks, project, user, assigned_flag, queue_info):
     if not next_task:
         include_gt = is_user_in_gt_evaluation_window(user, project)
-        q = Q(task__project=project, task__isnull=False, was_postponed=True) & _eligible_unfinished_or_gt_q(
-            include_gt=include_gt
-        )
+        postponed = Q(task__project=project, task__isnull=False, was_postponed=True)
+        eligible = _eligible_unfinished_or_gt_q(include_gt=include_gt)
+        low_agreement = _low_agreement_requeue_q(project, user, assigned_flag, user.drafts.filter(postponed))
+        if low_agreement is not None:
+            eligible |= low_agreement
+        q = postponed & eligible
         postponed_tasks = user.drafts.filter(q).order_by('updated_at').values_list('task__pk', flat=True).distinct()
         if postponed_tasks.exists():
             preserved_order = Case(*[When(pk=pk, then=pos) for pos, pk in enumerate(postponed_tasks)])
@@ -430,19 +501,19 @@ def get_task_from_qs_with_sampling(
 ) -> Tuple[Union[Task, None], str]:
     next_task = None
     if project.sampling == project.SEQUENCE:
-        logger.debug(f'User={user} tries sequence sampling from prepared tasks')
+        logger.debug(f'User={user.id} tries sequence sampling from prepared tasks')
         next_task = _get_first_unlocked(not_solved_tasks, user)
         if next_task:
             queue_info += (' & ' if queue_info else '') + 'Sequence queue'
 
     elif project.sampling == project.UNCERTAINTY:
-        logger.debug(f'User={user} tries uncertainty sampling from prepared tasks')
+        logger.debug(f'User={user.id} tries uncertainty sampling from prepared tasks')
         next_task = _try_uncertainty_sampling(not_solved_tasks, project, user_solved_tasks_array, user, prepared_tasks)
         if next_task:
             queue_info += (' & ' if queue_info else '') + 'Active learning or random queue'
 
     elif project.sampling == project.UNIFORM:
-        logger.debug(f'User={user} tries random sampling from prepared tasks')
+        logger.debug(f'User={user.id} tries random sampling from prepared tasks')
         next_task = _get_random_unlocked(not_solved_tasks, user)
         if next_task:
             queue_info += (' & ' if queue_info else '') + 'Uniform random queue'
@@ -457,7 +528,7 @@ def get_next_task(
     dm_queue: Union[bool, None],
     assigned_flag: Union[bool, None] = None,
 ) -> Tuple[Union[Task, None], str]:
-    logger.debug(f'get_next_task called. user: {user}, project: {project}, dm_queue: {dm_queue}')
+    logger.debug(f'get_next_task called. user: {user.id}, project: {project}, dm_queue: {dm_queue}')
 
     with conditional_atomic(predicate=db_is_not_sqlite):
         next_task = None
@@ -477,7 +548,7 @@ def get_next_task(
             # show tasks with overlap > 1 first
             if not next_task and project.show_overlap_first:
                 # don't output anything - just filter tasks with overlap
-                logger.debug(f'User={user} tries overlap first from prepared tasks')
+                logger.debug(f'User={user.id} tries overlap first from prepared tasks')
                 _, tasks_with_overlap = _try_tasks_with_overlap(not_solved_tasks)
                 queue_info += (' & ' if queue_info else '') + 'Show overlap first'
                 next_task, queue_info = get_task_from_qs_with_sampling(
@@ -487,8 +558,13 @@ def get_next_task(
         if not next_task:
             if dm_queue:
                 queue_info += (' & ' if queue_info else '') + 'Data manager queue'
-                logger.debug(f'User={user} tries sequence sampling from prepared tasks')
-                next_task = not_solved_tasks.first()
+                logger.debug(f'User={user.id} tries sequence sampling from prepared tasks')
+                if assigned_flag:
+                    # locks don't apply to manually assigned tasks (see skipped_queue)
+                    next_task = not_solved_tasks.first()
+                else:
+                    # keep the tab's order, but skip tasks other users have reserved
+                    next_task = _get_first_unlocked_in_batches(not_solved_tasks, user)
 
             else:
                 next_task, queue_info = get_task_from_qs_with_sampling(

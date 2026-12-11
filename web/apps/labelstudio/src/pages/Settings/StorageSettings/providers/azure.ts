@@ -69,11 +69,10 @@ export const azureProvider: ProviderConfig = {
     },
   ],
   layout: [
-    { fields: ["container"] },
-    { fields: ["prefix"] },
-    { fields: ["account_name"] },
-    { fields: ["account_key"] },
-    { fields: ["presign", "presign_ttl"] },
+    { fields: ["container"], group: "Location" },
+    { fields: ["prefix"], group: "Location" },
+    { fields: ["account_name", "account_key"], group: "Credentials" },
+    { fields: ["presign", "presign_ttl"], spans: [8, 4], group: "File access" },
   ],
 };
 

@@ -18,29 +18,31 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.event.pull_request.head.ref || github.ref }}
   cancel-in-progress: true
 
+# Least privilege by default; jobs that need more elevate explicitly.
+# Fork PRs always get a read-only token and no secrets regardless of this block.
+permissions:
+  contents: read
+  pull-requests: read
+
 env:
   RELEASE_BRANCH_PREFIX: "ls-release/"
 
 jobs:
   changed_files:
     name: "Changed files"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     outputs:
       src: ${{ steps.changes.outputs.src }}
       frontend: ${{ steps.changes.outputs.frontend }}
       docker: ${{ steps.changes.outputs.docker }}
-      migrations: ${{ steps.changes.outputs.migrations }}
-      commit-message: ${{ steps.commit-details.outputs.commit-message }}
-      membership: ${{ steps.check-membership.outputs.membership }}
-    timeout-minutes: 25
+    timeout-minutes: 10
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Checkout
         if: github.event_name == 'push'
         uses: actions/checkout@v7
         with:
           ref: ${{ github.ref }}
+          persist-credentials: false
 
       - uses: dorny/paths-filter@v4
         id: changes
@@ -52,8 +54,8 @@ jobs:
               - 'pyproject.toml'
               - 'scripts/*.py'
               - '.github/workflows/bandit.yml'
+              - '.github/workflows/ruff.yml'
               - '.github/workflows/tests.yml'
-              - '.github/workflows/test_conda.yml'
               - '.github/workflows/test_migrations.yml'
             frontend:
               - 'web/**'
@@ -68,47 +70,11 @@ jobs:
               - 'pyproject.toml'
               - '.github/workflows/cicd_pipeline.yml'
               - '.github/workflows/docker-build.yml'
-            migrations:
-              - 'label_studio/*/migrations/**'
 
-      - uses: actions/github-script@v8
-        id: commit-details
-        with:
-          script: |
-            const { repo, owner } = context.repo;
-            const { data: commit } = await github.rest.repos.getCommit({
-                owner,
-                repo,
-                ref: '${{ github.event.pull_request.head.sha || github.event.after }}'
-            });
-            console.log(`Last commit message is "${commit.commit.message}"`)
-            core.setOutput("commit-message", commit.commit.message);
-
-      - name: Check user's membership
-        uses: actions/github-script@v8
-        id: check-membership
-        env:
-          ACTOR: ${{ github.actor }}
-        with:
-          github-token: ${{ secrets.GIT_PAT }}
-          script: |
-            const { repo, owner } = context.repo;
-            const actor = process.env.ACTOR;
-            if (actor === 'cursor[bot]' || actor === 'claude[bot]') {
-              console.log(`Bypassing membership check for ${actor} GitHub App`);
-              core.setOutput("membership", "active");
-              return;
-            }
-            const { data: membership } = await github.rest.orgs.getMembershipForUser({
-              org: owner,
-              username: actor,
-            });
-            core.setOutput("membership", membership.state);
-
-  gitleaks:
+  trufflehog:
     name: "Linter"
     if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/gitleaks.yml
+    uses: ./.github/workflows/trufflehog.yml
     with:
       head_sha: ${{ github.sha }}
       base_sha: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -140,22 +106,6 @@ jobs:
     with:
       head_sha: ${{ github.event.pull_request.head.sha || github.event.after }}
 
-  build-frontend-docs:
-    name: "Build"
-    needs:
-      - changed_files
-    if: |
-      github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.fork == false &&
-      needs.changed_files.outputs.frontend == 'true' &&
-      !startsWith(needs.changed_files.outputs.commit-message, 'ci: Build tag docs')
-    permissions:
-      contents: write
-    uses: ./.github/workflows/create-tag-docs.yml
-    with:
-      ref: ${{ github.event.pull_request.head.ref || github.ref }}
-    secrets: inherit
-
   build-docker:
     name: "Build"
     needs:
@@ -178,7 +128,6 @@ jobs:
     uses: ./.github/workflows/tests.yml
     with:
       head_sha: ${{ github.event.pull_request.head.sha || github.event.after }}
-    secrets: inherit
 
   migrations:
     name: "Tests"
@@ -188,47 +137,19 @@ jobs:
     uses: ./.github/workflows/test_migrations.yml
     with:
       head_sha: ${{ github.event.pull_request.head.sha || github.event.after }}
-    secrets: inherit
-
-  cursor-review:
-    name: "Tests"
-    needs:
-      - changed_files
-    if: needs.changed_files.outputs.migrations == 'true' && github.event_name == 'pull_request' && needs.changed_files.outputs.membership == 'active'
-    uses: ./.github/workflows/cursor-review.yml
-    with:
-      head_sha: ${{ github.event.pull_request.head.sha }}
-      base_sha: ${{ github.event.pull_request.base.sha }}
-      pr_number: ${{ github.event.pull_request.number }}
-    permissions:
-      contents: read
-      pull-requests: write
-    secrets: inherit
-
-  conda-test:
-    name: "Tests"
-    needs:
-      - changed_files
-    if: needs.changed_files.outputs.src == 'true'
-    uses: ./.github/workflows/test_conda.yml
-    with:
-      head_sha: ${{ github.event.pull_request.head.sha || github.event.after }}
-    secrets: inherit
 
   draft-release:
     name: "Draft Release"
     if: |
       github.event_name == 'push' &&
       startsWith(github.ref_name, 'ls-release/')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     permissions:
       contents: write
     outputs:
       id: ${{ steps.update-draft-release.outputs.id }}
       rc-version: ${{ steps.create-draft-release.outputs.rc-version }}
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -242,9 +163,10 @@ jobs:
           token: ${{ secrets.GIT_PAT }}
           repository: HumanSignal/actions-hub
           path: ./.github/actions-hub
+          persist-credentials: false
 
       - name: Create release draft
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         id: create-draft-release
         env:
           TARGET_COMMITISH: "${{ github.ref_name }}"
@@ -404,10 +326,13 @@ jobs:
           helm_chart_path: "heartex/label-studio/Chart.yaml"
 
       - name: Update Draft Release
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         id: update-draft-release
         env:
           CHANGELOG: "${{ steps.changelog.outputs.changelog }}"
+          RELEASE_ID: ${{ steps.create-draft-release.outputs.id }}
+          TAG_NAME: ${{ steps.create-draft-release.outputs.tag_name }}
+          TARGET_COMMITISH: ${{ github.ref_name }}
         with:
           github-token: ${{ secrets.GIT_PAT }}
           script: |
@@ -416,12 +341,12 @@ jobs:
             const { data: release } = await github.rest.repos.updateRelease({
                 owner,
                 repo,
-                release_id: '${{ steps.create-draft-release.outputs.id }}',
+                release_id: process.env.RELEASE_ID,
                 draft: true,
                 prerelease: false,
-                name: '${{ steps.create-draft-release.outputs.tag_name }}',
-                tag_name: '${{ steps.create-draft-release.outputs.tag_name }}',
-                target_commitish: '${{ github.ref_name }}',
+                name: process.env.TAG_NAME,
+                tag_name: process.env.TAG_NAME,
+                target_commitish: process.env.TARGET_COMMITISH,
                 body: changelog
             });
             console.log(`Draft release is updated: ${release.html_url}`)
@@ -453,7 +378,6 @@ jobs:
     uses: ./.github/workflows/tests-yarn-unit.yml
     with:
       head_sha: ${{ github.event.pull_request.head.sha || github.event.after }}
-    secrets: inherit
 
   tests-yarn-lsf:
     name: "Tests"
@@ -463,13 +387,14 @@ jobs:
     uses: ./.github/workflows/tests-yarn-lsf.yml
     with:
       head_sha: ${{ github.event.pull_request.head.sha || github.event.after }}
-    secrets: inherit
 
   check_gate:
     name: "Ready to merge"
     if: always()
     needs:
-      - gitleaks
+      # changed_files must succeed: if it fails every check below is skipped and would pass as "allowed skip"
+      - changed_files
+      - trufflehog
       - bandit
       - ruff
       - biome
@@ -478,34 +403,10 @@ jobs:
       - build-docker
       - tests-yarn-unit
       - tests-yarn-lsf
-      - cursor-review
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
       - name: Decide whether the needed jobs succeeded or failed
         uses: re-actors/alls-green@release/v1
         with:
-          allowed-skips: gitleaks, bandit, ruff, biome, pytest, migrations, conda-test, build-docker, tests-yarn-unit, tests-yarn-lsf, cursor-review
-          allowed-failures: |
-            [
-              "gitleaks",
-              "cursor-review",
-            ]
+          allowed-skips: trufflehog, bandit, ruff, biome, pytest, migrations, build-docker, tests-yarn-unit, tests-yarn-lsf
           jobs: ${{ toJSON(needs) }}
-
-  dependabot-auto-merge:
-    name: "Auto Merge dependabot PR"
-    if: |
-      always() &&
-      needs.check_gate.result == 'success' &&
-      github.event_name == 'pull_request' &&
-      github.event.pull_request.user.login == 'dependabot[bot]' &&
-      ( startsWith(github.head_ref, 'dependabot/npm_and_yarn/') || startsWith(github.head_ref, 'dependabot/pip/') )
-    runs-on: ubuntu-latest
-    needs:
-      - check_gate
-    steps:
-      - name: Enable auto-merge for Dependabot PRs
-        run: gh pr merge --admin --squash "${PR_URL}"
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GITHUB_TOKEN: ${{ secrets.GIT_PAT }}

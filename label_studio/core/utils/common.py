@@ -89,16 +89,28 @@ def custom_exception_handler(exc, context):
     """
     exception_id = uuid.uuid4()
 
-    sentry_skip = False
-    if (isinstance(exc, APIException) and exc.status_code < 500) or isinstance(exc, TooManyFilesSent):
-        # Skipping Sentry for non-500 unhandled exceptions
-        sentry_skip = True
+    client_error = (isinstance(exc, APIException) and exc.status_code < 500) or isinstance(exc, TooManyFilesSent)
+    # Skipping Sentry for non-500 unhandled exceptions
+    sentry_skip = client_error
 
-    logger.error(
-        '{} {}'.format(exception_id, exc),
-        exc_info=True,
-        extra={'sentry_skip': sentry_skip, 'exception_id': exception_id},
-    )
+    if client_error:
+        # The client gets the message in the response. It often echoes request input (an invited address, the
+        # caller's own email), so the log line names the error without it: no personal data in logs.
+        view = context.get('view') if context else None
+        logger.error(
+            '%s %s status=%s view=%s',
+            exception_id,
+            type(exc).__name__,
+            getattr(exc, 'status_code', status.HTTP_400_BAD_REQUEST),
+            type(view).__name__ if view is not None else None,
+            extra={'sentry_skip': sentry_skip, 'exception_id': exception_id},
+        )
+    else:
+        logger.error(
+            '{} {}'.format(exception_id, exc),
+            exc_info=True,
+            extra={'sentry_skip': sentry_skip, 'exception_id': exception_id},
+        )
 
     exc = _override_exceptions(exc)
 

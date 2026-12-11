@@ -1,6 +1,7 @@
 from logging import getLogger
 from typing import TYPE_CHECKING
 
+from django.db import connection, transaction
 from django.db.models import QuerySet
 from tasks.models import AnnotationDraft, Task
 
@@ -101,7 +102,19 @@ def recalculate_created_annotations_and_labels_from_scratch(
 
     summary.created_labels, summary.created_annotations = {}, {}
     summary.created_labels_drafts = {}
-    summary.save(update_fields=['created_annotations', 'created_labels', 'created_labels_drafts'])
+    if connection.vendor == 'postgresql':
+        from projects.functions.summary_delta import discard_pending_deltas
+
+        with transaction.atomic():
+            summary.save(update_fields=['created_annotations', 'created_labels', 'created_labels_drafts'])
+            transaction.on_commit(
+                lambda: discard_pending_deltas(
+                    project.id, ('created_annotations', 'created_labels', 'created_labels_drafts')
+                ),
+                robust=True,
+            )
+    else:
+        summary.save(update_fields=['created_annotations', 'created_labels', 'created_labels_drafts'])
 
     summary.update_created_annotations_and_labels(project.annotations.all())
 

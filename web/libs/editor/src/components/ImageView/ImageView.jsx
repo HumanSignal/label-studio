@@ -1458,6 +1458,8 @@ const CursorLayer = observer(({ item, tool }) => {
       const { x: deltaX, y: deltaY } = stage.position();
       const { x: scaleX, y: scaleY } = stage.scale();
       setCursorPosition([(x - deltaX) / scaleX, (y - deltaY) / scaleY]);
+      // A remount (e.g. switching tools by hotkey) gets no mouseenter while the pointer stays over the stage
+      setVisible(true);
     };
     const onMouseEnter = () => {
       setVisible(true);

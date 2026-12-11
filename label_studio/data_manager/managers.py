@@ -3,7 +3,7 @@
 import logging
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from functools import reduce
 from typing import ClassVar
@@ -232,7 +232,15 @@ operators = {
 
 KNOWN_FILTER_VALUE_TYPES = {
     'reviewed': 'bool',
+    'id': 'int',
+    'created_at': 'datetime',
+    'updated_at': 'datetime',
 }
+
+
+class UnknownFilterFieldError(ValidationError):
+    """A Data Manager filter names a field the task queryset cannot resolve (FIT-3897)."""
+
 
 # Fields supported by the public `in_list` / `not_in_list` operators (BROS-1203 / FIT-2416).
 # `data__*` keys are accepted via _is_supported_in_list_field.
@@ -244,6 +252,39 @@ SUPPORTED_IN_LIST_FIELDS = {
     'total_predictions',
     'cancelled_annotations',
 }
+
+
+class DataKeyAsDatetime(Func):
+    """Value of a task.data key as a datetime, NULL when it is not an ISO date or timestamp."""
+
+    output_field = DateTimeField()
+
+    def __init__(self, key):
+        super().__init__(KeyTextTransform(key, 'data'))
+        self.key = key
+
+    def as_sql(self, compiler, connection, **extra_context):
+        return compiler.compile(Cast(self.source_expressions[0], output_field=DateTimeField()))
+
+    def as_sqlite(self, compiler, connection, **extra_context):
+        # SQLite date functions accept times, Julian day numbers and roll 2024-02-30 over, so check the ISO date first
+        value_sql, value_params = compiler.compile(self.source_expressions[0])
+        sql = (
+            f"CASE WHEN {value_sql} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'"
+            f' AND date(substr({value_sql}, 1, 10)) = substr({value_sql}, 1, 10)'
+            f' THEN datetime({value_sql}) END'
+        )
+        return sql, (*value_params,) * 4
+
+    def as_postgresql(self, compiler, connection, **extra_context):
+        # A plain cast fails the whole query on the first unparseable value; silent jsonpath datetime() yields NULL
+        data_sql, data_params = compiler.compile(self.source_expressions[0].lhs)
+        path = (
+            f'$.{json.dumps(self.key, escape_forward_slashes=False)}.datetime()'
+            ' ? (@.type() == "date" || @.type() starts with "timestamp")'
+        )
+        sql = f"(jsonb_path_query_first({data_sql}, %s::jsonpath, '{{}}', true) #>> '{{}}')::timestamptz"
+        return sql, (*data_params, path)
 
 
 def get_fields_for_filter_ordering(prepare_params):
@@ -262,6 +303,64 @@ def get_fields_for_filter_ordering(prepare_params):
             filter_field_name = _filter.filter.replace('filter:tasks:', '')
             result.append(filter_field_name)
     return result
+
+
+RESULT_FILTER_OPERATORS = (
+    Operator.EQUAL,
+    Operator.NOT_EQUAL,
+    Operator.CONTAINS,
+    Operator.NOT_CONTAINS,
+    Operator.EMPTY,
+)
+
+
+def result_filters_use_exists(filters):
+    """Whether the Data Manager filter pass evaluates ``annotations_results`` filters as EXISTS.
+
+    Not when they are ORed with other filters: Postgres runs a correlated EXISTS under OR once per
+    joined row, and other filters (e.g. ``annotators``) join annotations, so it would run per pair of
+    a task's annotations. There the aggregate and the join-based lookups stay.
+    """
+    return bool(filters) and (filters.conjunction == ConjunctionEnum.AND or len(filters.items) == 1)
+
+
+def _is_results_empty_filter(item):
+    if item.operator != Operator.EMPTY:
+        return False
+    try:
+        return cast_bool_from_str(item.value) is True
+    except ValueError:
+        return True
+
+
+def get_fields_for_filter_pass(prepare_params):
+    """Fields to annotate on the filter/ordering pass.
+
+    ``annotations_results`` aggregates every annotation of every task, but ``add_result_filter`` filters
+    it with subqueries for these operators, so the aggregate is only needed when ordering by it.
+    A filter with child filters keeps it: with the aggregate's join in place, Django correlates the
+    ``[]`` check of the join-based "not empty" lookup to the task rather than to the joined annotation.
+    So do filters that ``result_filters_use_exists`` keeps on the join-based lookups, and "results are
+    empty", which ``add_result_filter`` keeps on the join: its EXISTS form ORs two correlated
+    subqueries, which Postgres probes per task, slower than the join on large projects.
+    """
+    fields = get_fields_for_filter_ordering(prepare_params)
+    if 'annotations_results' not in fields or not prepare_params.filters:
+        return fields
+    ordering_field = fields[0] if prepare_params.ordering else None
+    result_filters = [
+        item
+        for item in prepare_params.filters.items
+        if item.filter.replace('filter:tasks:', '') == 'annotations_results'
+    ]
+    if (
+        ordering_field == 'annotations_results'
+        or not result_filters_use_exists(prepare_params.filters)
+        or not all(item.operator in RESULT_FILTER_OPERATORS and not item.child_filters for item in result_filters)
+        or any(_is_results_empty_filter(item) for item in result_filters)
+    ):
+        return fields
+    return [field for field in fields if field != 'annotations_results']
 
 
 def is_agreement_related_field(field_name):
@@ -356,8 +455,8 @@ def _set_prefilter_task_ids_for_agreement(request, queryset, prepare_params, pro
 
     narrowed_filters = Filters(conjunction=filters.conjunction, items=narrowed_items)
     try:
-        narrowed_queryset = apply_filters(queryset, narrowed_filters, project, request)
-    except FieldError:
+        narrowed_queryset = apply_filters(queryset, narrowed_filters, project, request, exists_result_filters=True)
+    except (FieldError, UnknownFilterFieldError):
         # Fail open: prefilter is an optimization only, the main filtered query still runs later.
         logger.warning('DM agreement prefilter skipped due to unresolved filter field', exc_info=True)
         return
@@ -538,6 +637,11 @@ def apply_ordering(queryset, ordering, project, request, view_data=None):
     return queryset
 
 
+def parse_filter_datetime(value: str) -> datetime:
+    """Parse a Datetime filter value. DATETIME_FORMAT ends with a literal Z, so the value is UTC."""
+    return datetime.strptime(value, DATETIME_FORMAT).replace(tzinfo=timezone.utc)
+
+
 def cast_value(_filter):
     # range (is between)
     if hasattr(_filter.value, 'max'):
@@ -546,8 +650,8 @@ def cast_value(_filter):
             _filter.value.max = float(_filter.value.max)
         elif _filter.type == 'Datetime':
             try:
-                _filter.value.min = datetime.strptime(_filter.value.min, DATETIME_FORMAT)
-                _filter.value.max = datetime.strptime(_filter.value.max, DATETIME_FORMAT)
+                _filter.value.min = parse_filter_datetime(_filter.value.min)
+                _filter.value.max = parse_filter_datetime(_filter.value.max)
             except (TypeError, ValueError):
                 logger.warning(
                     'Skipping Datetime range cast for filter %s: invalid value %r',
@@ -560,7 +664,7 @@ def cast_value(_filter):
             _filter.value = float(_filter.value)
         elif _filter.type == 'Datetime':
             try:
-                _filter.value = datetime.strptime(_filter.value, DATETIME_FORMAT)
+                _filter.value = parse_filter_datetime(_filter.value)
             except (TypeError, ValueError):
                 logger.warning(
                     'Skipping Datetime cast for filter %s: invalid value %r',
@@ -635,7 +739,39 @@ def validate_in_list_filter(_filter, field_name: str) -> str:
     return 'ok'
 
 
-def add_result_filter(field_name, _filter, filter_expressions, project):
+def annotation_results_empty_q(is_empty, annotations=None, other_annotations=None):
+    """Task-level "annotation results are empty / not empty" as correlated EXISTS subqueries.
+
+    No join on annotations, which would multiply rows per task and need GROUP BY to deduplicate.
+    - empty: no annotation in ``annotations``, or one with a null or ``[]`` result
+    - not empty: an annotation in ``annotations`` with a non-null result, and no annotation in
+      ``other_annotations`` with a ``[]`` result
+
+    ``annotations`` / ``other_annotations`` default to all annotations of the outer task.
+    """
+    from tasks.models import Annotation
+
+    task_annotations = Annotation.objects.filter(task=OuterRef('pk'))
+    annotations = task_annotations if annotations is None else annotations
+    other_annotations = task_annotations if other_annotations is None else other_annotations
+    if is_empty:
+        return ~Exists(annotations) | Exists(annotations.filter(Q(result__isnull=True) | Q(result=[])))
+    return Exists(annotations.filter(result__isnull=False)) & ~Exists(other_annotations.filter(result=[]))
+
+
+def annotation_results_empty_join_q(is_empty):
+    """The join form of ``annotation_results_empty_q``.
+
+    Other filters in the same filter line that join annotations (e.g. ``annotators``) reuse this join,
+    so they constrain the same annotation row. On a queryset without the ``annotations_results``
+    aggregate, "not empty" means one annotation whose result is neither null nor ``[]``.
+    """
+    if is_empty:
+        return Q(annotations__result__isnull=True) | Q(annotations__result=[])
+    return Q(annotations__result__isnull=False) & ~Q(annotations__result=[])
+
+
+def add_result_filter(field_name, _filter, filter_expressions, project, use_exists=False):
     from django.db.models.expressions import RawSQL
     from tasks.models import Annotation, Prediction
 
@@ -673,10 +809,9 @@ def add_result_filter(field_name, _filter, filter_expressions, project):
         filter_expressions.append(~Q(subquery))
         return 'continue'
     elif _filter.operator == Operator.EMPTY:
-        if cast_bool_from_str(_filter.value):
-            q = Q(annotations__result__isnull=True) | Q(annotations__result=[])
-        else:
-            q = Q(annotations__result__isnull=False) & ~Q(annotations__result=[])
+        is_empty = cast_bool_from_str(_filter.value)
+        use_exists = use_exists and not is_empty  # see get_fields_for_filter_pass
+        q = annotation_results_empty_q(is_empty) if use_exists else annotation_results_empty_join_q(is_empty)
         filter_expressions.append(q)
         return 'continue'
 
@@ -806,9 +941,17 @@ def add_user_filter(enabled, key, _filter, filter_expressions):
         return 'continue'
 
 
-def apply_filters(queryset, filters, project, request):
+def apply_filters(queryset, filters, project, request, exists_result_filters=False):
+    """Filter ``queryset`` by Data Manager filters.
+
+    ``exists_result_filters`` is for the Data Manager filter pass, where these filters used to run with
+    the ``annotations_results`` aggregate annotated: there, "annotation results not empty" excludes a
+    task that has any ``[]`` result, and it is evaluated as EXISTS so the aggregate can be skipped.
+    Other callers filter plain task querysets and keep the join semantics.
+    """
     if not filters:
         return queryset
+    exists_result_filters = exists_result_filters and result_filters_use_exists(filters)
 
     # Fail closed before custom emitters build ``__regex`` Q objects (FIT-2460).
     if filters_contain_invalid_regex(filters):
@@ -823,7 +966,19 @@ def apply_filters(queryset, filters, project, request):
     # Result-parent hooks consume this complete line and compile one correlated
     # expression; the generic path remains for legacy/non-result filter trees.
     filter_line_expressions: list[list[Q]] = []
+
+    # A backend may answer several filter lines with one expression; the lines it took are skipped below.
+    combined_filter_expression = load_func(settings.DATA_MANAGER_COMBINED_FILTER_EXPRESSION)
+    combined = combined_filter_expression(filters, project, request)
+    consumed_filter_ids = set()
+    if combined is not None:
+        expression, consumed_filters = combined
+        filter_line_expressions.append([expression])
+        consumed_filter_ids = {id(_filter) for _filter in consumed_filters}
+
     for parent_filter in filters.items:
+        if id(parent_filter) in consumed_filter_ids:
+            continue
         child_filters = list(parent_filter.child_filters)
         filter_line = [parent_filter, *child_filters]
         filter_expressions: list[Q] = []
@@ -870,6 +1025,7 @@ def apply_filters(queryset, filters, project, request):
                 request=request,
                 is_child_filter=is_child_filter,
                 child_filter=parent_filter.child_filter if not is_child_filter else None,
+                exists_result_filters=exists_result_filters,
                 child_filters=child_filters if not is_child_filter else None,
             )
             if isinstance(filter_expression, CustomFilterResult):
@@ -904,7 +1060,13 @@ def apply_filters(queryset, filters, project, request):
 
             # annotations results & predictions results
             if field_name in ['annotations_results', 'predictions_results']:
-                result = add_result_filter(field_name, _filter, filter_expressions, project)
+                result = add_result_filter(
+                    field_name,
+                    _filter,
+                    filter_expressions,
+                    project,
+                    use_exists=exists_result_filters and len(filter_line) == 1,
+                )
                 if result == 'exit':
                     return queryset.none()
                 elif result == 'continue':
@@ -947,17 +1109,17 @@ def apply_filters(queryset, filters, project, request):
                     f'column names cannot contain {UNQUERYABLE_COLUMN_NAME_CHARACTERS}.'
                 )
 
-            # annotate with cast to number if need
-            if _filter.type == 'Number' and field_name.startswith('data__'):
+            # annotate task.data values with a cast to number or datetime if need
+            if field_name.startswith('data__') and (
+                _filter.type == 'Number' or (_filter.type == 'Datetime' and _filter.operator != Operator.EMPTY)
+            ):
                 json_field = field_name.replace('data__', '')
-                queryset = queryset.annotate(
-                    **{
-                        f'filter_{json_field.replace("$undefined$", "undefined")}': Cast(
-                            KeyTextTransform(json_field, 'data'), output_field=FloatField()
-                        )
-                    }
-                )
                 clean_field_name = f'filter_{json_field.replace("$undefined$", "undefined")}'
+                if _filter.type == 'Number':
+                    expression = Cast(KeyTextTransform(json_field, 'data'), output_field=FloatField())
+                else:
+                    expression = DataKeyAsDatetime(json_field)
+                queryset = queryset.annotate(**{clean_field_name: expression})
             else:
                 clean_field_name = field_name
 
@@ -971,8 +1133,18 @@ def apply_filters(queryset, filters, project, request):
 
             # get type of annotated field
             value_type = KNOWN_FILTER_VALUE_TYPES.get(field_name, 'str')
-            if field_name not in KNOWN_FILTER_VALUE_TYPES and queryset.exists():
-                value_type = type(queryset.values_list(field_name, flat=True)[0]).__name__
+            if field_name not in KNOWN_FILTER_VALUE_TYPES:
+                # values_list resolves the name without querying: a field Task does not have
+                # (e.g. `filter:tasks:priority` from an API client) is a client error (FIT-3897).
+                try:
+                    field_values = queryset.values_list(field_name, flat=True)
+                except FieldError:
+                    raise UnknownFilterFieldError(
+                        f'Cannot filter on column "{_filter.filter.removeprefix("filter:tasks:")}": '
+                        'no such task field. To filter on a task data key, use "filter:tasks:data.<key>".'
+                    ) from None
+                if queryset.exists():
+                    value_type = type(field_values[0]).__name__
 
             if (value_type == 'list' or value_type == 'tuple') and 'equal' in _filter.operator:
                 raise ValidationError('Not supported filter type')
@@ -1109,7 +1281,7 @@ class TaskQuerySet(FSMStateQuerySetMixin, models.QuerySet):
             queryset.project = project
 
         request = prepare_params.request
-        queryset = apply_filters(queryset, prepare_params.filters, project, request)
+        queryset = apply_filters(queryset, prepare_params.filters, project, request, exists_result_filters=True)
         queryset = apply_ordering(queryset, prepare_params.ordering, project, request, view_data=prepare_params.data)
 
         if prepare_params.selectedItems:
@@ -1146,6 +1318,21 @@ class FirstArrayElement(Func):
     template = '(%(expressions)s)[1]'
 
 
+class SourceColumnsGroupByCase(Case):
+    """Case that contributes its source columns to GROUP BY instead of the whole expression.
+
+    Django's default puts a non-aggregate Case in GROUP BY as-is. When it wraps a correlated
+    subquery and the query also joins a multi-valued relation (e.g. annotations for an ArrayAgg),
+    Postgres evaluates the subquery once per joined row instead of once per task.
+    """
+
+    def get_group_by_cols(self):
+        cols = []
+        for source in self.get_source_expressions():
+            cols.extend(source.get_group_by_cols())
+        return cols
+
+
 def newest_annotation_created_at_from_join() -> FirstArrayElement:
     """Same value as newest_annotation_subquery(), read from the task's joined annotation rows.
 
@@ -1159,7 +1346,9 @@ def newest_annotation_created_at_from_join() -> FirstArrayElement:
 
 
 def base_annotate_completed_at(queryset: TaskQuerySet) -> TaskQuerySet:
-    return queryset.annotate(completed_at=Case(When(is_labeled=True, then=newest_annotation_subquery())))
+    return queryset.annotate(
+        completed_at=SourceColumnsGroupByCase(When(is_labeled=True, then=newest_annotation_subquery()))
+    )
 
 
 def annotate_completed_at(queryset: TaskQuerySet) -> TaskQuerySet:
@@ -1191,7 +1380,7 @@ def annotated_completed_at_considering_agreement_threshold(queryset):
 
     lse_project = fast_first(
         LseProject.objects.filter(project_id=project_id).values(
-            'agreement_threshold', 'max_additional_annotators_assignable'
+            'agreement_threshold', 'max_additional_annotators_assignable', 'max_extra_annotations'
         )
     )
 
@@ -1199,6 +1388,17 @@ def annotated_completed_at_considering_agreement_threshold(queryset):
     if not lse_project or not agreement_threshold:
         # This project doesn't use task_agreement so don't consider it when determining completed_at
         return base_annotate_completed_at(queryset)
+    # Once the project used up its extra annotations, it behaves as if it had no agreement threshold
+    if (
+        lse_project['max_extra_annotations'] is not None
+        and queryset.project.lse_project.extra_annotations_cap_reached()
+    ):
+        return base_annotate_completed_at(queryset)
+
+    # Low Agreement Resolution triggering from dimensions: met when the task has no candidate row
+    low_agreement_by_dimension = load_func(settings.LOW_AGREEMENT_BY_DIMENSION)
+    dimension_rule = low_agreement_by_dimension(queryset.project) if low_agreement_by_dimension else None
+    agreement_met = dimension_rule.met_q() if dimension_rule else Q(_agreement__gte=agreement_threshold)
 
     queryset = get_tasks_agreement_queryset(queryset)
     max_additional_annotators_assignable = lse_project['max_additional_annotators_assignable']
@@ -1207,10 +1407,7 @@ def annotated_completed_at_considering_agreement_threshold(queryset):
         When(
             # If agreement_threshold is set, evaluate all conditions
             Q(is_labeled=True)
-            & (
-                Q(_agreement__gte=agreement_threshold)
-                | Q(annotator_count__gte=(F('overlap') + max_additional_annotators_assignable))
-            ),
+            & (agreement_met | Q(annotator_count__gte=(F('overlap') + max_additional_annotators_assignable))),
             # get_tasks_agreement_queryset already groups by task over the annotations join.
             then=newest_annotation_created_at_from_join(),
         ),
@@ -1264,7 +1461,9 @@ def annotate_annotators(queryset):
 def annotate_predictions_score(queryset):
     first_task = queryset.first()
     if not first_task:
-        return queryset
+        # No rows, so no model version to pick; still annotate so filters and ordering on
+        # predictions_score resolve on an empty project (FIT-3897).
+        return queryset.annotate(predictions_score=Avg('predictions__score'))
 
     project = first_task.project
     model_version = project.model_version
@@ -1448,6 +1647,8 @@ class PreparedTaskManager(models.Manager):
                 function = annotations_map[field]
                 queryset = function(queryset)
 
+        # Annotate functions return clones without the attribute; list prefetches read it
+        queryset.project = project
         return queryset
 
     def get_queryset(
@@ -1499,7 +1700,7 @@ class PreparedTaskManager(models.Manager):
             # Attach project before annotate_queryset so it does not call queryset.first().
             queryset.project = project
             _set_prefilter_task_ids_for_agreement(request, queryset, prepare_params, project)
-        fields_for_filter_ordering = get_fields_for_filter_ordering(prepare_params)
+        fields_for_filter_ordering = get_fields_for_filter_pass(prepare_params)
         queryset = self.annotate_queryset(queryset, fields_for_evaluation=fields_for_filter_ordering, request=request)
         # TaskListAPI runs a second annotate_queryset on the same request for the paginated id__in slice.
         # Drop the prefilter so agreement does not reuse this large ID list for that pass (must use page tasks only).

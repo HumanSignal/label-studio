@@ -1,7 +1,7 @@
 import { formatDistance } from "date-fns";
 import { useCallback, useEffect, useState } from "react";
-import { Userpic } from "@humansignal/ui";
-import { Pagination, Spinner } from "../../../components";
+import { Avatar, Spinner } from "@humansignal/ui";
+import { Pagination } from "../../../components";
 import { usePage, usePageSize } from "../../../components/Pagination/Pagination";
 import { useAPI } from "../../../providers/ApiProvider";
 import { cn } from "../../../utils/bem";
@@ -79,7 +79,7 @@ export const PeopleList = ({ onSelect, selectedUser, defaultSelected }) => {
                     >
                       <div className={cn("people-list").elem("field").mix("avatar").toClassName()}>
                         <CopyableTooltip title={`User ID: ${user.id}`} textForCopy={user.id}>
-                          <Userpic user={user} style={{ width: 28, height: 28 }} />
+                          <Avatar user={user} size="large" />
                         </CopyableTooltip>
                       </div>
                       <div className={cn("people-list").elem("field").mix("email").toClassName()}>{user.email}</div>
@@ -96,7 +96,7 @@ export const PeopleList = ({ onSelect, selectedUser, defaultSelected }) => {
             </div>
           ) : (
             <div className={cn("people-list").elem("loading").toClassName()}>
-              <Spinner size={36} />
+              <Spinner />
             </div>
           )}
         </div>

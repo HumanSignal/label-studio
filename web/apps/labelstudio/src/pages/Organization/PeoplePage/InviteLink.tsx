@@ -1,12 +1,10 @@
-import { Button, Typography } from "@humansignal/ui";
-import { Space } from "@humansignal/ui/lib/space/space";
+import { Button, ModalWindow, Typography, Input } from "@humansignal/ui";
+import { Space } from "@humansignal/ui";
 import { cn } from "apps/labelstudio/src/utils/bem";
-import { Modal } from "apps/labelstudio/src/components/Modal/ModalPopup";
 import { API } from "apps/labelstudio/src/providers/ApiProvider";
 import { useAtomValue } from "jotai";
 import { atomWithQuery } from "jotai-tanstack-query";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Input } from "../../../components/Form";
+import { useCallback, useEffect, useState } from "react";
 
 const linkAtom = atomWithQuery(() => ({
   queryKey: ["invite-link"],
@@ -27,27 +25,21 @@ export function InviteLink({
   onOpened?: () => void;
   onClosed?: () => void;
 }) {
-  const modalRef = useRef<Modal>();
   useEffect(() => {
-    if (modalRef.current && opened) {
-      modalRef.current?.show?.();
-    } else if (modalRef.current && modalRef.current.visible) {
-      modalRef.current?.hide?.();
-    }
+    if (opened) onOpened?.();
   }, [opened]);
 
   return (
-    <Modal
-      ref={modalRef}
+    <ModalWindow
+      open={opened}
+      onOpenChange={(open) => !open && onClosed?.()}
       title="Invite members"
-      opened={opened}
-      bareFooter={true}
-      body={<InvitationModal />}
-      footer={<InvitationFooter />}
-      style={{ width: 640, height: 472 }}
-      onHide={onClosed}
-      onShow={onOpened}
-    />
+      size="medium"
+      footer={opened && <InvitationFooter />}
+      dataTestId="invite-link-modal"
+    >
+      {opened && <InvitationModal />}
+    </ModalWindow>
   );
 }
 
@@ -55,7 +47,7 @@ const InvitationModal = () => {
   const { data: link } = useAtomValue(linkAtom);
   return (
     <div className={cn("invite").toClassName()}>
-      <Input value={link} style={{ width: "100%" }} readOnly />
+      <Input value={link} aria-label="Invite link" readOnly />
       <Typography size="small" className="text-neutral-content-subtler mt-base mb-wider">
         Invite members to join your Label Studio instance. People that you invite have full access to all of your
         projects.{" "}
@@ -88,7 +80,7 @@ const InvitationFooter = () => {
         <Button
           variant="negative"
           look="outlined"
-          style={{ width: 170 }}
+          className="w-[170px]"
           onClick={() => refetch()}
           aria-label="Refresh invite link"
         >

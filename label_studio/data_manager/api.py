@@ -3,46 +3,54 @@
 import logging
 
 from core.current_request import CurrentContext
-from core.feature_flags import flag_set
 from core.permissions import ViewClassPermission, all_permissions
 from core.utils.common import int_from_request, load_func
-from core.utils.params import bool_from_request
+from core.utils.params import bool_from_request, cast_bool_from_str
 from data_manager.actions import get_action_form, get_all_actions, perform_action
-from data_manager.functions import evaluate_predictions, get_prepare_params
+from data_manager.actions.data_columns import add_or_modify_columns_enabled, set_task_data_column_values
+from data_manager.functions import accessible_projects, evaluate_predictions, get_prepare_params
 from data_manager.managers import get_fields_for_evaluation, get_visible_data_column_keys
 from data_manager.models import View
 from data_manager.serializers import (
     DataManagerTaskSerializer,
     PrepareParamsRequestSerializer,
+    TaskDataColumnResultSerializer,
+    TaskDataColumnSerializer,
+    TaskResultsSerializer,
+    TaskStatusSerializer,
     ViewOrderSerializer,
     ViewRequestSerializer,
     ViewResetSerializer,
     ViewSerializer,
 )
 from django.conf import settings
-from django.db.models import Count, Max, Sum
+from django.db.models import Count, Max, Prefetch, Sum
 from django.db.models.functions import Coalesce
 from django.utils.decorators import method_decorator
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiExample, OpenApiParameter, OpenApiResponse, extend_schema
+from fsm.serializer_fields import fsm_state_fields_enabled
 from io_storages.functions import get_import_storage_link_prefetches
 from projects.models import Project
 from projects.serializers import ProjectSerializer
 from rest_framework import generics, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.pagination import PageNumberPagination
+from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from tasks.models import Annotation, Task
 from tasks.ordering import (
+    apply_annotation_ordering,
     get_task_children_prefetch,
     parse_annotations_ordering_request,
 )
 from users.list_mixins import UserListMixin, UsersListPagination
 from users.list_query import ProjectUsersOptionsQuerySerializer
 from users.models import User
-from users.serializers import UserSimpleSerializer
+from users.serializers import AnnotatorReviewerFirewall, UserSimpleSerializer
 
 logger = logging.getLogger(__name__)
 
@@ -211,6 +219,7 @@ class ViewAPI(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         project = serializer.validated_data.get('project')
+        self.check_object_permissions(self.request, project)
         max_order = View.objects.filter(project=project).aggregate(Max('order'))['order__max']
         order = (max_order if max_order is not None else -1) + 1
         serializer.save(user=self.request.user, order=order)
@@ -244,8 +253,9 @@ class ViewAPI(viewsets.ModelViewSet):
         )
         serializer.is_valid(raise_exception=True)
         project = generics.get_object_or_404(
-            Project.objects.for_user(request.user), pk=serializer.validated_data['project'].id
+            accessible_projects(request.user), pk=serializer.validated_data['project']
         )
+        self.check_object_permissions(request, project)
         queryset = self.filter_queryset(self.get_queryset()).filter(project=project)
         queryset.all().delete()
         return Response(status=204)
@@ -270,7 +280,8 @@ class ViewAPI(viewsets.ModelViewSet):
         project_id = serializer.validated_data['project']
         view_ids = serializer.validated_data['ids']
 
-        project = generics.get_object_or_404(Project.objects.for_user(request.user), pk=project_id)
+        project = generics.get_object_or_404(accessible_projects(request.user), pk=project_id)
+        self.check_object_permissions(request, project)
 
         queryset = self.filter_queryset(self.get_queryset()).filter(project=project)
         views = list(queryset.filter(id__in=view_ids))
@@ -287,7 +298,8 @@ class ViewAPI(viewsets.ModelViewSet):
         return Response(status=204)
 
     def get_queryset(self):
-        return View.objects.filter(project__organization=self.request.user.active_organization).order_by('order', 'id')
+        accessible_ids = accessible_projects(self.request.user).values('id')
+        return View.objects.filter(project_id__in=accessible_ids).order_by('order', 'id')
 
 
 def _paginator_with_known_count(paginator_class, count):
@@ -297,6 +309,38 @@ def _paginator_with_known_count(paginator_class, count):
         return paginator
 
     return build
+
+
+TASK_LIST_PRESET_STATUS = 'status'
+TASK_LIST_PRESET_RESULTS = 'results'
+TASK_LIST_PRESETS = (TASK_LIST_PRESET_STATUS, TASK_LIST_PRESET_RESULTS)
+TASK_LIST_PRESET_TASK_COLUMNS = {
+    TASK_LIST_PRESET_STATUS: ('id', 'created_at', 'updated_at'),
+    TASK_LIST_PRESET_RESULTS: ('id', 'created_at', 'updated_at', 'data', 'project_id'),
+}
+TASK_LIST_PRESET_ANNOTATION_COLUMNS = {
+    TASK_LIST_PRESET_STATUS: ('id', 'task_id', 'completed_by_id', 'was_cancelled'),
+    TASK_LIST_PRESET_RESULTS: ('id', 'task_id', 'completed_by_id', 'was_cancelled', 'created_at', 'result'),
+}
+
+
+def get_task_list_preset(request):
+    """Return `status` or `results` when the task list is requested with that `fields` preset."""
+    params = getattr(request, 'query_params', None)
+    if params is None:
+        params = request.GET
+    fields = params.get('fields')
+    return fields if fields in TASK_LIST_PRESETS else None
+
+
+def get_task_list_preset_page_size_max(preset):
+    """Page size cap for a preset: never lower than the global cap, and none when there is no global cap."""
+    global_max = settings.TASK_API_PAGE_SIZE_MAX
+    if not global_max:
+        return None
+    if preset == TASK_LIST_PRESET_STATUS:
+        return max(settings.TASK_API_STATUS_PAGE_SIZE_MAX, global_max)
+    return max(settings.TASK_API_RESULTS_PAGE_SIZE_MAX, global_max)
 
 
 class TaskPagination(PageNumberPagination):
@@ -313,16 +357,39 @@ class TaskPagination(PageNumberPagination):
     page_size_query_param = 'page_size'
     total_annotations = 0
     total_predictions = 0
+    include_annotation_totals = True
     max_page_size = settings.TASK_API_PAGE_SIZE_MAX
 
+    def _is_first_page(self, request):
+        # Same conversion as Django's paginator; an invalid value is left to the paginator's 404
+        try:
+            return int(request.query_params.get(self.page_query_param) or 1) == 1
+        except (TypeError, ValueError):
+            return False
+
+    def get_page_size(self, request):
+        preset = get_task_list_preset(request)
+        if preset is None:
+            return super().get_page_size(request)
+        try:
+            page_size = int(request.query_params[self.page_size_query_param])
+        except (KeyError, TypeError, ValueError):
+            return self.page_size
+        if page_size <= 0:
+            return self.page_size
+        cutoff = get_task_list_preset_page_size_max(preset)
+        return min(page_size, cutoff) if cutoff else page_size
+
     def paginate_totals_queryset(self, queryset, request, view=None):
-        totals = queryset.values('id').aggregate(
-            total=Count('id'),
-            total_annotations=Coalesce(Sum('total_annotations'), 0),
-            total_predictions=Coalesce(Sum('total_predictions'), 0),
-        )
-        self.total_annotations = totals['total_annotations']
-        self.total_predictions = totals['total_predictions']
+        # The annotation/prediction sums read every task row; presets return them on the first page only
+        self.include_annotation_totals = get_task_list_preset(request) is None or self._is_first_page(request)
+        aggregates = {'total': Count('id')}
+        if self.include_annotation_totals:
+            aggregates['total_annotations'] = Coalesce(Sum('total_annotations'), 0)
+            aggregates['total_predictions'] = Coalesce(Sum('total_predictions'), 0)
+        totals = queryset.values('id').aggregate(**aggregates)
+        self.total_annotations = totals.get('total_annotations', 0)
+        self.total_predictions = totals.get('total_predictions', 0)
         # Reuse the count from the totals aggregate: a separate paginator COUNT would re-run every
         # filter/order annotation (e.g. agreement, completed_at) over the whole filtered set again.
         self.django_paginator_class = _paginator_with_known_count(type(self).django_paginator_class, totals['total'])
@@ -346,27 +413,28 @@ class TaskPagination(PageNumberPagination):
                 },
                 'total_annotations': {
                     'type': 'integer',
-                    'description': 'Total number of annotations',
+                    'description': 'Total number of annotations. With `fields=status` or `fields=results`, '
+                    'returned on the first page only',
                     'example': 456,
                 },
                 'total_predictions': {
                     'type': 'integer',
-                    'description': 'Total number of predictions',
+                    'description': 'Total number of predictions. With `fields=status` or `fields=results`, '
+                    'returned on the first page only',
                     'example': 78,
                 },
             },
-            'required': ['tasks', 'total', 'total_annotations', 'total_predictions'],
+            'required': ['tasks', 'total'],
         }
 
     def get_paginated_response(self, data):
-        return Response(
-            {
-                'total_annotations': self.total_annotations,
-                'total_predictions': self.total_predictions,
-                'total': self.page.paginator.count,
-                'tasks': data,
-            }
-        )
+        response = {}
+        if self.include_annotation_totals:
+            response['total_annotations'] = self.total_annotations
+            response['total_predictions'] = self.total_predictions
+        response['total'] = self.page.paginator.count
+        response['tasks'] = data
+        return Response(response)
 
 
 class TaskListAPI(generics.ListCreateAPIView):
@@ -381,9 +449,7 @@ class TaskListAPI(generics.ListCreateAPIView):
     pagination_class = TaskPagination
 
     def _ensure_state_field_for_evaluation(self, fields_for_evaluation, request):
-        if not (
-            CurrentContext.is_fsm_enabled() and flag_set('fflag_feat_fit_710_fsm_state_fields', user=request.user)
-        ):
+        if not (CurrentContext.is_fsm_enabled() and fsm_state_fields_enabled()):
             return fields_for_evaluation
 
         fields_for_evaluation = list(fields_for_evaluation)
@@ -430,6 +496,55 @@ class TaskListAPI(generics.ListCreateAPIView):
             *common,
         )
 
+    # Query parameters that change which annotations or tasks fields=all returns, not supported by the presets
+    preset_unsupported_params = ('review',)
+
+    def validate_preset_request(self, request, preset):
+        for name in self.preset_unsupported_params:
+            value = request.GET.get(name, '').strip()
+            try:
+                enabled = cast_bool_from_str(value) if value else False
+            except ValueError:
+                enabled = True  # a non-boolean value such as with_comment=<id>
+            if enabled:
+                raise ValidationError({name: f'Not supported with fields={preset}.'})
+
+    def get_preset_annotations_queryset(self, request, project, preset):
+        columns = TASK_LIST_PRESET_ANNOTATION_COLUMNS[preset]
+        annotations = Annotation.objects.only(*columns)
+        if AnnotatorReviewerFirewall.is_active(request.user):
+            # Anonymizing completed_by needs the user and its organization role
+            annotations = annotations.select_related('completed_by').prefetch_related('completed_by__om_through')
+        ordering = parse_annotations_ordering_request(request)
+        return apply_annotation_ordering(annotations, ordering) if ordering else annotations.order_by('id')
+
+    def get_preset_response(self, request, project, prepare_params, queryset, preset):
+        page = self.paginate_queryset(queryset)
+        ids = [task.id for task in page]
+        resolve_uri = preset == TASK_LIST_PRESET_RESULTS and bool_from_request(request.GET, 'resolve_uri', True)
+
+        tasks = (
+            Task.objects.filter(id__in=ids)
+            .only(*TASK_LIST_PRESET_TASK_COLUMNS[preset])
+            .prefetch_related(
+                Prefetch('annotations', queryset=self.get_preset_annotations_queryset(request, project, preset))
+            )
+        )
+        if resolve_uri:
+            tasks = tasks.prefetch_related(*get_import_storage_link_prefetches())
+        tasks_by_ids = {task.id: task for task in tasks}
+        page = [tasks_by_ids[_id] for _id in ids]
+
+        context = {'request': request, 'project': project, 'resolve_uri': resolve_uri}
+        if preset == TASK_LIST_PRESET_RESULTS:
+            visible_data_keys = get_visible_data_column_keys(prepare_params, request.user, request=request)
+            if visible_data_keys is not None:
+                context['dm_visible_data_keys'] = visible_data_keys
+            serializer = TaskResultsSerializer(page, many=True, context=context)
+        else:
+            serializer = TaskStatusSerializer(page, many=True, context=context)
+        return self.get_paginated_response(serializer.data)
+
     def get(self, request):
         # get project
         view_pk = int_from_request(request.GET, 'view', 0) or int_from_request(request.data, 'view', 0)
@@ -443,9 +558,14 @@ class TaskListAPI(generics.ListCreateAPIView):
             self.check_object_permissions(request, project)
         else:
             return Response({'detail': 'Neither project nor view id specified'}, status=404)
+        preset = get_task_list_preset(request)
+        if preset is not None:
+            self.validate_preset_request(request, preset)
         # get prepare params (from view or from payload directly)
         prepare_params = get_prepare_params(request, project)
         queryset = self.get_task_queryset(request, prepare_params)
+        if preset is not None:
+            return self.get_preset_response(request, project, prepare_params, queryset, preset)
 
         # paginated tasks
         page = self.paginate_queryset(queryset)
@@ -788,6 +908,79 @@ class ProjectActionsAPI(APIView):
         code = result.pop('response_code', 200)
 
         return Response(result, status=code)
+
+
+@method_decorator(
+    name='post',
+    decorator=extend_schema(
+        tags=['Tasks'],
+        summary='Set a data column on tasks',
+        description=(
+            'Set one `task.data` key to a different value for each listed task of the project, in one synchronous '
+            'request. Only that key of the listed tasks is written: other keys and other tasks are not touched, and '
+            'a new column is created on the listed tasks only (the "Add or Update Columns" Data Manager action, in '
+            'contrast, writes `null` into every other task when it adds a column). The column then appears in the '
+            'Data Manager. All values are validated first; if any is invalid, nothing is written. The response lists '
+            'the tasks that were updated and the requested IDs that are not tasks of this project. Requires the '
+            'same permission and feature flag as the "Add or Update Columns" action. Values are not checked against '
+            'the labeling configuration or a custom interface input schema. If an "Add or Update Columns" action '
+            'that adds the same column is still running in the background, it can overwrite the values with `null`.'
+        ),
+        operation_id='api_projects_tasks_data_column_create',
+        parameters=[
+            OpenApiParameter(
+                name='id',
+                type=OpenApiTypes.INT,
+                location='path',
+                description='A unique integer value identifying this project.',
+            ),
+        ],
+        request=TaskDataColumnSerializer,
+        responses={
+            200: OpenApiResponse(response=TaskDataColumnResultSerializer, description='Values set'),
+            400: OpenApiResponse(description='Invalid column name or values; nothing was written'),
+            403: OpenApiResponse(description='No permission, or "Add or Update Columns" is disabled'),
+            404: OpenApiResponse(description='Project not found'),
+        },
+        examples=[
+            OpenApiExample(
+                name='request',
+                value={
+                    'column_name': 'customer_feedback',
+                    'value_type': 'String',
+                    'values': {'101': 'Box 3 is missing', '102': 'OK', '999': 'Unknown task'},
+                },
+                request_only=True,
+            ),
+            OpenApiExample(
+                name='response',
+                value={'updated_task_ids': [101, 102], 'not_found_task_ids': [999]},
+                response_only=True,
+            ),
+        ],
+        extensions={
+            'x-fern-sdk-group-name': 'tasks',
+            'x-fern-sdk-method-name': 'set_data_column',
+            'x-fern-audiences': ['public'],
+        },
+    ),
+)
+class ProjectTaskDataColumnAPI(APIView):
+    parser_classes = (JSONParser,)
+    permission_required = ViewClassPermission(POST=all_permissions.projects_change)
+
+    def post(self, request, pk):
+        project = generics.get_object_or_404(Project.objects.for_user(request.user), pk=pk)
+        self.check_object_permissions(request, project)
+        if not add_or_modify_columns_enabled(project):
+            raise PermissionDenied('Add or Update Columns is not enabled for this organization.')
+
+        serializer = TaskDataColumnSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        result = set_task_data_column_values(
+            project, serializer.validated_data['column_name'], serializer.validated_data['values']
+        )
+        return Response(TaskDataColumnResultSerializer(result).data)
 
 
 @method_decorator(

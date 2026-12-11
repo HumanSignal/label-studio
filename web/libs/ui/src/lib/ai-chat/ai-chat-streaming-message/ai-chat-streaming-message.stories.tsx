@@ -5,7 +5,7 @@ import { AiChatStreamingMessage } from "./ai-chat-streaming-message";
 
 const meta: Meta<typeof AiChatStreamingMessage> = {
   component: AiChatStreamingMessage,
-  title: "UI/AI Chat/Streaming Message",
+  title: "Product/AI Chat/Streaming Message",
   parameters: {
     docs: {
       description: {
@@ -38,10 +38,10 @@ export const Complete: Story = {
     ),
     actions: (
       <>
-        <Button size="small" variant="neutral" look="string">
+        <Button size="small" variant="neutral" look="ghost">
           Copy
         </Button>
-        <Button size="small" variant="neutral" look="string">
+        <Button size="small" variant="neutral" look="ghost">
           Regenerate
         </Button>
       </>

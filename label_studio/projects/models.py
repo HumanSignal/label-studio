@@ -26,13 +26,12 @@ from core.utils.common import (
     load_func,
     merge_labels_counters,
 )
-from core.utils.db import batch_update_with_retry, fast_first, has_column_cached
+from core.utils.db import batch_update_with_retry, fast_first, has_column_cached, migrations_running
 from django.conf import settings
 from django.contrib.postgres.search import SearchVectorField
 from django.core.validators import MaxLengthValidator, MinLengthValidator
 from django.db import connection, models, transaction
-from django.db.models import Avg, BooleanField, Case, Count, GeneratedField, JSONField, Max, Q, Sum, Value, When
-from django.db.models.expressions import RawSQL
+from django.db.models import Avg, BooleanField, Case, Count, JSONField, Max, Q, Sum, Value, When
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 from fsm.models import FsmHistoryStateModel
@@ -148,8 +147,12 @@ class ProjectVisibleManager(ProjectManager):
 
     def get_queryset(self):
         qs = super().get_queryset()
-        # Avoid referencing columns that might not exist during early migrations
-        if has_column_cached(self.model._meta.db_table, 'deleted_at'):
+        # Avoid referencing deleted_at while migrations run on a database that may predate it.
+        # Outside migrate the column exists, so filter without introspecting: class-level
+        # `queryset = Project.objects.all()` in views and serializers is built once and kept,
+        # and an introspection at build time (during app init, or during migrate's checks on
+        # an empty database) would freeze the answer into it.
+        if not migrations_running() or has_column_cached(self.model._meta.db_table, 'deleted_at'):
             return qs.filter(deleted_at__isnull=True)
         return qs
 
@@ -159,6 +162,21 @@ ProjectMixin = load_func(settings.PROJECT_MIXIN)
 
 # LSE recalculate all stats
 recalculate_all_stats = load_func(settings.RECALCULATE_ALL_STATS)
+
+
+class TriggerSearchVectorField(SearchVectorField):
+    """A tsvector column a database trigger computes (project.search_vector, see projects.0039).
+
+    db_returning reads the trigger's value back on INSERT (INSERT ... RETURNING), as Django did for the
+    GeneratedField this column used to be, so a newly created instance holds the stored vector instead of None.
+    Deconstructs as a plain SearchVectorField: db_returning is not part of the schema.
+    """
+
+    db_returning = True
+
+    def deconstruct(self):
+        name, _path, args, kwargs = super().deconstruct()
+        return name, 'django.contrib.postgres.search.SearchVectorField', args, kwargs
 
 
 class Project(ProjectMixin, FsmHistoryStateModel):
@@ -484,7 +502,7 @@ class Project(ProjectMixin, FsmHistoryStateModel):
                 ProjectMember.objects.create(user=user, project=self)
                 created = True
             else:
-                logger.debug(f'Project membership {self} for user {user} already exists')
+                logger.debug(f'Project membership {self} for user {user.id} already exists')
         return created
 
     def has_collaborator(self, user):
@@ -505,7 +523,12 @@ class Project(ProjectMixin, FsmHistoryStateModel):
         """
         # Async RQ jobs pickle the Project instance; refresh so concurrent settings
         # changes (e.g. during duplication) are not overwritten with stale values.
-        self.refresh_from_db(fields=['maximum_annotations', 'overlap_cohort_percentage'])
+        try:
+            self.refresh_from_db(fields=['maximum_annotations', 'overlap_cohort_percentage'])
+        except type(self).DoesNotExist:
+            # The project was deleted after this job was enqueued; there is nothing left to update.
+            logger.info(f'Skipping _update_tasks_states: project {self.pk} no longer exists')
+            return
         logger.info(
             f'Starting _update_tasks_states with params: Project {str(self)} maximum_annotations '
             f'{self.maximum_annotations} and percentage {self.overlap_cohort_percentage}'
@@ -843,7 +866,13 @@ class Project(ProjectMixin, FsmHistoryStateModel):
                 self.model_version = None
                 self.save(update_fields=['model_version'])
 
+            task_ids = list(predictions.order_by().values_list('task_id', flat=True).distinct())
             _, deleted_map = predictions.delete()
+            # QuerySet.delete skips Prediction.delete() -> update_task(); predictions are exported, so bump
+            # Task.updated_at for incremental exports (FIT-3092).
+            from tasks.functions import touch_tasks_updated_at
+
+            touch_tasks_updated_at(task_ids)
 
         count = deleted_map.get('tasks.Prediction', 0)
         return {'deleted_predictions': count}
@@ -1353,17 +1382,11 @@ class Project(ProjectMixin, FsmHistoryStateModel):
         return f'{self.title} (id={self.id})' or _('Business number %d') % self.pk
 
     if connection.vendor == 'postgresql':
-        search_vector = GeneratedField(
-            expression=RawSQL(
-                "setweight(to_tsvector('english', COALESCE(CAST(id AS TEXT), '')), 'A') || "
-                "setweight(to_tsvector('english', COALESCE(title, '')), 'B') || "
-                "setweight(to_tsvector('english', COALESCE(SUBSTRING(description, 1, 250000), '')), 'C')",
-                params=[],
-                output_field=SearchVectorField(),
-            ),
-            output_field=SearchVectorField(),
-            db_persist=True,
-        )
+        # Computed by the database trigger project_search_vector_trg from id, title and description; whatever
+        # Django writes here is replaced. It was a generated column until projects.0039, which turned it into a
+        # trigger so that title could be widened (PostgreSQL can't change the type of a column a generated column
+        # reads). To change the expression, replace the function project_search_vector_update() in a migration.
+        search_vector = TriggerSearchVectorField(null=True, editable=False)
     else:
         search_vector = models.TextField(null=True, blank=True)
 
@@ -1573,6 +1596,16 @@ class ProjectSummary(models.Model):
         self.created_labels = {}
         self.created_labels_drafts = {}
         self.dimension_value_counts = {}
+        if connection.vendor == 'postgresql':
+            from projects.functions.summary_delta import discard_pending_deltas
+
+            fields = ['created_annotations', 'created_labels', 'created_labels_drafts']
+            if tasks_data_based:
+                fields.append('all_data_columns')
+            with transaction.atomic():
+                self.save()
+                transaction.on_commit(lambda: discard_pending_deltas(self.project_id, fields), robust=True)
+            return
         self.save()
 
     def update_data_columns(self, tasks):
@@ -1674,13 +1707,19 @@ class ProjectSummary(models.Model):
         # other backends would raise OperationalError on every call
         if connection.vendor == 'postgresql':
             try:
-                self._atomic_update_created_annotations_and_labels(annotations)
-                return
+                # savepoint: a failed UPDATE (e.g. statement timeout on a busy summary row) must not abort
+                # the caller's transaction, otherwise the annotation request itself fails
+                with transaction.atomic():
+                    self._atomic_update_created_annotations_and_labels(annotations)
             except Exception:
                 logger.warning(
-                    'Atomic annotation counter increment failed, falling back to original',
+                    'Atomic annotation counter increment failed for project_id=%s, deferring',
+                    self.project_id,
                     exc_info=True,
                 )
+                self._defer_created_annotations_and_labels(annotations)
+            # no read-modify-write fallback here: it waits for the same row lock and can lose increments
+            return
 
         created_annotations = dict(self.created_annotations)
         labels = dict(self.created_labels)
@@ -1710,48 +1749,31 @@ class ProjectSummary(models.Model):
         self.created_labels = labels
         self.save(update_fields=['created_annotations', 'created_labels'])
 
+    def _defer_created_annotations_and_labels(self, annotations):
+        from projects.functions.summary_delta import SummaryDelta, add_annotation_results, schedule_summary_increment
+
+        try:
+            delta = add_annotation_results(
+                SummaryDelta(), (get_attr_or_item(annotation, 'result') for annotation in annotations)
+            )
+            schedule_summary_increment(self.project_id, self.project.organization_id, delta)
+        except Exception:
+            # counters are recalculable; losing them must never fail the annotation save
+            logger.error('Failed to defer annotation counters for project_id=%s', self.project_id, exc_info=True)
+
     def _atomic_update_created_annotations_and_labels(self, annotations):
         """Atomically increment created_annotations and created_labels via SQL.
 
-        Uses jsonb_set() to avoid SELECT FOR UPDATE → Python dict → UPDATE cycle,
-        eliminating row-lock contention under concurrent annotators.
+        Uses O(1)-depth set-based JSONB addition (one parameter per column) to avoid
+        SELECT FOR UPDATE -> Python dict -> UPDATE cycles and PostgreSQL nesting limits
+        on projects with thousands of distinct labels.
         """
-        annotation_keys = []
-        label_items = []
+        from projects.functions.summary_delta import SummaryDelta, add_annotation_results, apply_increment
 
-        for annotation in annotations:
-            results = get_attr_or_item(annotation, 'result') or []
-            if not isinstance(results, list):
-                continue
-            for result in results:
-                key = self._get_annotation_key(result)
-                if not key:
-                    continue
-                annotation_keys.append(key)
-                from_name = result['from_name']
-                for label in self._get_labels(result):
-                    label_items.append((from_name, label))
-
-        ann_sql, ann_params = _build_flat_increment_sql('created_annotations', annotation_keys)
-        lbl_sql, lbl_params = _build_nested_increment_sql('created_labels', label_items)
-
-        if not ann_sql and not lbl_sql:
-            return
-
-        set_clauses = []
-        params = []
-        if ann_sql:
-            set_clauses.append(f'created_annotations = {ann_sql}')
-            params.extend(ann_params)
-        if lbl_sql:
-            set_clauses.append(f'created_labels = {lbl_sql}')
-            params.extend(lbl_params)
-
-        params.append(self.project_id)
-        sql = f'UPDATE projects_projectsummary SET {", ".join(set_clauses)} WHERE project_id = %s'
-
-        with connection.cursor() as cursor:
-            cursor.execute(sql, params)
+        delta = add_annotation_results(
+            SummaryDelta(), (get_attr_or_item(annotation, 'result') for annotation in annotations)
+        )
+        apply_increment(self.project_id, delta)
 
     def remove_created_annotations_and_labels(self, annotations):
         # we are going to remove all annotations, so we'll reset the corresponding fields on the summary

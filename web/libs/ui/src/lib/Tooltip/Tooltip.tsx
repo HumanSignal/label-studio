@@ -59,7 +59,8 @@ const TooltipInner = forwardRef(
     const [offset, setOffset] = useState({});
     const [visibility, setVisibility] = useState(defaultVisible ? "visible" : null);
     const [injected, setInjected] = useState(false);
-    const [align, setAlign] = useState(alignment ?? "top-center");
+    const requestedAlign = alignment ?? "top-center";
+    const [align, setAlign] = useState(requestedAlign);
 
     const clearHideTimeout = () => {
       if (hideTimeoutRef.current) {
@@ -73,20 +74,32 @@ const TooltipInner = forwardRef(
       const target = tooltipElement.current as HTMLElement | null;
 
       if (isDefined(parent) && isDefined(target)) {
-        const { left, top, align: resultAlign } = alignElements(parent, target, align, 10, false, !disableAutoFlip);
+        const {
+          left,
+          top,
+          align: resultAlign,
+        } = alignElements(parent, target, requestedAlign, 10, false, !disableAutoFlip);
 
         setOffset({ left, top });
         setAlign(resultAlign);
       }
-    }, [align, disableAutoFlip]);
+    }, [requestedAlign, disableAutoFlip]);
 
     // The alignment's pointer margin can push the box past the viewport edge once it keeps its full width.
+    // Corrects each placement once: re-measuring its own correction never settles when the box is wider than the
+    // viewport or layout snaps it to whole pixels (zoomed frames), and loops until React aborts (#185).
+    const clampedOffsetRef = useRef<object | null>(null);
     useLayoutEffect(() => {
       const target = tooltipElement.current;
-      if (!target || !("left" in offset)) return;
+      if (!target || !("left" in offset) || clampedOffsetRef.current === offset) return;
       const rect = target.getBoundingClientRect();
-      const overflow = Math.max(0, rect.right - document.documentElement.clientWidth) || Math.min(0, rect.left);
-      if (overflow) setOffset((current) => ({ ...current, left: (current as { left: number }).left - overflow }));
+      const rightOverflow = Math.max(0, rect.right - document.documentElement.clientWidth);
+      // A box wider than the viewport keeps its start visible.
+      const overflow = rightOverflow ? Math.min(rightOverflow, rect.left) : Math.min(0, rect.left);
+      if (!overflow) return;
+      const clamped = { ...offset, left: (offset as { left: number }).left - overflow };
+      clampedOffsetRef.current = clamped;
+      setOffset(clamped);
     }, [offset, align]);
 
     const performAnimation = useCallback(
@@ -168,7 +181,7 @@ const TooltipInner = forwardRef(
             </div>
           </div>
         ) : null,
-      [injected, offset, title, visibilityClasses, tooltipElement, performAnimation],
+      [injected, align, offset, title, visibilityClasses, tooltipElement, performAnimation],
     );
 
     useEffect(() => {
@@ -197,11 +210,13 @@ const TooltipInner = forwardRef(
       child.props.onMouseLeave?.(e);
     };
 
+    const childRef = child.ref;
     const clone = cloneElement(child, {
       ...child.props,
       ref(el: any) {
         setRef(triggerElement, el);
         setRef(ref, el);
+        setRef(childRef, el);
       },
       ...(!needFallback ? { onMouseEnter, onMouseLeave } : {}),
     });

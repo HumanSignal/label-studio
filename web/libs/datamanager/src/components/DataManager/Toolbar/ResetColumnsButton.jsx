@@ -1,12 +1,12 @@
+import { useState } from "react";
 import { inject, observer } from "mobx-react";
 import { FF_PROJECT_DM_COLUMN_DEFAULTS, isActive } from "@humansignal/core/lib/utils/feature-flags";
-import { Button } from "@humansignal/ui";
+import { ConfirmDialog, Button } from "@humansignal/ui";
 import {
   captureExploreDefaultsFromTab,
   currentUserIsManagingDmRole,
 } from "../../../stores/Tabs/project_column_defaults";
 import { useSDK } from "../../../providers/SDKProvider";
-import { Modal } from "../../Common/Modal/Modal";
 
 const MANAGE_DEFAULTS_EVENT = "dataManagerSettingsClicked";
 export const SAVE_AS_DEFAULT_EVENT = "saveColumnsAsProjectDefault";
@@ -28,7 +28,8 @@ const injector = inject(({ store }) => {
  * Save / Manage Defaults only when the host registered handlers.
  */
 export const ResetColumnsButton = injector(
-  observer(({ view, locked, enabled, enableSaveAsDefault = false }) => {
+  observer(({ view, locked, enabled, enableSaveAsDefault = false, onRequestConfirm }) => {
+    const [pendingConfirm, setPendingConfirm] = useState(null);
     const sdk = useSDK();
     if (!enabled || !currentUserIsManagingDmRole()) return null;
 
@@ -37,29 +38,40 @@ export const ResetColumnsButton = injector(
 
     const confirmResetTab = () => {
       if (locked || !view) return;
-      Modal.confirm({
-        title: "Reset this tab’s columns?",
-        body: "This will reset the order and visibility of all columns on this tab to the project defaults.",
+      const config = {
+        title: "Reset this tab's columns?",
+        children: "This will reset the order and visibility of all columns on this tab to the project defaults.",
         okText: "Reset",
         cancelText: "Cancel",
         buttonLook: "negative",
         onOk() {
           view?.resetColumnsToProjectDefaults();
         },
-      });
+      };
+      if (onRequestConfirm) {
+        onRequestConfirm(config);
+      } else {
+        setPendingConfirm(config);
+      }
     };
 
     const confirmSaveAsDefault = () => {
       if (locked || !view || !canSaveAsDefault) return;
-      Modal.confirm({
+      const config = {
         title: "Save as Default?",
-        body: "This will save the current tab’s column order and visibility as the default for this project. The saved layout applies to Managers+ only. Existing tabs keep their customizations. This does not change who can access columns.",
+        children:
+          "This will save the current tab's column order and visibility as the default for this project. The saved layout applies to Managers+ only. Existing tabs keep their customizations. This does not change who can access columns.",
         okText: "Save as Default",
         cancelText: "Cancel",
         onOk() {
           return sdk.invoke(SAVE_AS_DEFAULT_EVENT, captureExploreDefaultsFromTab(view));
         },
-      });
+      };
+      if (onRequestConfirm) {
+        onRequestConfirm(config);
+      } else {
+        setPendingConfirm(config);
+      }
     };
 
     return (
@@ -76,7 +88,7 @@ export const ResetColumnsButton = injector(
           title={
             locked
               ? "This tab is locked. Unlock it to reset columns."
-              : "Reset this tab’s column order and visibility to project defaults"
+              : "Reset this tab's column order and visibility to project defaults"
           }
           onClick={confirmResetTab}
         >
@@ -109,13 +121,22 @@ export const ResetColumnsButton = injector(
             title={
               locked
                 ? "This tab is locked. Unlock it to save columns as the project default."
-                : "Save this tab’s column order and visibility as the project default"
+                : "Save this tab's column order and visibility as the project default"
             }
             onClick={confirmSaveAsDefault}
           >
             Save as Default
           </Button>
         ) : null}
+        {!onRequestConfirm && (
+          <ConfirmDialog
+            {...pendingConfirm}
+            open={pendingConfirm !== null}
+            onOpenChange={(open) => {
+              if (!open) setPendingConfirm(null);
+            }}
+          />
+        )}
       </div>
     );
   }),

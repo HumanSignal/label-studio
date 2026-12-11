@@ -9,7 +9,7 @@
  * collapsed highwater shows the throbber; expanded view moves it to the active
  * step so the header and children never animate at the same time.
  */
-import { CaretDownIcon, CheckCircleIcon, XCircleIcon } from "@humansignal/icons";
+import { CaretDownIcon, CheckCircleIcon, WarningIcon, XCircleIcon } from "@humansignal/icons";
 import { type HTMLAttributes, type ReactNode, useState } from "react";
 import { cn } from "../../../utils/utils";
 import { Badge } from "../../badge/badge";
@@ -17,13 +17,16 @@ import { Typography } from "../../typography/typography";
 import { AiChatLoadingIcon } from "../ai-chat-loading";
 import styles from "./ai-chat-tool-activity.module.css";
 
-export type AiChatToolActivityStatus = "pending" | "running" | "completed" | "failed";
+/** `attention`: the step finished but left something to act on (e.g. a check that asked for changes). */
+export type AiChatToolActivityStatus = "pending" | "running" | "completed" | "failed" | "attention";
 
 export interface AiChatToolActivityItem {
   id: string;
   label: string;
   detail?: string;
   status?: AiChatToolActivityStatus;
+  /** Badge text in place of the status's default ("Completed", "Needs attention", …). */
+  statusLabel?: string;
   icon?: ReactNode;
   children?: ReactNode;
 }
@@ -35,6 +38,11 @@ export interface AiChatToolActivityProps extends Omit<HTMLAttributes<HTMLDivElem
   defaultExpanded?: boolean;
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
+  /**
+   * Shows the busy loader even when no item is running (e.g. the agent is between tool calls).
+   * Defaults to "some item is running or pending".
+   */
+  busy?: boolean;
   /** Custom body replacing the default item list. */
   children?: ReactNode;
 }
@@ -46,8 +54,11 @@ function StatusIcon({ status }: { status?: AiChatToolActivityStatus }) {
   if (status === "failed") {
     return <XCircleIcon size={14} weight="bold" className={styles.statusFailed} aria-hidden />;
   }
+  if (status === "attention") {
+    return <WarningIcon size={14} weight="bold" className={styles.statusAttention} aria-hidden />;
+  }
   if (status === "running" || status === "pending") {
-    return <AiChatLoadingIcon variant="dots" className={styles.statusBusy} />;
+    return <AiChatLoadingIcon animation="dots" className={styles.statusBusy} />;
   }
   return <span className={styles.statusPending} aria-hidden />;
 }
@@ -64,32 +75,25 @@ function isBusyStatus(status?: AiChatToolActivityStatus) {
   return status === "running" || status === "pending";
 }
 
-function statusBadge(status?: AiChatToolActivityStatus) {
-  if (status === "completed")
-    return (
-      <Badge variant="positive" size="small">
-        Completed
-      </Badge>
-    );
-  if (status === "failed")
-    return (
-      <Badge variant="negative" size="small">
-        Failed
-      </Badge>
-    );
-  if (status === "running")
-    return (
-      <Badge variant="primary" size="small">
-        Running
-      </Badge>
-    );
-  if (status === "pending")
-    return (
-      <Badge variant="warning" size="small">
-        Pending
-      </Badge>
-    );
-  return null;
+const STATUS_BADGES: Record<
+  AiChatToolActivityStatus,
+  { variant: "positive" | "negative" | "primary" | "warning"; label: string }
+> = {
+  completed: { variant: "positive", label: "Completed" },
+  failed: { variant: "negative", label: "Failed" },
+  running: { variant: "primary", label: "Running" },
+  pending: { variant: "warning", label: "Pending" },
+  attention: { variant: "warning", label: "Needs attention" },
+};
+
+function statusBadge(status?: AiChatToolActivityStatus, label?: string) {
+  if (!status) return null;
+  const badge = STATUS_BADGES[status];
+  return (
+    <Badge variant={badge.variant} size="small">
+      {label || badge.label}
+    </Badge>
+  );
 }
 
 export function AiChatToolActivity({
@@ -98,6 +102,7 @@ export function AiChatToolActivity({
   defaultExpanded = false,
   expanded: controlledExpanded,
   onExpandedChange,
+  busy,
   children,
   className,
   ...rest
@@ -105,9 +110,16 @@ export function AiChatToolActivity({
   const [internalExpanded, setInternalExpanded] = useState(defaultExpanded);
   const isControlled = controlledExpanded !== undefined;
   const isExpanded = isControlled ? controlledExpanded : internalExpanded;
-  const isBusy = items.some((item) => isBusyStatus(item.status));
+  const hasBusyItem = items.some((item) => isBusyStatus(item.status));
+  const isBusy = busy ?? hasBusyItem;
+  // Nothing to list: the summary is a status line, not a disclosure, and never opens an empty panel.
+  const hasBody = children != null || items.length > 0;
+  const isOpen = isExpanded && hasBody;
+  // One throbber: on the header unless the open list shows a running row that carries its own.
+  const showHeaderBusyIcon = isBusy && !(isOpen && hasBusyItem);
 
   const setExpanded = (next: boolean) => {
+    if (!hasBody) return;
     if (!isControlled) {
       setInternalExpanded(next);
     }
@@ -119,23 +131,23 @@ export function AiChatToolActivity({
       <button
         type="button"
         className={styles.summary}
-        aria-expanded={isExpanded}
+        aria-expanded={hasBody ? isOpen : undefined}
         aria-busy={isBusy || undefined}
-        onClick={() => setExpanded(!isExpanded)}
+        onClick={() => setExpanded(!isOpen)}
       >
         <CaretDownIcon
           size={12}
           weight="bold"
-          className={cn(styles.chevron, !isExpanded && styles.chevronClosed)}
+          className={cn(styles.chevron, !isOpen && styles.chevronClosed)}
           aria-hidden
         />
-        {isBusy && !isExpanded ? <AiChatLoadingIcon variant="dots" className={styles.statusBusy} /> : null}
+        {showHeaderBusyIcon ? <AiChatLoadingIcon animation="dots" className={styles.statusBusy} /> : null}
         <Typography variant="label" size="small" as="span" className={styles.summaryLabel}>
           {summary}
         </Typography>
       </button>
 
-      {isExpanded ? (
+      {isOpen ? (
         <div className={styles.panel}>
           {children ?? (
             <ul className={styles.list}>
@@ -160,7 +172,7 @@ export function AiChatToolActivity({
                     ) : null}
                     {item.children}
                   </div>
-                  <span className={styles.itemBadge}>{statusBadge(item.status)}</span>
+                  <span className={styles.itemBadge}>{statusBadge(item.status, item.statusLabel)}</span>
                 </li>
               ))}
             </ul>

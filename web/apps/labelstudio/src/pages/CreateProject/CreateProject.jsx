@@ -1,11 +1,8 @@
-import { EnterpriseBadge, Select, Typography } from "@humansignal/ui";
 import React from "react";
 import { useHistory } from "react-router";
 import { ToggleItems } from "../../components";
-import { Button } from "@humansignal/ui";
-import { Modal } from "../../components/Modal/Modal";
+import { Button, ModalWindow } from "@humansignal/ui";
 import { Space } from "../../components/Space/Space";
-import { HeidiTips } from "../../components/HeidiTips/HeidiTips";
 import { useAPI } from "../../providers/ApiProvider";
 import { cn } from "../../utils/bem";
 import { ConfigPage } from "./Config/Config";
@@ -13,77 +10,8 @@ import "./CreateProject.prefix.css";
 import { ImportPage } from "./Import/Import";
 import { useImportPage } from "./Import/useImportPage";
 import { useDraftProject } from "./utils/useDraftProject";
-import { Input, TextArea } from "../../components/Form";
-import { FF_LSDV_E_297, isFF } from "../../utils/feature-flags";
-import { createURL } from "../../components/HeidiTips/utils";
-
-const ProjectName = ({ name, setName, onSaveName, onSubmit, error, description, setDescription, show = true }) =>
-  !show ? null : (
-    <form
-      className={cn("project-name").toClassName()}
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSubmit();
-      }}
-    >
-      <div className="w-full flex flex-col gap-2">
-        <label className="w-full" htmlFor="project_name">
-          Project Name
-        </label>
-        <Input
-          name="name"
-          id="project_name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onBlur={onSaveName}
-          className="project-title w-full"
-        />
-        {error && <span className="-mt-1 text-negative-content">{error}</span>}
-      </div>
-      <div className="w-full flex flex-col gap-2">
-        <label className="w-full" htmlFor="project_description">
-          Description
-        </label>
-        <TextArea
-          name="description"
-          id="project_description"
-          placeholder="Optional description of your project"
-          rows="4"
-          style={{ minHeight: 100 }}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          className="project-description w-full"
-        />
-      </div>
-      {isFF(FF_LSDV_E_297) && (
-        <div className="w-full flex flex-col gap-2">
-          <label>
-            Workspace
-            <EnterpriseBadge className="ml-tight" />
-          </label>
-          <Select placeholder="Select an option" disabled options={[]} />
-          <Typography size="small" className="mt-tight mb-wider">
-            Simplify project management by organizing projects into workspaces.{" "}
-            <a
-              href={createURL(
-                "https://docs.humansignal.com/guide/manage_projects#Create-workspaces-to-organize-projects",
-                {
-                  experiment: "project_creation_dropdown",
-                  treatment: "simplify_project_management",
-                },
-              )}
-              target="_blank"
-              rel="noreferrer"
-              className="underline hover:no-underline"
-            >
-              Learn more
-            </a>
-          </Typography>
-          <HeidiTips collection="projectCreation" />
-        </div>
-      )}
-    </form>
-  );
+import { ProjectName, useProjectNameForm } from "./ProjectNameStep";
+import { useFormValue } from "@humansignal/app-common/forms";
 
 export const CreateProject = ({ onClose }) => {
   const [step, _setStep] = React.useState("name"); // name | import | config
@@ -93,9 +21,8 @@ export const CreateProject = ({ onClose }) => {
   const history = useHistory();
   const api = useAPI();
 
-  const [name, setName] = React.useState("");
-  const [error, setError] = React.useState();
-  const [description, setDescription] = React.useState("");
+  // Whether the API refused the name as it was left: the project cannot be saved until it changes.
+  const [error, setError] = React.useState(false);
   const [sample, setSample] = React.useState(null);
 
   const setStep = React.useCallback((step) => {
@@ -108,10 +35,6 @@ export const CreateProject = ({ onClose }) => {
     __lsa(`create_project.tab.${eventNameMap[step]}`);
   }, []);
 
-  React.useEffect(() => {
-    setError(null);
-  }, [name]);
-
   const { columns, uploading, uploadDisabled, finishUpload, pageProps, uploadSample } = useImportPage(project, sample);
 
   const rootClass = cn("create-project");
@@ -122,35 +45,20 @@ export const CreateProject = ({ onClose }) => {
     config: "Labeling Setup",
   };
 
-  // name intentionally skipped from deps:
-  // this should trigger only once when we got project loaded
-  React.useEffect(() => {
-    project && !name && setName(project.title);
-  }, [project]);
-
-  const projectBody = React.useMemo(
-    () => ({
-      title: name,
-      description,
-      label_config: project?.label_config ?? "<View></View>",
-    }),
-    [name, description, project?.label_config],
-  );
-
-  const onCreate = React.useCallback(async () => {
+  const create = async ({ title, description }) => {
     // First, persist project with label_config so import/reimport validates against it
     const response = await api.callApi("updateProject", {
       params: {
         pk: project.id,
       },
-      body: { ...projectBody, is_draft: false },
+      body: { title, description, label_config: project?.label_config ?? "<View></View>", is_draft: false },
     });
 
-    if (response === null) return;
+    if (response === null) return null;
 
     const imported = await finishUpload();
 
-    if (!imported) return;
+    if (!imported) return null;
 
     setWaitingStatus(true);
 
@@ -161,23 +69,48 @@ export const CreateProject = ({ onClose }) => {
     setWaitingStatus(false);
 
     history.push(`/projects/${response.id}/data`);
-  }, [project, projectBody, finishUpload]);
+    return response;
+  };
+  const createRef = React.useRef(create);
+  createRef.current = create;
+  const form = useProjectNameForm((values) => createRef.current(values));
+  const name = useFormValue(form, "title");
+
+  // A new name is no longer the refused one: its error goes with it.
+  React.useEffect(() => {
+    setError(false);
+    form.clearError("title");
+  }, [name]);
+
+  // Once the draft project is loaded, its title is the starting name.
+  React.useEffect(() => {
+    if (project && !form.getValues().title) form.setValue("title", project.title ?? "");
+  }, [project]);
+
+  const onCreate = () => form.submit();
 
   const onSaveName = async () => {
-    if (error) return;
+    if (error || !project) return;
     const res = await api.callApi("updateProjectRaw", {
       params: {
         pk: project.id,
       },
       body: {
-        title: name,
+        title: form.getValues().title,
       },
     });
 
-    if (res.ok) return;
+    if (res.ok) {
+      form.clearError("title");
+      return;
+    }
     const err = await res.json();
+    const message = err.validation_errors?.title;
 
-    setError(err.validation_errors?.title);
+    if (message) {
+      form.setError("title", Array.isArray(message) ? message.join(" ") : String(message));
+      setError(true);
+    }
   };
 
   const onDelete = React.useCallback(() => {
@@ -196,10 +129,35 @@ export const CreateProject = ({ onClose }) => {
     performClose();
   }, [project]);
 
+  // Escape discards the draft. It is handled on the document, after the editors and dropdowns inside have
+  // had the chance to use it (they stop it from bubbling); onEscapeKeyDown keeps ModalWindow from closing first.
+  const onDeleteRef = React.useRef(onDelete);
+  onDeleteRef.current = onDelete;
+  React.useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") onDeleteRef.current();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   return (
-    <Modal onHide={onDelete} closeOnClickOutside={false} allowToInterceptEscape fullscreen visible bare>
+    <ModalWindow
+      open
+      onOpenChange={() => {}}
+      title="Create Project"
+      hideHeader
+      size="fullscreen"
+      // Focus the dialog itself, not its first button (Cancel), so Enter does nothing on open.
+      onOpenAutoFocus={(e) => e.preventDefault()}
+      onEscapeKeyDown={(e) => e.preventDefault()}
+      showCloseButton={false}
+      closeOnScrimClick={false}
+      bodyClassName="flex min-h-0 flex-col p-0"
+      dataTestId="create-project-modal"
+    >
       <div className={rootClass}>
-        <Modal.Header>
+        <div className={rootClass.elem("header").toClassName()}>
           <h1>Create Project</h1>
           <ToggleItems items={steps} active={step} onSelect={setStep} />
 
@@ -214,26 +172,16 @@ export const CreateProject = ({ onClose }) => {
               Cancel
             </Button>
             <Button
-              look="primary"
               onClick={onCreate}
-              waiting={waiting || uploading}
+              waiting={waiting || uploading || form.isSubmitting}
               waitingClickable={false}
               disabled={!project || uploadDisabled || error}
             >
               Save
             </Button>
           </Space>
-        </Modal.Header>
-        <ProjectName
-          name={name}
-          setName={setName}
-          error={error}
-          onSaveName={onSaveName}
-          onSubmit={onCreate}
-          description={description}
-          setDescription={setDescription}
-          show={step === "name"}
-        />
+        </div>
+        <ProjectName form={form} onSaveName={onSaveName} show={step === "name"} />
         <ImportPage
           project={project}
           show={step === "import"}
@@ -251,6 +199,6 @@ export const CreateProject = ({ onClose }) => {
           disableSaveButton={true}
         />
       </div>
-    </Modal>
+    </ModalWindow>
   );
 };

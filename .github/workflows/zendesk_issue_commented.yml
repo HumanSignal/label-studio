@@ -5,14 +5,14 @@ on:
     types:
       - created
 
+permissions: {}
+
 jobs:
   issue_commented:
     name: Issue comment
     if: ${{ !github.event.issue.pull_request && github.event.comment.user.login != 'heidi-humansignal' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - env:
           ZENDESK_HOST: ${{ vars.ZENDESK_HOST }}
           ZENDESK_USER: ${{ vars.ZENDESK_USER }}

@@ -1,5 +1,5 @@
+import { Spinner } from "@humansignal/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Spinner } from "../../../components";
 import { cn } from "../../../utils/bem";
 import "./Config.prefix.css";
 import { EMPTY_CONFIG } from "./Template";
@@ -178,7 +178,11 @@ export const Preview = ({ config, data, error, loading, project }) => {
           ))}
         </div>
       )}
-      {!data && loading && <Spinner style={{ width: "100%", height: "50vh" }} />}
+      {!data && loading && (
+        <div className="w-full h-[50vh]">
+          <Spinner fill />
+        </div>
+      )}
       <div id="label-studio" className={configClass.elem("preview-ui").toClassName()} ref={rootRef} />
     </div>
   );

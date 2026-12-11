@@ -26,8 +26,8 @@ export const TreeSelect = memo(({ allLabel, emptyState }: TreeSelectProps) => {
           data.current.map((node) => <TreeNode key={node.id} {...node} />)
         )
       ) : (
-        <div className="flex items-center justify-center w-full p-wide min-h-[80px]">
-          <Spinner size={24} />
+        <div className="w-full p-wide min-h-[80px]">
+          <Spinner fill />
         </div>
       )}
     </div>

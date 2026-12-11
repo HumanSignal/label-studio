@@ -1,4 +1,4 @@
-import { Button, EmptyState, SimpleCard, Spinner, Tooltip, Typography } from "@humansignal/ui";
+import { Button, EmptyState, Spinner, Tooltip, Typography, Card } from "@humansignal/ui";
 import {
   IconCloudCustom,
   IconCloudProviderAzure,
@@ -50,7 +50,7 @@ export const StorageSettings = () => {
   }, [location, history, isLoaded]);
 
   return (
-    <section className="max-w-[680px]">
+    <section className="max-w-[680px] flex flex-col min-h-full">
       <Typography variant="headline" size="medium" className="mb-base">
         Cloud Storage
       </Typography>
@@ -61,15 +61,11 @@ export const StorageSettings = () => {
         </Typography>
       )}
 
-      {isLoading && !isLoaded && (
-        <div className="flex items-center justify-center h-[50rem]">
-          <Spinner />
-        </div>
-      )}
+      {isLoading && !isLoaded && <Spinner size="large" fill />}
 
       {/* Always render StorageSet components (hidden when showing EmptyState) so refs are populated */}
       <div className={!hasAnyStorages && isLoaded ? "hidden" : ""}>
-        <div className="grid grid-cols-2 gap-8">
+        <div className="grid grid-cols-2 gap-wider">
           <StorageSet
             ref={sourceStorageRef}
             title="Source Cloud Storage"
@@ -101,7 +97,7 @@ export const StorageSettings = () => {
 
       {/* Show EmptyState when no storages exist */}
       {!hasAnyStorages && isLoaded && !isLoading && (
-        <SimpleCard title="" className="bg-primary-background border-primary-border-subtler p-base">
+        <Card size="compact" title="" className="bg-primary-background border-primary-border-subtler p-base">
           <EmptyState
             size="medium"
             variant="primary"
@@ -111,22 +107,22 @@ export const StorageSettings = () => {
             additionalContent={
               <div className="flex items-center justify-center gap-base" data-testid="dm-storage-provider-icons">
                 <Tooltip title="Amazon S3">
-                  <div className="flex items-center justify-center p-2" aria-label="Amazon S3">
+                  <div className="flex items-center justify-center p-tight" aria-label="Amazon S3">
                     <IconCloudProviderS3 width={32} height={32} className="text-neutral-content-subtler" />
                   </div>
                 </Tooltip>
                 <Tooltip title="Google Cloud Storage">
-                  <div className="flex items-center justify-center p-2" aria-label="Google Cloud Storage">
+                  <div className="flex items-center justify-center p-tight" aria-label="Google Cloud Storage">
                     <IconCloudProviderGCS width={32} height={32} className="text-neutral-content-subtler" />
                   </div>
                 </Tooltip>
                 <Tooltip title="Azure Blob Storage">
-                  <div className="flex items-center justify-center p-2" aria-label="Azure Blob Storage">
+                  <div className="flex items-center justify-center p-tight" aria-label="Azure Blob Storage">
                     <IconCloudProviderAzure width={32} height={32} className="text-neutral-content-subtler" />
                   </div>
                 </Tooltip>
                 <Tooltip title="Redis Storage">
-                  <div className="flex items-center justify-center p-2" aria-label="Redis Storage">
+                  <div className="flex items-center justify-center p-tight" aria-label="Redis Storage">
                     <IconCloudProviderRedis width={32} height={32} className="text-neutral-content-subtler" />
                   </div>
                 </Tooltip>
@@ -135,7 +131,6 @@ export const StorageSettings = () => {
             actions={
               <div className="flex gap-base">
                 <Button
-                  look="primary"
                   data-testid="add-source-storage-button-empty-state"
                   aria-label="Add Source Storage"
                   onClick={() => sourceStorageRef.current?.openAddModal()}
@@ -143,7 +138,6 @@ export const StorageSettings = () => {
                   Add Source Storage
                 </Button>
                 <Button
-                  look="primary"
                   data-testid="add-target-storage-button-empty-state"
                   aria-label="Add Target Storage"
                   onClick={() => targetStorageRef.current?.openAddModal()}
@@ -161,7 +155,7 @@ export const StorageSettings = () => {
                     rel="noopener noreferrer"
                     data-testid="storage-help-link"
                     aria-label="Learn more about cloud storage (opens in new window)"
-                    className="inline-flex items-center gap-1 hover:underline"
+                    className="inline-flex items-center gap-tighter hover:underline"
                   >
                     Learn more
                     <IconExternal width={16} height={16} />
@@ -170,7 +164,7 @@ export const StorageSettings = () => {
               )
             }
           />
-        </SimpleCard>
+        </Card>
       )}
     </section>
   );

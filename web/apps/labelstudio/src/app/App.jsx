@@ -1,9 +1,11 @@
 /* global Sentry */
 
+import { registerLeaveGuard } from "@humansignal/app-common/forms";
 import { createBrowserHistory } from "history";
 import { render } from "react-dom";
 import { Router } from "react-router-dom";
 import { LEAVE_BLOCKER_KEY, leaveBlockerCallback } from "../components/LeaveBlocker/LeaveBlocker";
+import { UnsavedChanges } from "../pages/CreateProject/Config/UnsavedChanges";
 import { initSentry } from "../config/Sentry";
 import { ApiProvider, useAPI } from "../providers/ApiProvider";
 import { AppStoreProvider } from "../providers/AppStoreProvider";
@@ -13,6 +15,7 @@ import { ProjectProvider } from "../providers/ProjectProvider";
 import { RoutesProvider } from "../providers/RoutesProvider";
 import { DRAFT_GUARD_KEY, DraftGuard, draftGuardCallback } from "../components/DraftGuard/DraftGuard";
 import { AsyncPage } from "./AsyncPage/AsyncPage";
+import { UNBLOCK_HISTORY_MESSAGE } from "./constants";
 import ErrorBoundary from "./ErrorBoundary";
 import { TourProvider } from "@humansignal/core";
 import { ToastProvider, ToastViewport } from "@humansignal/ui";
@@ -26,8 +29,10 @@ import "@humansignal/ui/src/tailwind.css";
 import "./App.prefix.css";
 import { AuthProvider } from "@humansignal/core/providers/AuthProvider";
 
+// Forms that ask for a leave guard use the app's dialog and router blocker.
+registerLeaveGuard(UnsavedChanges);
+
 const baseURL = new URL(APP_SETTINGS.hostname || location.origin);
-export const UNBLOCK_HISTORY_MESSAGE = "UNBLOCK_HISTORY";
 
 const browserHistory = createBrowserHistory({
   basename: baseURL.pathname || "/",

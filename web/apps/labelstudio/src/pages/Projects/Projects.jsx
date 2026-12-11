@@ -1,9 +1,8 @@
 import React, { useState } from "react";
 import { useParams as useRouterParams } from "react-router";
 import { Redirect } from "react-router-dom";
-import { Button } from "@humansignal/ui";
+import { Button, Spinner } from "@humansignal/ui";
 import { Oneof } from "../../components/Oneof/Oneof";
-import { Spinner } from "../../components/Spinner/Spinner";
 import { ApiContext } from "../../providers/ApiProvider";
 import { useContextProps } from "../../providers/RoutesProvider";
 import { cn } from "../../utils/bem";
@@ -120,7 +119,7 @@ export const ProjectsPage = () => {
     <div className={cn("projects-page").toClassName()}>
       <Oneof value={networkState}>
         <div className={cn("projects-page").elem("loading").toClassName()} case="loading">
-          <Spinner size={64} />
+          <Spinner size="large" />
         </div>
         <div className={cn("projects-page").elem("content").toClassName()} case="loaded">
           {projectsList.length ? (

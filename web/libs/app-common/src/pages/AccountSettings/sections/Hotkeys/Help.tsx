@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
-import { modal } from "@humansignal/ui/lib/modal";
+import { ModalWindow } from "@humansignal/ui";
 import clsx from "clsx";
 import { getProjectHotkeysSettingsPath, getProjectIdFromPathname } from "@humansignal/core/lib/utils/hotkeysProject";
 import { effectiveHotkeys } from "../../hotkeys/effectiveHotkeys";
@@ -16,10 +16,6 @@ interface UrlMapping {
 
 interface GroupedHotkeys {
   [subgroup: string]: Hotkey[];
-}
-
-interface ModalReturn {
-  close: () => void | Promise<void>;
 }
 
 interface HotkeyHelpModalProps {
@@ -115,21 +111,23 @@ const HotkeyHelpModal = ({ sectionsToShow }: HotkeyHelpModalProps) => {
 
       return (
         <div key={sectionId} className="border border-neutral-border rounded-lg">
-          <div className="px-4 py-3 border-b border-neutral-border">
+          <div className="px-base py-base border-b border-neutral-border">
             <h3 className="font-medium">{section.title}</h3>
             <p className="text-sm text-neutral-content-subtler">{section.description}</p>
           </div>
 
-          <div className="p-4">
-            <div className="space-y-2">
+          <div className="p-base">
+            <div className="space-y-tight">
               {subgroups.map((subgroup) => (
                 <div
                   key={subgroup}
-                  className={clsx(subgroup !== "default" && "mt-4 pt-2 border rounded-md border-neutral-border p-3")}
+                  className={clsx(
+                    subgroup !== "default" && "mt-base pt-tight border rounded-md border-neutral-border p-base",
+                  )}
                 >
                   {subgroup !== "default" && (
-                    <div className="mb-3">
-                      <div className="text-sm font-medium mb-1 capitalize">
+                    <div className="mb-base">
+                      <div className="text-sm font-medium mb-tighter capitalize">
                         {currentSections.find((s: Section) => s.id === subgroup)?.title || subgroup}
                       </div>
                       {currentSections.find((s: Section) => s.id === subgroup)?.description && (
@@ -141,7 +139,7 @@ const HotkeyHelpModal = ({ sectionsToShow }: HotkeyHelpModalProps) => {
                   )}
 
                   {groupedHotkeys[subgroup].map((hotkey: Hotkey) => (
-                    <div key={`${section.id}-${hotkey.element}`} className="flex items-center justify-between py-2">
+                    <div key={`${section.id}-${hotkey.element}`} className="flex items-center justify-between py-tight">
                       <div>
                         <div className="font-medium text-neutral-content">{hotkey.label}</div>
                         {hotkey.description && (
@@ -167,12 +165,9 @@ const HotkeyHelpModal = ({ sectionsToShow }: HotkeyHelpModalProps) => {
 
   const modalContent = useMemo(
     () => (
-      <div className="max-w-3xl max-h-[90vh] h-full overflow-hidden w-full mx-4 flex flex-col">
+      <div className="flex flex-col">
         <div className="px-wide py-base border-b border-neutral-border">
-          <div className="flex justify-between items-center">
-            <h2 className="text-lg font-semibold">Keyboard Shortcuts</h2>
-          </div>
-          <p className="text-sm text-neutral-content-subtler mt-1">
+          <p className="text-sm text-neutral-content-subtler">
             View all available keyboard shortcuts.&nbsp;
             <a
               href={customizationPath}
@@ -245,23 +240,27 @@ const determineSectionsToShow = (sectionOrUrl?: string | string[]): string[] => 
   return sectionsToShow;
 };
 
-export const openHotkeyHelp = (sectionOrUrl?: string | string[]): ModalReturn => {
-  const sectionsToShow = determineSectionsToShow(sectionOrUrl);
-
-  const modalInstance = modal({
-    title: "Keyboard Shortcuts",
-    body: () => <HotkeyHelpModal sectionsToShow={sectionsToShow} />,
-    bare: true,
-    allowClose: true,
-    width: 768,
-    style: {
-      maxWidth: "90vw",
-      maxHeight: "90vh",
-      height: "auto",
-    },
-  });
-
-  return {
-    close: () => modalInstance.close(),
-  };
-};
+/**
+ * The keyboard shortcuts reference. `sections` is a section id, a list of ids, or a URL to match;
+ * without it the dialog shows the sections for the current page.
+ */
+export const HotkeyHelpDialog = ({
+  open,
+  onOpenChange,
+  sections,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  sections?: string | string[];
+}) => (
+  <ModalWindow
+    open={open}
+    onOpenChange={onOpenChange}
+    title="Keyboard Shortcuts"
+    size="large"
+    bodyClassName="!p-0"
+    dataTestId="hotkey-help-modal"
+  >
+    {open && <HotkeyHelpModal sectionsToShow={determineSectionsToShow(sections)} />}
+  </ModalWindow>
+);

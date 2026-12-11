@@ -49,7 +49,7 @@ export const VirtualizedAnnotationPanel = observer(
           {!wasHydrated && (isStub || isHydrating) ? (
             <div className="min-h-0 flex-1 flex flex-col items-center justify-center bg-[var(--color-neutral-surface)]">
               <Spin size="large" />
-              <span className="mt-300 text-neutral-content-subtler">
+              <span className="mt-base text-neutral-content-subtler">
                 {isHydrating ? "Loading annotation..." : "Waiting to load..."}
               </span>
             </div>
@@ -365,7 +365,7 @@ const VirtualizedGrid = observer(({ store, annotations, root, includePredictions
         <>
           <Button
             size="small"
-            look="string"
+            look="ghost"
             onClick={scrollLeft}
             className={styles.left}
             aria-label="Move left"
@@ -375,7 +375,7 @@ const VirtualizedGrid = observer(({ store, annotations, root, includePredictions
           </Button>
           <Button
             size="small"
-            look="string"
+            look="ghost"
             onClick={scrollRight}
             className={styles.right}
             aria-label="Move right"

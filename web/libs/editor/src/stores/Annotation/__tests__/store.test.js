@@ -200,6 +200,24 @@ describe("Annotation store (store.js)", () => {
       expect(Number(store.annotationStore.history[0].pk)).toBe(historyRowId);
     });
 
+    it("addHistory carries acting_role from the API row and defaults it to null", () => {
+      const store = createStore();
+      store.initializeStore({
+        annotations: [{ id: "a1", pk: 100, result: [] }],
+      });
+      store.annotationStore.selectAnnotation(store.annotationStore.annotations[0].id);
+      store.annotationStore.addHistory({
+        id: 1,
+        annotation_id: 100,
+        action: "submitted",
+        result: [],
+        acting_role: "AN",
+      });
+      store.annotationStore.addHistory({ id: 2, annotation_id: 100, action: "updated", result: [], acting_role: null });
+      store.annotationStore.addHistory({ id: 3, annotation_id: 100, action: "updated", result: [] });
+      expect(store.annotationStore.history.map((h) => h.acting_role)).toEqual(["AN", null, null]);
+    });
+
     it("addAnnotation when root not set initializes root from store config", () => {
       const store = createStore();
       expect(store.annotationStore.root).toBeUndefined();

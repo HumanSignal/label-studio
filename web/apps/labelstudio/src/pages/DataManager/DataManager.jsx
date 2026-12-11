@@ -1,9 +1,7 @@
-import { Button, buttonVariant, ToastContext, ToastType } from "@humansignal/ui";
+import { Button, buttonVariant, ModalWindow, ToastContext, ToastType, Spinner } from "@humansignal/ui";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { generatePath, useHistory } from "react-router";
 import { Link, NavLink } from "react-router-dom";
-import { Spinner } from "../../components";
-import { modal } from "../../components/Modal/Modal";
 import { Space } from "../../components/Space/Space";
 import { useAPI } from "../../providers/ApiProvider";
 import { useProject } from "../../providers/ProjectProvider";
@@ -16,6 +14,7 @@ import { ExportPage } from "../ExportPage/ExportPage";
 import { clearProjectHotkeysRuntime } from "@humansignal/app-common/pages/AccountSettings/hooks/useHotkeys";
 import { initializeDataManager } from "./initializeDataManager";
 import { useReloadDataManagerOnProjectChange } from "./useReloadDataManagerOnProjectChange";
+import { sanitizeHtml } from "../../../../../libs/editor/src/utils/sanitizeHtml";
 
 import "./DataManager.prefix.css";
 
@@ -222,8 +221,8 @@ export const DataManagerPage = ({ ...props }) => {
   ) : (
     <>
       {loading && (
-        <div className="flex-1 absolute inset-0 flex items-center justify-center">
-          <Spinner size={64} />
+        <div className="flex-1 absolute inset-0">
+          <Spinner size="large" fill />
         </div>
       )}
       {/* Allow this to exist before the DataManager is initialized as the async app.fetchData call eventually calls startLabeling, and that requires the root element to exist */}
@@ -240,6 +239,7 @@ DataManagerPage.pages = {
 DataManagerPage.context = ({ dmRef }) => {
   const { project } = useProject();
   const [mode, setMode] = useState(dmRef?.mode ?? "explorer");
+  const [instructionsTitle, setInstructionsTitle] = useState(null);
 
   const links = {
     "/settings": "Settings",
@@ -263,11 +263,7 @@ DataManagerPage.context = ({ dmRef }) => {
     const { expert_instruction, show_instruction } = project;
 
     if (isLabelStream && show_instruction && expert_instruction) {
-      modal({
-        title: "Labeling Instructions",
-        body: <div dangerouslySetInnerHTML={{ __html: expert_instruction }} />,
-        style: { width: 680 },
-      });
+      setInstructionsTitle("Labeling Instructions");
     }
   };
 
@@ -290,22 +286,7 @@ DataManagerPage.context = ({ dmRef }) => {
   return project && project.id ? (
     <Space size="small">
       {project.expert_instruction && mode !== "explorer" && (
-        <Button
-          size="small"
-          look="outlined"
-          onClick={() => {
-            modal({
-              title: "Instructions",
-              body: () => (
-                <div
-                  dangerouslySetInnerHTML={{
-                    __html: project.expert_instruction,
-                  }}
-                />
-              ),
-            });
-          }}
-        >
+        <Button size="small" look="outlined" onClick={() => setInstructionsTitle("Instructions")}>
           Instructions
         </Button>
       )}
@@ -321,6 +302,16 @@ DataManagerPage.context = ({ dmRef }) => {
           {label}
         </Link>
       ))}
+      <ModalWindow
+        open={instructionsTitle !== null}
+        onOpenChange={(open) => !open && setInstructionsTitle(null)}
+        title={instructionsTitle ?? "Instructions"}
+        size="medium"
+        closeOnFocusOutside={false}
+        dataTestId="labeling-instructions-modal"
+      >
+        <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(project.expert_instruction ?? "") }} />
+      </ModalWindow>
     </Space>
   ) : null;
 };

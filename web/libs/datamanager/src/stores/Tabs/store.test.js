@@ -127,6 +127,85 @@ describe("TabStore setSelected view refresh (FIT-2914)", () => {
   });
 });
 
+describe("TabStore setSelected after the store is destroyed", () => {
+  // Navigating away (e.g. "Go to setup" from Label All Tasks) destroys the
+  // Data Manager store while setSelected is still waiting on its requests.
+  // A dead MST node has no parent, so getRoot(node) is the node itself and
+  // getRoot(...).SDK is undefined: resuming must not touch the dead tree.
+  const deferred = () => {
+    let resolve;
+    const promise = new Promise((r) => {
+      resolve = r;
+    });
+    return { promise, resolve };
+  };
+
+  const setup = () => {
+    History.navigate = mock(() => {});
+    const invoke = mock(() => {});
+    const root = RootStore.create({
+      SDK: { hasInterface: () => false, invoke },
+      viewsStore: {
+        views: [{ id: 5, title: "Saved", saved: true, key: "saved-key" }],
+      },
+    });
+    const tab = deferred();
+    const tasks = deferred();
+    root.apiCall = (method) => (method === "tab" ? tab.promise : Promise.resolve({}));
+    root.dataStore.reload = () => tasks.promise;
+    return { root, invoke, tab, tasks };
+  };
+
+  const flush = async () => {
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+  };
+
+  it("does not invoke SDK events once the tree is destroyed mid-refresh", async () => {
+    const { root, invoke, tab, tasks } = setup();
+    const view = root.viewsStore.views[0];
+
+    const pending = root.viewsStore.setSelected(5);
+    await flush();
+    invoke.mockClear();
+
+    destroy(root);
+    expect(isAlive(view)).toBe(false);
+
+    tasks.resolve();
+    tab.resolve({ id: 5, title: "Saved" });
+
+    await expect(pending).resolves.toBeUndefined();
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("does not invoke SDK events when the tree dies after the view refresh", async () => {
+    const { root, invoke, tab, tasks } = setup();
+
+    const pending = root.viewsStore.setSelected(5);
+    await flush();
+    tab.resolve({ id: 5, title: "Saved" });
+    await flush();
+    invoke.mockClear();
+
+    destroy(root);
+    tasks.resolve();
+
+    await expect(pending).resolves.toBeUndefined();
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("does not invoke a selection change event on a dead selection", () => {
+    const { root, invoke } = setup();
+    const selection = root.viewsStore.views[0].selected;
+    invoke.mockClear();
+
+    destroy(root);
+
+    expect(() => selection._invokeChangeEvent()).not.toThrow();
+    expect(invoke).not.toHaveBeenCalled();
+  });
+});
+
 describe("TabStore createSnapshot / saveView (BROS-1491)", () => {
   let root;
 

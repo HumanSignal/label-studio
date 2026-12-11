@@ -20,3 +20,14 @@ describe("Tabs.prefix.css item-title font size", () => {
     expect(itemTitleBlock).toMatch(/font-size:\s*var\(--font-size-label-small\)/);
   });
 });
+
+// The rename field is the design system Input: its frame owns height, padding and focus ring, so the tab styles
+// must not reach the native input inside it.
+describe("Tabs.prefix.css rename field", () => {
+  const css = fs.readFileSync(path.join(__dirname, "Tabs.prefix.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+
+  it("leaves the inner input of the rename field to the design system", () => {
+    const edit = css.slice(css.indexOf("&_edit"));
+    expect(edit.slice(0, edit.indexOf("&__item_locked"))).not.toMatch(/&\s+input\b/);
+  });
+});

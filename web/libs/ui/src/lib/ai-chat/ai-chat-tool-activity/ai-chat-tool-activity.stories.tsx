@@ -4,7 +4,7 @@ import { AiChatToolActivity } from "./ai-chat-tool-activity";
 
 const meta: Meta<typeof AiChatToolActivity> = {
   component: AiChatToolActivity,
-  title: "UI/AI Chat/Tool Activity",
+  title: "Product/AI Chat/Tool Activity",
   parameters: {
     docs: {
       description: {
@@ -23,6 +23,13 @@ const items = [
   { id: "2", label: "Propose interface XML", detail: "interface.xml", status: "running" as const },
   { id: "3", label: "Validate tags", status: "pending" as const },
   { id: "4", label: "Apply hotkeys", status: "failed" as const },
+  {
+    id: "5",
+    label: "Visual review",
+    detail: "The answer section sits below a large empty gap.",
+    status: "attention" as const,
+    statusLabel: "Needs revision",
+  },
 ];
 
 export const Expanded: Story = {

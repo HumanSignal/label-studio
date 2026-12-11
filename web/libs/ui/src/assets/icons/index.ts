@@ -1,4 +1,6 @@
 export * from "./icons";
+// HumanSignal icons drawn in the Phosphor style (FIT-3911).
+export * from "./custom-icons";
 
 export { ReactComponent as IconAIAssistant } from "./ai-assistant.svg";
 export { ReactComponent as IconAllProjects } from "./all-projects.svg";
@@ -41,7 +43,6 @@ export { ReactComponent as IconBookOpenText } from "./book-open-text.svg";
 export { ReactComponent as IconClosedBook } from "./closed-book.svg";
 export { ReactComponent as IconBouncing3Dots } from "./bouncing-3-dots.svg";
 export { ReactComponent as IconBoundingBox } from "./bounding-box.svg";
-export { ReactComponent as IconBrightnessTool } from "./brightness-tool.svg";
 export { ReactComponent as IconBrushTool } from "./brush-tool.svg";
 export { ReactComponent as IconBrushToolSmart } from "./brush-tool-smart.svg";
 export { ReactComponent as IconBraces } from "./braces.svg";
@@ -91,7 +92,6 @@ export { ReactComponent as IconCommentResolved } from "./comment-resolved.svg";
 export { ReactComponent as IconCommentUnresolved } from "./comment-unresolved.svg";
 export { ReactComponent as IconConfig } from "./config.svg";
 export { ReactComponent as IconContentCopy } from "./content-copy.svg";
-export { ReactComponent as IconContrastTool } from "./contrast-tool.svg";
 export { ReactComponent as IconCopy } from "./copy.svg";
 export { ReactComponent as IconCopyOutline } from "./copy-outline.svg";
 export { ReactComponent as IconCourses } from "./courses.svg";
@@ -102,7 +102,6 @@ export { ReactComponent as IconCrossCircleFilledRed } from "./cross-circle-fille
 export { ReactComponent as IconCrossNoPadding } from "./cross-no-padding.svg";
 export { ReactComponent as IconCursor } from "./cursor.svg";
 export { ReactComponent as IconCursorAgent } from "./cursor-agent.svg";
-export { ReactComponent as IconDatasets } from "./datasets.svg";
 export { ReactComponent as IconDelete } from "./delete.svg";
 export { ReactComponent as IconDetails } from "./details.svg";
 export { ReactComponent as IconDocument } from "./document.svg";
@@ -117,13 +116,11 @@ export { ReactComponent as IconEdit } from "./edit.svg";
 export { ReactComponent as IconEllipsis } from "./ellipsis.svg";
 export { ReactComponent as IconEllipsisVertical } from "./ellipsis-vertical.svg";
 export { ReactComponent as IconEmptyFolder } from "./folder-empty.svg";
-export { ReactComponent as IconEraserTool } from "./eraser-tool.svg";
 export { ReactComponent as IconError } from "./error.svg";
 export { ReactComponent as IconErrorAlt } from "./error-alt.svg";
 export { ReactComponent as IconExpand } from "./expand.svg";
 export { ReactComponent as IconExpandDiagonal } from "./expand-diagonal.svg";
 export { ReactComponent as IconExpandSmall } from "./expand-small.svg";
-export { ReactComponent as IconExpandTool } from "./expand-tool.svg";
 export { ReactComponent as IconExternal } from "./external.svg";
 export { ReactComponent as IconEyeClosed } from "./eye-closed.svg";
 export { ReactComponent as IconEyeOpened } from "./eye-opened.svg";
@@ -148,7 +145,6 @@ export { ReactComponent as IconGithub } from "./github.svg";
 export { ReactComponent as IconGlobe } from "./globe.svg";
 export { ReactComponent as IconGrid } from "./grid.svg";
 export { ReactComponent as IconHamburger } from "./hamburger.svg";
-export { ReactComponent as IconHandTool } from "./hand-tool.svg";
 export { ReactComponent as IconHelp } from "./help.svg";
 export { ReactComponent as IconHistoryRewind } from "./history-rewind.svg";
 export { ReactComponent as IconHome } from "./home.svg";
@@ -189,13 +185,13 @@ export { ReactComponent as IconMic } from "./mic.svg";
 export { ReactComponent as IconMinus } from "./minus.svg";
 export { ReactComponent as IconModel } from "./model.svg";
 export { ReactComponent as IconModels } from "./models.svg";
+export { ReactComponent as IconPrompts } from "./prompts.svg";
 export { ReactComponent as IconModelVersion } from "./model-version.svg";
 export { ReactComponent as IconMonitors } from "./monitors.svg";
 export { ReactComponent as IconMoveLeft } from "./move-left.svg";
 export { ReactComponent as IconMoveRight } from "./move-right.svg";
 export { ReactComponent as IconMoveUp } from "./move-up.svg";
 export { ReactComponent as IconMoveDown } from "./move-down.svg";
-export { ReactComponent as IconMoveTool } from "./move-tool.svg";
 export { ReactComponent as IconNext } from "./next-step.svg";
 export { ReactComponent as IconOctagonAlert } from "./octagon-alert.svg";
 export { ReactComponent as IconOpenAI } from "./openai.svg";
@@ -299,7 +295,6 @@ export { ReactComponent as IconWarningCircle } from "./warning-circle.svg";
 export { ReactComponent as IconWarningCircleFilled } from "./warning-circle-filled.svg";
 export { ReactComponent as IconWebhook } from "./webhook.svg";
 export { ReactComponent as IconZoomIn } from "./zoom-in.svg";
-export { ReactComponent as IconZoomOut } from "./zoom-out.svg";
 
 export { ReactComponent as IconCloudProviderS3 } from "./cloud-provider-s3.svg";
 export { ReactComponent as IconCloudProviderRedis } from "./cloud-provider-redis.svg";
@@ -308,8 +303,6 @@ export { ReactComponent as IconCloudProviderAzure } from "./cloud-provider-azure
 export { ReactComponent as IconCloudProviderDatabricks } from "./cloud-provider-databricks.svg";
 
 // State timeline icons
-export { ReactComponent as IconStateInitial } from "./state-initial.svg";
 export { ReactComponent as IconStateAnnotating } from "./state-annotating.svg";
 export { ReactComponent as IconStateNeedsReview } from "./state-needs-review.svg";
 export { ReactComponent as IconStateInReview } from "./state-in-review.svg";
-export { ReactComponent as IconStateDone } from "./state-done.svg";

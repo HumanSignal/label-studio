@@ -4,6 +4,7 @@ import { destroy, detach, flow, getEnv, getParent, getSnapshot, isRoot, types, w
 
 import { uniqBy } from "@humansignal/core/lib/utils/lodash-replacements";
 import InfoModal from "../components/Infomodal/Infomodal";
+import { showConfirmModal } from "../components/Infomodal/infomodal-dispatch";
 import { Hotkey } from "../core/Hotkey";
 import { destroy as destroySharedStore } from "../mixins/SharedChoiceStore/mixin";
 import ToolsManager from "../tools/Manager";
@@ -407,6 +408,7 @@ export default types
       if (entity.isReadOnly()) return;
       if (entity.hasIncompleteRegions) return;
       if (isReview && ownAcceptIsLive(entity)) return;
+      if (isReview && entity.isOwnReviewBlocked) return;
 
       entity?.submissionInProgress();
 
@@ -438,6 +440,7 @@ export default types
      * name an action and let it run, exactly as clicking that option would.
      */
     function requestReject(name) {
+      if (self.annotationStore.selected?.isOwnReviewBlocked) return;
       window.dispatchEvent(new CustomEvent("lsf:reject-with-action", { detail: { name } }));
     }
 
@@ -448,6 +451,7 @@ export default types
       const entity = self.annotationStore.selected;
 
       if (self.hasInterface("review")) {
+        if (entity?.isOwnReviewBlocked) return;
         const buttons = configuredRejectButtons();
         // Same as clicking the split button: the project's default, never the menu.
         const primary = buttons.find((button) => button.isPrimary) ?? buttons[0];
@@ -482,6 +486,17 @@ export default types
       }
     }
 
+    function confirmDeleteAllRegions() {
+      const { selected } = self.annotationStore;
+
+      showConfirmModal({
+        title: "Delete all regions",
+        content: getEnv(self).messages.CONFIRM_TO_DELETE_ALL_REGIONS,
+        okText: "Delete",
+        onOk: () => selected.deleteAllRegions(),
+      });
+    }
+
     function attachHotkeys() {
       // Unbind previous keys in case LS was re-initialized
       hotkeys.unbindAll();
@@ -505,13 +520,7 @@ export default types
       /**
        * Hotkey for delete
        */
-      hotkeys.addNamed("region:delete-all", () => {
-        const { selected } = self.annotationStore;
-
-        if (window.confirm(getEnv(self).messages.CONFIRM_TO_DELETE_ALL_REGIONS)) {
-          selected.deleteAllRegions();
-        }
-      });
+      hotkeys.addNamed("region:delete-all", self.confirmDeleteAllRegions);
 
       // create relation
       hotkeys.addNamed("region:relation", () => {
@@ -681,6 +690,19 @@ export default types
     }
 
     /**
+     * Make a task the newest history entry, keeping its annotation id when it is already there.
+     * Used for tasks served by next_task, so "next" cannot jump from them to older entries.
+     * @param {number} taskId
+     */
+    function moveTaskToHistoryEnd(taskId) {
+      const index = self.taskHistory.findIndex((x) => x.taskId === taskId);
+      const entry = index === -1 ? { taskId, annotationId: null } : getSnapshot(self.taskHistory[index]);
+
+      if (index !== -1) self.taskHistory.splice(index, 1);
+      self.taskHistory.push(entry);
+    }
+
+    /**
      *
      * @param {*} taskObject
      * @param {*[]} taskHistory
@@ -847,6 +869,7 @@ export default types
     function acceptAnnotation() {
       if (self.isSubmitting || self.isLoading) return;
       if (ownAcceptIsLive(self.annotationStore.selected)) return;
+      if (self.annotationStore.selected?.isOwnReviewBlocked) return;
 
       handleSubmittingFlag(async () => {
         const entity = self.annotationStore.selected;
@@ -869,6 +892,7 @@ export default types
 
     function rejectAnnotation({ comment = null }) {
       if (self.isSubmitting || self.isLoading) return;
+      if (self.annotationStore.selected?.isOwnReviewBlocked) return;
 
       handleSubmittingFlag(async () => {
         const entity = self.annotationStore.selected;
@@ -1222,6 +1246,7 @@ export default types
       setHistory,
       hydrateHistoryItem,
       attachHotkeys,
+      confirmDeleteAllRegions,
       attachRejectActionHotkeys,
       handleSubmitHotkey,
       handleSkipHotkey,
@@ -1229,6 +1254,7 @@ export default types
       skipTask,
       unskipTask,
       setTaskHistory,
+      moveTaskToHistoryEnd,
       submitDraft,
       waitForDraftSubmission,
       submitAnnotation,

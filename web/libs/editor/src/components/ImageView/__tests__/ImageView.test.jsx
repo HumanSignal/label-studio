@@ -835,6 +835,33 @@ describe("ImageView", () => {
     expect(circles.length).toBeGreaterThan(0);
   });
 
+  it("CursorLayer shows the brush preview on mousemove when the pointer is already over the stage", () => {
+    const store = createStore();
+    const item = createItem({
+      regs: [],
+      getToolsManager: () => ({
+        findSelectedTool: () => ({ toolName: "BitmaskTool", strokeWidth: 5 }),
+        allTools: () => [],
+      }),
+    });
+    item.store = store;
+    const { container } = render(<ImageView item={item} store={store} />);
+    const onMouseMove = item.stageRef.on.mock.calls.find((c) => c[0] === "mousemove")?.[1];
+    const onMouseLeave = item.stageRef.on.mock.calls.find((c) => c[0] === "mouseleave")?.[1];
+    expect(onMouseMove).toBeDefined();
+    expect(container.querySelectorAll('[data-testid="konva-circle"]').length).toBe(0);
+
+    act(() => {
+      onMouseMove();
+    });
+    expect(container.querySelectorAll('[data-testid="konva-circle"]').length).toBeGreaterThan(0);
+
+    act(() => {
+      onMouseLeave();
+    });
+    expect(container.querySelectorAll('[data-testid="konva-circle"]').length).toBe(0);
+  });
+
   it("renders PixelGridLayer when smoothing disabled and zoomScale > 20", () => {
     const store = createStore();
     const item = createItem({ smoothingEnabled: false, zoomScale: 25 });

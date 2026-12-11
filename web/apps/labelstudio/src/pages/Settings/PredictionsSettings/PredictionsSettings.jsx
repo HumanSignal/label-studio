@@ -1,12 +1,11 @@
 import { useCallback, useContext, useEffect, useState } from "react";
 import { Divider } from "../../../components/Divider/Divider";
-import { EmptyState, SimpleCard } from "@humansignal/ui";
+import { EmptyState, Card, Spinner } from "@humansignal/ui";
 import { Typography } from "@humansignal/ui";
 import { IconExternal, IconPredictions } from "@humansignal/icons";
 import { useUpdatePageTitle, createTitleFromSegments } from "@humansignal/core";
 import { useAPI } from "../../../providers/ApiProvider";
 import { ProjectContext } from "../../../providers/ProjectProvider";
-import { Spinner } from "../../../components/Spinner/Spinner";
 import { PredictionsList } from "./PredictionsList";
 import { ImportPredictionsExample } from "./ImportPredictionsExample";
 
@@ -45,7 +44,7 @@ export const PredictionsSettings = () => {
         Predictions
       </Typography>
       <div>
-        {loading && <Spinner size={32} />}
+        {loading && <Spinner />}
 
         {loaded && versions.length > 0 && (
           <>
@@ -59,7 +58,7 @@ export const PredictionsSettings = () => {
         )}
 
         {loaded && versions.length === 0 && (
-          <SimpleCard title="" className="bg-primary-background border-primary-border-subtler p-base">
+          <Card size="compact" title="" className="bg-primary-background border-primary-border-subtler p-base">
             <EmptyState
               size="medium"
               variant="primary"
@@ -75,7 +74,7 @@ export const PredictionsSettings = () => {
                       rel="noopener noreferrer"
                       data-testid="predictions-help-link"
                       aria-label="Learn more about predictions (opens in new window)"
-                      className="inline-flex items-center gap-1 hover:underline"
+                      className="inline-flex items-center gap-tighter hover:underline"
                     >
                       Learn more
                       <IconExternal width={16} height={16} />
@@ -84,7 +83,7 @@ export const PredictionsSettings = () => {
                 )
               }
             />
-          </SimpleCard>
+          </Card>
         )}
 
         <PredictionsList project={project} versions={versions} fetchVersions={fetchVersions} />

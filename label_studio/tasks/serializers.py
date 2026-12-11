@@ -1,7 +1,7 @@
 """This file and its contents are licensed under the Apache License 2.0. Please see the included NOTICE for copyright information and LICENSE for a copy of the license."""
 
 import logging
-from collections.abc import MutableMapping
+from collections.abc import Callable, MutableMapping
 
 import ujson as json
 from core.current_request import CurrentContext, get_current_request
@@ -18,6 +18,7 @@ from fsm.state_inference import get_or_infer_state
 from fsm.utils import (
     FF_IMPORT_BULK_TASK_STATES,
     bulk_initialize_created_task_states,
+    bulk_initialize_inferred_states,
     get_or_initialize_state,
     is_fsm_enabled,
 )
@@ -140,7 +141,9 @@ class PredictionSerializer(ImmutableOnUpdateMixin, ModelSerializer):
 
         if not flag_set('fflag_feat_utc_210_prediction_validation_15082025', user=ff_user):
             # Skip validation if feature flag is not set
-            logger.info(f'Skipping prediction validation in PredictionSerializer for user {ff_user}')
+            logger.info(
+                f'Skipping prediction validation in PredictionSerializer for user {getattr(ff_user, "id", ff_user)}'
+            )
             return super().validate(data)
 
         # Custom Interface projects normally keep the default <View></View>
@@ -188,6 +191,13 @@ class AnnotationSerializer(ImmutableOnUpdateMixin, FlexFieldsModelSerializer):
     """"""
 
     result = AnnotationResultField(required=False)
+    # Set by the enterprise annotation API, which checks it against the task's scope
+    asked_dimensions = serializers.ListField(
+        child=serializers.CharField(),
+        read_only=True,
+        allow_null=True,
+        help_text='Names of the dimensions the annotator was asked, for a partial annotation. Null for a full annotation',
+    )
     created_username = serializers.SerializerMethodField(default='', read_only=True, help_text='Username string')
     created_ago = serializers.CharField(default='', read_only=True, help_text='Time delta from creation time')
     completed_by = AnonymizedUserPrimaryKeyRelatedField(required=False, queryset=User.objects.all())
@@ -254,7 +264,16 @@ class AnnotationSerializer(ImmutableOnUpdateMixin, FlexFieldsModelSerializer):
             # against the contributor's uploads.
             if self.instance is not None:
                 user = getattr(self.instance, 'completed_by', None) or user
-            validation_errors = custom_interface_validator(project, data.get('result', []), task=task, user=user)
+            # A partial annotation is checked against the questions it was asked: the submitted ones, or on an
+            # edit the ones saved with the annotation.
+            asked = (
+                data['asked_dimensions']
+                if 'asked_dimensions' in data
+                else getattr(self.instance, 'asked_dimensions', None)
+            )
+            validation_errors = custom_interface_validator(
+                project, data.get('result', []), task=task, user=user, asked_dimensions=asked
+            )
             if validation_errors:
                 raise ValidationError(f'Error validating annotation: {validation_errors}')
 
@@ -282,13 +301,9 @@ class AnnotationSerializer(ImmutableOnUpdateMixin, FlexFieldsModelSerializer):
         return name
 
     def to_representation(self, obj):
-        """Remove state field if feature flags are disabled"""
+        """Remove state field if FSM state fields are disabled"""
         ret = super().to_representation(obj)
-        user = CurrentContext.get_user()
-        if not (
-            flag_set('fflag_feat_fit_568_finite_state_management', user=user)
-            and flag_set('fflag_feat_fit_710_fsm_state_fields', user=user)
-        ):
+        if not fsm_state_fields_enabled(self.context):
             ret.pop('state', None)
         return ret
 
@@ -323,6 +338,12 @@ class AnnotationStubSerializer(FlexFieldsModelSerializer):
     completed_by = AnonymizedUserPrimaryKeyRelatedField(required=False, queryset=User.objects.all())
     # Mark this as a stub so frontend knows to fetch full data on selection
     is_stub = serializers.SerializerMethodField(read_only=True)
+    asked_dimensions = serializers.ListField(
+        child=serializers.CharField(),
+        read_only=True,
+        allow_null=True,
+        help_text='Names of the dimensions the annotator was asked, for a partial annotation. Null for a full annotation',
+    )
 
     def get_created_username(self, annotation) -> str:
         user = annotation.completed_by
@@ -362,6 +383,7 @@ class AnnotationStubSerializer(FlexFieldsModelSerializer):
             'ground_truth',
             'was_cancelled',
             'is_stub',
+            'asked_dimensions',
         ]
 
 
@@ -457,6 +479,22 @@ class BaseTaskSerializer(ImmutableOnUpdateMixin, FlexFieldsModelSerializer):
 
 
 FF_BROS_1092_IMPORT_UNKNOWN_COMPLETED_BY = 'fflag_fix_back_bros_1092_import_unknown_completed_by_short'
+
+# Task.import_id is a BigIntegerField (Postgres bigint)
+_BIGINT_MIN, _BIGINT_MAX = -(2**63), 2**63 - 1
+
+
+def get_task_import_id(task: dict) -> int | None:
+    """Source task id to keep as ``Task.import_id``: the root ``id`` of an imported task.
+
+    Only a real integer that fits the column is kept. Imported JSON is often not ours: ``id`` can be a
+    string, a UUID, a float or a 64-bit unsigned number from another tool. Label Studio always ignored
+    a task ``id`` on import, so anything unusable is ignored again instead of failing the import.
+    """
+    value = task.get('id')
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return value if _BIGINT_MIN <= value <= _BIGINT_MAX else None
 
 
 def resolve_completed_by_id(
@@ -798,10 +836,7 @@ class BaseTaskSerializerBulk(serializers.ListSerializer):
 
                 # Strip FSM state field from predictions before validation
                 # Exported data may include 'state' which is not a valid prediction field
-                ff_user = self.project.organization.created_by
-                if flag_set('fflag_feat_fit_568_finite_state_management', user=ff_user) and flag_set(
-                    'fflag_feat_fit_710_fsm_state_fields', user=ff_user
-                ):
+                if fsm_state_fields_enabled(self.context):
                     prediction.pop('state', None)
 
                 # Validate prediction only when project label config is not default
@@ -918,7 +953,10 @@ class BaseTaskSerializerBulk(serializers.ListSerializer):
 
         # Backfill FSM states for bulk-created drafts
         # bulk_create() bypasses save() so FSM transitions don't fire automatically
-        self._backfill_fsm_states(self.db_drafts)
+        if self._bulk_fsm_states_enabled():
+            self._initialize_imported_states(self.db_drafts, lambda drafts: [get_or_infer_state(d) for d in drafts])
+        else:
+            self._backfill_fsm_states(self.db_drafts)
 
         return self.db_drafts
 
@@ -967,7 +1005,12 @@ class BaseTaskSerializerBulk(serializers.ListSerializer):
 
         # Backfill FSM states for bulk-created annotations
         # bulk_create() bypasses save() so FSM transitions don't fire automatically
-        self._backfill_fsm_states(self.db_annotations)
+        if self._bulk_fsm_states_enabled():
+            self._initialize_imported_states(
+                self.db_annotations, lambda annotations: [self._imported_annotation_state(a) for a in annotations]
+            )
+        else:
+            self._backfill_fsm_states(self.db_annotations)
 
         return self.db_annotations
 
@@ -999,6 +1042,7 @@ class BaseTaskSerializerBulk(serializers.ListSerializer):
                 total_annotations=total_annotations,
                 cancelled_annotations=cancelled_annotations,
                 allow_skip=task.get('allow_skip', True),
+                import_id=get_task_import_id(task),
             )
             db_tasks.append(t)
 
@@ -1027,9 +1071,10 @@ class BaseTaskSerializerBulk(serializers.ListSerializer):
         Backfill FSM states for bulk-created tasks.
 
         A just-created task without imported annotations is always CREATED, so its state is
-        inserted in bulk instead of being inferred and initialized one task at a time.
+        inserted in bulk instead of being inferred and initialized one task at a time. States of
+        annotated tasks are inferred for the whole batch at once and inserted in bulk as well.
         """
-        if not flag_set(FF_IMPORT_BULK_TASK_STATES, organization=self.project.organization):
+        if not self._bulk_fsm_states_enabled():
             self._backfill_fsm_states(db_tasks)
             return
 
@@ -1038,7 +1083,30 @@ class BaseTaskSerializerBulk(serializers.ListSerializer):
             (annotated if annotations else unannotated).append(task)
 
         bulk_initialize_created_task_states(unannotated, user=CurrentContext.get_user())
-        self._backfill_fsm_states(annotated)
+        self._initialize_imported_states(annotated, self._infer_imported_task_states)
+
+    def _bulk_fsm_states_enabled(self, project=None) -> bool:
+        return flag_set(FF_IMPORT_BULK_TASK_STATES, organization=(project or self.project).organization)
+
+    def _initialize_imported_states(self, entities: list, infer_states: Callable[[list], list]):
+        """Bulk-insert initial FSM states for entities created by this import, which have none yet."""
+        user = CurrentContext.get_user()
+        if not entities or not is_fsm_enabled(user):
+            return
+        bulk_initialize_inferred_states(
+            entities,
+            infer_states(entities),
+            user=user,
+            reason='State initialized on import',
+            context_data_fn=lambda entity: {'imported': True, 'bulk_operation': True},
+        )
+
+    def _imported_annotation_state(self, annotation) -> str:
+        return get_or_infer_state(annotation)
+
+    def _infer_imported_task_states(self, tasks: list) -> list:
+        """States for tasks created by this import, after all their annotations, drafts and reviews are saved."""
+        return [get_or_infer_state(task) for task in tasks]
 
     def _backfill_fsm_states(self, entities: list, overwrite_state=False):
         """
@@ -1060,6 +1128,10 @@ class BaseTaskSerializerBulk(serializers.ListSerializer):
         pass
 
     @staticmethod
+    def on_bulk_annotations_created(db_annotations, user=None):
+        pass
+
+    @staticmethod
     def post_process_tasks(user, db_tasks):
         pass
 
@@ -1069,6 +1141,11 @@ class BaseTaskSerializerBulk(serializers.ListSerializer):
 
     @staticmethod
     def post_process_custom_callback(project_id, user):
+        pass
+
+    @staticmethod
+    def post_process_storage_sync(project_id):
+        """Runs once after a storage sync created tasks (not per batch); a hook for subclasses."""
         pass
 
     class Meta:
