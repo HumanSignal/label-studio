@@ -230,3 +230,12 @@ class TestOrganizationInviteExpirationAPI(APITestCase):
         assert response.json()['token'] == self.organization.token
         assert parse_datetime(response.json()['expires_at']) == self.organization.token_expires_at
         assert response.json()['expired'] is False
+
+    def test_reset_token_is_not_logged(self):
+        self.client.force_authenticate(user=self.owner)
+
+        with self.assertLogs('organizations.api', level='DEBUG') as logs:
+            response = self.client.post('/api/invite/reset-token')
+
+        assert response.status_code == 201
+        assert response.json()['token'] not in '\n'.join(logs.output)
