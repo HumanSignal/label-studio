@@ -46,9 +46,9 @@ def get_client_and_resource(
     aws_session_token = aws_session_token or get_env('AWS_SESSION_TOKEN')
     logger.debug(
         f'Create boto3 session with '
-        f'access key id={aws_access_key_id}, '
-        f'secret key={aws_secret_access_key[:4] + "..." if aws_secret_access_key else None}, '
-        f'session token={aws_session_token}'
+        f'access key id set={bool(aws_access_key_id)}, '
+        f'secret key set={bool(aws_secret_access_key)}, '
+        f'session token set={bool(aws_session_token)}'
     )
     session = boto3.Session(
         aws_access_key_id=aws_access_key_id,
@@ -141,7 +141,7 @@ def resolve_s3_url(url, client, presign=True, expires_in=3600):
         logger.warning(f"Can't generate presigned URL. Reason: {exc}")
         return url
     else:
-        logger.debug('Presigned URL {presigned_url} generated for {url}'.format(presigned_url=presigned_url, url=url))
+        logger.debug(f'Presigned URL generated for {url}')
         return presigned_url
 
 
