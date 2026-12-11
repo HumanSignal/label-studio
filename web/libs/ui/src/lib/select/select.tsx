@@ -13,6 +13,7 @@ import clsx from "clsx";
 import React, {
   type ForwardedRef,
   forwardRef,
+  type KeyboardEvent,
   useCallback,
   useEffect,
   useId,
@@ -268,7 +269,7 @@ const SelectBase = forwardRef(
       defaultSearchValue = "",
       value: externalValue,
       disabled = false,
-      readOnly = false,
+      readOnly: readOnlyProp = false,
       multiple = false,
       optionCheckbox = true,
       isInline = false,
@@ -294,6 +295,11 @@ const SelectBase = forwardRef(
       onOpen,
       footer,
       listHeader,
+      listMeta,
+      listMaxHeight,
+      emptyLabel,
+      onListScroll,
+      searchTestId = "select-search-field",
       searchClassName,
       alwaysShowSelectedGroup = false,
       optionRenderer,
@@ -410,6 +416,36 @@ const SelectBase = forwardRef(
       return () => document.removeEventListener("scroll", handleScroll, { capture: true });
     }, [isOpen, onClose]);
 
+    const readOnly = !!readOnlyProp;
+    /** The options are values to read, not choices. */
+    const displayOnly = readOnlyProp === "display";
+    const displayListRef = useCallback(
+      (node: HTMLDivElement | null) => {
+        // The command list pins its own tabindex, so the stop is set on the element.
+        if (node && displayOnly) node.tabIndex = 0;
+      },
+      [displayOnly],
+    );
+    // Display rows are not command items: the keys that would move between items scroll the list instead.
+    const onDisplayKeyDown = useCallback((event: KeyboardEvent<HTMLDivElement>) => {
+      const list = event.currentTarget.querySelector<HTMLElement>('[data-slot="command-list"]');
+      if (!list) return;
+      const page = Math.max(list.clientHeight - VARIABLE_LIST_ITEM_HEIGHT, VARIABLE_LIST_ITEM_HEIGHT);
+      const steps: Record<string, number> = {
+        ArrowDown: VARIABLE_LIST_ITEM_HEIGHT,
+        ArrowUp: -VARIABLE_LIST_ITEM_HEIGHT,
+        PageDown: page,
+        PageUp: -page,
+      };
+      if (event.key in steps) {
+        list.scrollTop += steps[event.key];
+      } else if (event.key === "Home" || event.key === "End") {
+        list.scrollTop = event.key === "Home" ? 0 : list.scrollHeight;
+      } else {
+        return;
+      }
+      event.preventDefault();
+    }, []);
     const interactionDisabled = disabled || readOnly;
 
     const _onChange = useCallback(
@@ -629,7 +665,8 @@ const SelectBase = forwardRef(
             optionIndex: index,
           })}
           isOptionSelected={isOptionSelected}
-          disabled={readOnly || option?.disabled}
+          disabled={!displayOnly && (readOnly || option?.disabled)}
+          displayOnly={displayOnly}
           style={option?.style}
           multiple={multiple}
           optionCheckbox={optionCheckbox}
@@ -668,7 +705,8 @@ const SelectBase = forwardRef(
                   optionIndex: idx,
                 })}
                 isOptionSelected={isOptionSelected}
-                disabled={readOnly || (typeof item === "object" && item?.disabled)}
+                disabled={!displayOnly && (readOnly || (typeof item === "object" && item?.disabled))}
+                displayOnly={displayOnly}
                 style={typeof item === "object" ? item?.style : undefined}
                 multiple={multiple}
                 optionCheckbox={optionCheckbox}
@@ -725,7 +763,8 @@ const SelectBase = forwardRef(
                   label={label}
                   isIndeterminate={!isOptionSelected && isIndeterminate}
                   isOptionSelected={isOptionSelected}
-                  disabled={readOnly}
+                  disabled={!displayOnly && readOnly}
+                  displayOnly={displayOnly}
                   onSelect={() => {
                     children.forEach((child: SelectOption<T>) => {
                       const childVal = child?.value ?? child;
@@ -752,7 +791,8 @@ const SelectBase = forwardRef(
                         optionIndex: i,
                       })}
                       isOptionSelected={isChildOptionSelected}
-                      disabled={readOnly || item?.disabled}
+                      disabled={!displayOnly && (readOnly || item?.disabled)}
+                      displayOnly={displayOnly}
                       style={item?.style}
                       multiple={multiple}
                       optionCheckbox={optionCheckbox}
@@ -779,6 +819,7 @@ const SelectBase = forwardRef(
       showGroupActions,
       props?.onChange,
       readOnly,
+      displayOnly,
     ]);
 
     const combobox = (
@@ -841,14 +882,14 @@ const SelectBase = forwardRef(
           {...contentProps}
           align={align}
           data-testid="select-popup"
-          className={cnm("min-w-full", contentClassName)}
+          className={cnm("min-w-full rounded-small", contentClassName)}
         >
           {isLoading ? (
             <span className={styles.selectLoading} tabIndex={-1}>
               Loading...
             </span>
           ) : (
-            <Command shouldFilter={false}>
+            <Command shouldFilter={false} onKeyDown={displayOnly ? onDisplayKeyDown : undefined}>
               {/* Pinned above the search input and the selected-items panel, matching FilterShell operator toggles. */}
               {props.header ? props.header : null}
               {searchable && (
@@ -856,40 +897,70 @@ const SelectBase = forwardRef(
                   placeholder={searchPlaceholder ?? "Search"}
                   value={query}
                   onChangeCapture={onSearchInputHandler}
-                  data-testid="select-search-field"
+                  data-testid={searchTestId}
+                  aria-label={searchPlaceholder ?? "Search"}
                   wrapperClassName={searchClassName}
                   autoFocus
                 />
               )}
               {listHeader ?? null}
               <CommandList
-                label="Select an option"
+                label={displayOnly ? "Options" : "Select an option"}
                 className={cnm({
                   "shadow-inner shadow-neutral-surface-inset border-t border-neutral-border shadow-": searchable,
                   // The virtual list sizes itself to virtualListMaxVisible rows.
                   "max-h-none": isVirtualList,
                 })}
+                style={!isVirtualList && listMaxHeight !== undefined ? { maxHeight: listMaxHeight } : undefined}
+                // Scroll does not bubble: capture also hears the virtual list scrolling inside.
+                onScrollCapture={onListScroll}
+                // Display rows take no focus, so the list itself is the stop that scrolls with the keyboard.
+                ref={displayListRef}
               >
-                {/* Selected Items Group - Only for multiple + searchable + virtual lists */}
-                {multiple && searchable && isVirtualList && (selectedOptions.length > 0 || alwaysShowSelectedGroup) && (
-                  <SelectedItemsGroup
-                    expanded={selectedGroupExpanded}
-                    onToggleExpand={() => setSelectedGroupExpanded(!selectedGroupExpanded)}
-                    selectedOptions={selectedOptions}
-                    onDeselectItem={(value) => _onChange(value, true)}
-                    onDeselectAll={() => {
-                      selectedOptions.forEach((opt) => {
-                        const val = opt?.value ?? opt;
-                        _onChange(val, true);
-                      });
-                    }}
-                    disabled={interactionDisabled}
-                    onSelectAllClick={onSelectAllClick}
-                    selectAllLabel={selectAllLabel}
-                  />
+                {/* In the scrolling list, so the line under the search field stays above it. */}
+                {listMeta != null && (
+                  <div
+                    className="px-5 pt-tight pb-tighter text-end text-body-smaller text-neutral-content-subtler"
+                    aria-live="polite"
+                    data-testid="select-list-meta"
+                  >
+                    {listMeta}
+                  </div>
                 )}
+                {/* Selected Items Group - Only for multiple + searchable + virtual lists */}
+                {multiple &&
+                  searchable &&
+                  isVirtualList &&
+                  !displayOnly &&
+                  (selectedOptions.length > 0 || alwaysShowSelectedGroup) && (
+                    <SelectedItemsGroup
+                      expanded={selectedGroupExpanded}
+                      onToggleExpand={() => setSelectedGroupExpanded(!selectedGroupExpanded)}
+                      selectedOptions={selectedOptions}
+                      onDeselectItem={(value) => _onChange(value, true)}
+                      onDeselectAll={() => {
+                        selectedOptions.forEach((opt) => {
+                          const val = opt?.value ?? opt;
+                          _onChange(val, true);
+                        });
+                      }}
+                      disabled={interactionDisabled}
+                      onSelectAllClick={onSelectAllClick}
+                      selectAllLabel={selectAllLabel}
+                    />
+                  )}
 
-                <CommandEmpty>{searchable ? "No results found." : ""}</CommandEmpty>
+                {displayOnly ? (
+                  // Display rows are not command items, so the list cannot count them: say it is empty here.
+                  _options.length === 0 &&
+                  (emptyLabel != null || searchable) && (
+                    <div data-slot="command-empty" className="py-6 text-center text-sm">
+                      {emptyLabel ?? "No results found."}
+                    </div>
+                  )
+                ) : (
+                  <CommandEmpty>{emptyLabel ?? (searchable ? "No results found." : "")}</CommandEmpty>
+                )}
 
                 <CommandGroup>
                   {isVirtualList ? (
@@ -915,7 +986,9 @@ const SelectBase = forwardRef(
                         const maxListHeight =
                           virtualListMaxVisible != null
                             ? virtualListMaxVisible * VARIABLE_LIST_ITEM_HEIGHT
-                            : VARIABLE_LIST_MAX_HEIGHT;
+                            : typeof listMaxHeight === "number"
+                              ? listMaxHeight
+                              : VARIABLE_LIST_MAX_HEIGHT;
 
                         const getItemHeight = (index: number) =>
                           (_options[index] as any)?.height ?? VARIABLE_LIST_ITEM_HEIGHT;
@@ -1180,6 +1253,7 @@ const Option = ({
   optionIndex = 0,
   leadingIcon,
   highlighted,
+  displayOnly,
 }: OptionProps) => {
   const keyDownHandler = useCallback(
     (e: any) => {
@@ -1210,6 +1284,31 @@ const Option = ({
   const labelContent = optionRenderer && option ? optionRenderer({ option, index: optionIndex }) : (label ?? value);
   const badge = option?.badge;
   const description = option?.description;
+  if (displayOnly) {
+    return (
+      <div
+        role="option"
+        tabIndex={-1}
+        {...(style ? { style } : {})}
+        data-value={value}
+        data-testid={`select-option-${value}`}
+        className={clsx(className, "w-full rounded-4 p-1 text-neutral-content")}
+      >
+        <div className="flex w-full gap-2 px-4 py-1">
+          {leadingIcon}
+          <div data-testid="select-option-label" className="flex w-full min-w-0 items-center gap-2">
+            <span className={clsx("truncate", optionRenderer && "flex-1 min-w-0")}>{labelContent}</span>
+            {badge && <Badge size="small">{badge}</Badge>}
+            {description && (
+              <Tooltip title={description}>
+                <InfoIcon className="h-4 w-4 shrink-0 cursor-help text-neutral-content-subtler" />
+              </Tooltip>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <CommandItem
       value={value}

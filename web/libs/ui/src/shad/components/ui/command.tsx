@@ -2,13 +2,14 @@ import { SearchInput } from "../../../lib/search-input/search-input";
 import { cn } from "@humansignal/shad/utils";
 import { Command as CommandPrimitive } from "cmdk";
 import type React from "react";
+import { forwardRef } from "react";
 
 function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) {
   return (
     <CommandPrimitive
       data-slot="command"
       className={cn(
-        "bg-neutral-background border-neutral-border border flex h-full w-full flex-col overflow-hidden rounded-md",
+        "bg-neutral-background border-neutral-border border flex h-full w-full flex-col overflow-hidden rounded-small",
         className,
       )}
       {...props}
@@ -37,15 +38,17 @@ function CommandInput({
   );
 }
 
-function CommandList({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.List>) {
-  return (
+const CommandList = forwardRef<HTMLDivElement, React.ComponentPropsWithoutRef<typeof CommandPrimitive.List>>(
+  ({ className, ...props }, ref) => (
     <CommandPrimitive.List
+      ref={ref}
       data-slot="command-list"
       className={cn("max-h-[300px] scroll-py-2 overflow-x-hidden overflow-y-auto", className)}
       {...props}
     />
-  );
-}
+  ),
+);
+CommandList.displayName = "CommandList";
 
 function CommandEmpty({ ...props }: React.ComponentProps<typeof CommandPrimitive.Empty>) {
   return <CommandPrimitive.Empty data-slot="command-empty" className="py-6 text-center text-sm" {...props} />;

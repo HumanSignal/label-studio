@@ -1702,7 +1702,7 @@ requires-dist = [
     { name = "google-cloud-logging", specifier = ">=3.10.0,<4.0.0" },
     { name = "google-cloud-storage", specifier = ">=3.8.0,<4.0.0" },
     { name = "ijson", specifier = ">=3.4.0,<4.0.0" },
-    { name = "label-studio-sdk", git = "https://github.com/HumanSignal/label-studio-sdk.git?rev=d9f8ca06c15700cd181a02e7f9793a843a177827" },
+    { name = "label-studio-sdk", git = "https://github.com/HumanSignal/label-studio-sdk.git?rev=c39348f0e97409492d33124206f585e6d6b9b5d3" },
     { name = "launchdarkly-server-sdk", specifier = ">=9.21.1,<10.0.0" },
     { name = "lxml", extras = ["html-clean"], specifier = ">=6.1.0,<7.0.0" },
     { name = "numpy", specifier = ">=2.2.6,<3.0.0" },
@@ -1760,7 +1760,7 @@ test = [
 [[package]]
 name = "label-studio-sdk"
 version = "2.1.8"
-source = { git = "https://github.com/HumanSignal/label-studio-sdk.git?rev=d9f8ca06c15700cd181a02e7f9793a843a177827#d9f8ca06c15700cd181a02e7f9793a843a177827" }
+source = { git = "https://github.com/HumanSignal/label-studio-sdk.git?rev=c39348f0e97409492d33124206f585e6d6b9b5d3#c39348f0e97409492d33124206f585e6d6b9b5d3" }
 dependencies = [
     { name = "appdirs" },
     { name = "datamodel-code-generator" },

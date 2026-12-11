@@ -84,6 +84,14 @@ export const Disabled: Story = {
   },
 };
 
+const readOnlySkills = [
+  { value: "py", label: "Python", status: "Verified", variant: "positive" },
+  { value: "sql", label: "SQL", status: "Verified", variant: "positive" },
+  { value: "stats", label: "Statistics", status: "Self-reported", variant: "neutral" },
+  { value: "nlp", label: "Natural language processing", status: "Failed", variant: "negative" },
+  { value: "cv", label: "Computer vision", status: "Self-reported", variant: "neutral" },
+] as const;
+
 /**
  * Read-only: trigger stays clickable so the dropdown can open for inspection,
  * but options and bulk actions cannot change the value. Search remains available.
@@ -106,6 +114,93 @@ export const ReadOnly: Story = {
     showGroupActions: true,
     readOnly: true,
     label: "read-only select (openable, non-editable)",
+  },
+};
+
+/**
+ * `readOnly="display"`: the trigger summarises a set of values and opens the full list to read, as a table cell
+ * does. Rows show at full contrast with no checkbox, and a click or Enter does nothing. Compose it with
+ * `renderSelected` (here a `SummaryLabel`), `optionRenderer` and `listMeta`. Contrast with `ReadOnly`, which
+ * shows a choice that cannot be changed.
+ */
+export const ReadOnlyDisplay: Story = {
+  render: () => (
+    <div style={{ width: 220 }}>
+      <Select
+        readOnly="display"
+        options={[...readOnlySkills] as any[]}
+        value={readOnlySkills.map((skill) => skill.value) as any}
+        multiple
+        renderSelected={() => (
+          <SummaryLabel items={readOnlySkills.map((skill) => ({ id: skill.value, label: skill.label }))} max={1} />
+        )}
+        optionRenderer={({ option }: any) => (
+          <span className="flex items-center justify-between gap-wide">
+            <span className="min-w-0 truncate">{option.label}</span>
+            <Badge size="small" variant={option.variant}>
+              {option.status}
+            </Badge>
+          </span>
+        )}
+        listMeta={`${readOnlySkills.length} skills`}
+        contentClassName="min-w-[350px]"
+        triggerProps={{ "aria-label": "Skills" }}
+      />
+    </div>
+  ),
+};
+
+/**
+ * One or several options disabled among many, side by side: a disabled row is dimmed and cannot be picked, the
+ * rest work as usual.
+ */
+export const WithDisabledOptions: Story = {
+  render: () => {
+    const fruits = ["Apple", "Banana", "Blueberry", "Cherry", "Grape"];
+    const withDisabled = (disabled: string[]) =>
+      fruits.map((fruit) => ({ value: fruit, label: fruit, disabled: disabled.includes(fruit) })) as any[];
+    return (
+      <div className="flex gap-wide">
+        <div style={{ width: 220 }}>
+          <Select label="One disabled" placeholder="Select fruit" multiple options={withDisabled(["Banana"])} />
+        </div>
+        <div style={{ width: 220 }}>
+          <Select
+            label="Several disabled"
+            placeholder="Select fruit"
+            multiple
+            options={withDisabled(["Banana", "Cherry", "Grape"])}
+          />
+        </div>
+      </div>
+    );
+  },
+};
+
+/**
+ * `listMeta` is pinned between the search field and the rows, for a count that follows the search. `listMaxHeight`
+ * raises the 300px cap, and `emptyLabel` replaces "No results found.".
+ */
+export const WithListMeta: Story = {
+  render: () => {
+    const skills = Array.from({ length: 20 }, (_, index) => `Skill ${index + 1}`);
+    const [query, setQuery] = useState("");
+    const shown = skills.filter((skill) => skill.toLowerCase().includes(query.toLowerCase())).length;
+    return (
+      <div style={{ width: 280 }}>
+        <Select
+          placeholder="Select skills"
+          multiple
+          searchable
+          searchPlaceholder="Search skills"
+          onSearch={setQuery}
+          options={skills as any[]}
+          listMeta={query ? `${shown} of ${skills.length} skills` : `${skills.length} skills`}
+          listMaxHeight={480}
+          emptyLabel="No skills match"
+        />
+      </div>
+    );
   },
 };
 

@@ -1371,6 +1371,248 @@ describe("Select Component", () => {
     });
   });
 
+  describe("per-option disabled", () => {
+    const options = [
+      { value: "a", label: "Alpha" },
+      { value: "b", label: "Beta", disabled: true },
+      { value: "c", label: "Gamma", disabled: true },
+      { value: "d", label: "Delta" },
+    ];
+
+    it("blocks one disabled option among many and keeps the others pickable", async () => {
+      const onChange = mock();
+      render(
+        <Select options={[options[0], options[1], options[3]] as any} multiple onChange={onChange} dataTestid="s" />,
+      );
+
+      fireEvent.click(screen.getByTestId("s"));
+      await waitFor(() => expect(screen.getByTestId("select-option-b")).toBeInTheDocument());
+      expect(screen.getByTestId("select-option-b")).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(screen.getByTestId("select-option-b"));
+      expect(onChange).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId("select-option-a"));
+      expect(onChange).toHaveBeenLastCalledWith(["a"]);
+    });
+
+    it("blocks several disabled options and keeps the others pickable", async () => {
+      const onChange = mock();
+      render(<Select options={options as any} multiple onChange={onChange} dataTestid="s" />);
+
+      fireEvent.click(screen.getByTestId("s"));
+      await waitFor(() => expect(screen.getByTestId("select-option-c")).toBeInTheDocument());
+      fireEvent.click(screen.getByTestId("select-option-b"));
+      fireEvent.click(screen.getByTestId("select-option-c"));
+      expect(onChange).not.toHaveBeenCalled();
+      expect(screen.getByTestId("select-option-a")).toHaveAttribute("aria-disabled", "false");
+      fireEvent.click(screen.getByTestId("select-option-d"));
+      expect(onChange).toHaveBeenLastCalledWith(["d"]);
+    });
+  });
+
+  describe("list slots", () => {
+    const fruits = ["Apple", "Banana", "Apricot"] as any;
+
+    it("puts listMeta at the top of the scrolling list, under the search field, aligned to the end", async () => {
+      render(<Select options={fruits} searchable listMeta="3 fruits" dataTestid="s" />);
+
+      fireEvent.click(screen.getByTestId("s"));
+      const meta = await screen.findByTestId("select-list-meta");
+      expect(meta).toHaveTextContent("3 fruits");
+      expect(meta).toHaveClass("text-end");
+      const search = screen.getByTestId("select-search-field");
+      const list = screen.getByRole("listbox");
+      expect(search.compareDocumentPosition(meta) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(list).toContainElement(meta);
+      expect(
+        meta.compareDocumentPosition(screen.getAllByRole("option")[0]) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it("caps the list at listMaxHeight", async () => {
+      render(<Select options={fruits} listMaxHeight={600} dataTestid="s" />);
+
+      fireEvent.click(screen.getByTestId("s"));
+      await waitFor(() => expect(screen.getByRole("listbox").style.maxHeight).toBe("600px"));
+    });
+
+    it("accepts a CSS length for listMaxHeight", async () => {
+      render(<Select options={fruits} listMaxHeight="min(600px, 50vh)" dataTestid="s" />);
+
+      fireEvent.click(screen.getByTestId("s"));
+      await waitFor(() => expect(screen.getByRole("listbox").style.maxHeight).toBe("min(600px, 50vh)"));
+    });
+
+    it("sizes the virtual list from a numeric listMaxHeight", async () => {
+      const many = Array.from({ length: 50 }, (_, i) => `Item ${i}`) as any;
+      render(<Select options={many} isVirtualList listMaxHeight={600} dataTestid="s" />);
+
+      fireEvent.click(screen.getByTestId("s"));
+      expect(await screen.findByTestId("virtual-list")).toHaveAttribute("data-height", "600");
+    });
+
+    it("shows emptyLabel instead of the fixed empty text", async () => {
+      render(<Select options={fruits} searchable emptyLabel="No fruit matches" dataTestid="s" />);
+
+      fireEvent.click(screen.getByTestId("s"));
+      fireEvent.change(await screen.findByTestId("select-search-field"), { target: { value: "zzz" } });
+      expect(await screen.findByText("No fruit matches")).toBeInTheDocument();
+      expect(screen.queryByText("No results found.")).toBeNull();
+    });
+
+    it("shows emptyLabel in a display list too", async () => {
+      render(<Select options={fruits} searchable readOnly="display" emptyLabel="No fruit matches" dataTestid="s" />);
+
+      fireEvent.click(screen.getByTestId("s"));
+      fireEvent.change(await screen.findByTestId("select-search-field"), { target: { value: "zzz" } });
+      expect(await screen.findByText("No fruit matches")).toBeInTheDocument();
+      expect(screen.queryByRole("option")).toBeNull();
+    });
+
+    it("passes list scrolls to onListScroll", async () => {
+      const onListScroll = mock();
+      render(<Select options={fruits} onListScroll={onListScroll} dataTestid="s" />);
+
+      fireEvent.click(screen.getByTestId("s"));
+      fireEvent.scroll(await screen.findByRole("listbox"));
+      expect(onListScroll).toHaveBeenCalledTimes(1);
+    });
+
+    it("puts searchTestId on the search field", async () => {
+      render(<Select options={fruits} searchable searchTestId="fruit-search" dataTestid="s" />);
+
+      fireEvent.click(screen.getByTestId("s"));
+      expect(await screen.findByTestId("fruit-search")).toBeInTheDocument();
+    });
+  });
+
+  describe('readOnly="display"', () => {
+    it("does not call onChange on a click or on Enter", async () => {
+      const onChange = mock();
+      render(
+        <Select
+          options={["Apple", "Banana"] as any}
+          placeholder="Select"
+          value="Apple"
+          multiple
+          readOnly="display"
+          onChange={onChange}
+          dataTestid="readonly-select"
+        />,
+      );
+
+      fireEvent.click(screen.getByTestId("readonly-select"));
+      await waitFor(() => expect(screen.getByTestId("select-option-Banana")).toBeInTheDocument());
+      fireEvent.click(screen.getByTestId("select-option-Banana"));
+      fireEvent.keyDown(screen.getByTestId("select-option-Banana"), { key: "Enter" });
+      fireEvent.keyDown(screen.getByTestId("select-popup"), { key: "Enter" });
+      expect(onChange).not.toHaveBeenCalled();
+      expect(screen.getByTestId("select-popup")).toBeInTheDocument();
+    });
+
+    it("lists the values at full contrast with no checkbox and no selection state", async () => {
+      render(
+        <Select
+          options={["Apple", "Banana"] as any}
+          value={["Apple"]}
+          multiple
+          readOnly="display"
+          dataTestid="readonly-select"
+        />,
+      );
+
+      fireEvent.click(screen.getByTestId("readonly-select"));
+      const rows = await screen.findAllByRole("option");
+      expect(rows).toHaveLength(2);
+      for (const row of rows) {
+        expect(row).not.toHaveAttribute("aria-selected");
+        expect(row).not.toHaveAttribute("aria-disabled", "true");
+        expect(row).not.toHaveAttribute("data-disabled", "true");
+        expect(row.querySelector('[data-disabled="true"]')).toBeNull();
+      }
+      expect(within(screen.getByTestId("select-popup")).queryByRole("checkbox")).toBeNull();
+      expect(rows[0]).toHaveTextContent("Apple");
+      expect(within(rows[0]).getByTestId("select-option-label")).toBeInTheDocument();
+    });
+
+    it("shows renderSelected in the trigger", () => {
+      render(
+        <Select
+          options={["Apple", "Banana"] as any}
+          value={["Apple", "Banana"]}
+          multiple
+          readOnly="display"
+          renderSelected={(selected) => (
+            <span data-testid="summary">{`${selected?.[0]} +${(selected?.length ?? 1) - 1}`}</span>
+          )}
+          dataTestid="readonly-select"
+        />,
+      );
+
+      expect(within(screen.getByTestId("readonly-select")).getByTestId("summary")).toHaveTextContent("Apple +1");
+    });
+
+    it("draws a per-option renderer in read-only rows", async () => {
+      render(
+        <Select
+          options={[{ value: "py", label: "Python", status: "Verified" }] as any}
+          readOnly="display"
+          optionRenderer={({ option }: any) => (
+            <span>
+              {option.label} <em>{option.status}</em>
+            </span>
+          )}
+          dataTestid="readonly-select"
+        />,
+      );
+
+      fireEvent.click(screen.getByTestId("readonly-select"));
+      expect(await screen.findByRole("option")).toHaveTextContent("Python Verified");
+    });
+
+    it("makes the list a tab stop that scrolls with the keyboard", async () => {
+      render(<Select options={["Apple", "Banana"] as any} readOnly="display" dataTestid="s" />);
+
+      fireEvent.click(screen.getByTestId("s"));
+      const list = await screen.findByRole("listbox");
+      expect(list).toHaveAttribute("tabindex", "0");
+
+      fireEvent.keyDown(list, { key: "ArrowDown" });
+      expect(list.scrollTop).toBeGreaterThan(0);
+      fireEvent.keyDown(list, { key: "Home" });
+      expect(list.scrollTop).toBe(0);
+    });
+
+    it("scrolls the list with the arrows from the search field", async () => {
+      render(<Select options={["Apple", "Banana"] as any} searchable readOnly="display" dataTestid="s" />);
+
+      fireEvent.click(screen.getByTestId("s"));
+      const list = await screen.findByRole("listbox");
+      const search = screen.getByTestId("select-search-field");
+      expect(search).toHaveAttribute("aria-label", "Search");
+
+      fireEvent.keyDown(search, { key: "ArrowDown" });
+      expect(list.scrollTop).toBeGreaterThan(0);
+      fireEvent.keyDown(search, { key: "Home" });
+      expect(list.scrollTop).toBe(0);
+    });
+
+    it("keeps the list out of the tab order outside display mode", async () => {
+      render(<Select options={["Apple", "Banana"] as any} dataTestid="s" />);
+
+      fireEvent.click(screen.getByTestId("s"));
+      expect(await screen.findByRole("listbox")).toHaveAttribute("tabindex", "-1");
+    });
+
+    it("keeps dimmed rows and selection state for plain readOnly", async () => {
+      render(<Select options={["Apple", "Banana"] as any} value={["Apple"]} multiple readOnly dataTestid="s" />);
+
+      fireEvent.click(screen.getByTestId("s"));
+      const row = await screen.findByTestId("select-option-Apple");
+      expect(row).toHaveAttribute("aria-disabled", "true");
+      expect(within(row).getByRole("checkbox")).toBeChecked();
+    });
+  });
+
   describe("readOnly", () => {
     const groupedOptions = [
       { key: "id", title: "ID", value: "id" },
