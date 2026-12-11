@@ -1331,8 +1331,14 @@ class Prediction(models.Model):
             return prediction
         except Exception as exc:
             # TODO: handle exceptions better
+            # data and the exception's message carry the model's output for the task, so neither is logged
             logger.error(
-                f'Error creating prediction for task {task_id} with {data}: {exc}. Traceback: {traceback.format_exc()}'
+                'Error creating prediction for task %s from %s of length %s: %s. Traceback: %s',
+                task_id,
+                type(data).__name__,
+                len(data) if hasattr(data, '__len__') else None,
+                type(exc).__name__,
+                ''.join(traceback.format_tb(exc.__traceback__)),
             )
 
     class Meta:
@@ -1464,7 +1470,13 @@ class PredictionMeta(models.Model):
             logger.debug(f'Created prediction meta: {prediction_meta}')
             return prediction_meta
         except Exception as exc:
-            logger.error(f'Error creating prediction meta with {data}: {exc}. Traceback: {traceback.format_exc()}')
+            logger.error(
+                'Error creating prediction meta from %s with keys %s: %s. Traceback: %s',
+                type(data).__name__,
+                sorted(data) if isinstance(data, dict) else None,
+                type(exc).__name__,
+                ''.join(traceback.format_tb(exc.__traceback__)),
+            )
 
     class Meta:
         db_table = 'prediction_meta'

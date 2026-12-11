@@ -297,7 +297,13 @@ class MLBackend(models.Model):
             logger.error(f'Error occurred: {result.error_message}')
             return []
         elif not isinstance(result.response, dict) or 'results' not in result.response:
-            logger.error(f'ML backend returns an incorrect response, it must be a dict: {result.response}')
+            logger.error(
+                'ML backend returns an incorrect response, it must be a dict with the results field: '
+                'status %s, %s with keys %s',
+                result.status_code,
+                type(result.response).__name__,
+                sorted(result.response) if isinstance(result.response, dict) else None,
+            )
             return []
         elif not isinstance(result.response['results'], list) or len(result.response['results']) == 0:
             logger.error(
@@ -324,7 +330,11 @@ class MLBackend(models.Model):
             for r in response:
                 if 'result' not in r:
                     logger.error(
-                        f"ML backend returns an incorrect prediction, it should be a dict with the 'result' field: {r}"
+                        "ML backend returns an incorrect prediction for task %s, it should be a dict with the 'result' "
+                        'field: %s with keys %s',
+                        task['id'],
+                        type(r).__name__,
+                        sorted(r) if isinstance(r, dict) else None,
                     )
                     continue
                 predictions.append(
