@@ -12,24 +12,6 @@
   --highlight-color: var(--color-primary-background);
   --highlight-border-color: var(--color-primary-border-subtler);
 
-  & .textarea_inline {
-    position: relative;
-    z-index: 1;
-    padding: 8px 16px !important;
-    flex: 1;
-    width: 100%;
-
-    &:focus {
-      outline: none;
-      box-shadow:
-        0 0 0 4px var(--color-primary-focus-outline),
-        inset 0 -1px 0 rgb(0 0 0 / 10%),
-        inset 0 0 0 1px rgb(0 0 0 / 15%),
-        inset 0 0 0 1px var(--color-primary-focus-outline);
-      border-color: var(--color-neutral-border-boldest);
-    }
-  }
-
   &__category-selector {
     display: flex;
     flex-grow: 1;

@@ -12,9 +12,6 @@ describe("form-engine-import", () => {
     expect(rules(page, 'import { FormSubmissionContext } from "@/components/Form/FormContext";')).toEqual([
       "form-engine-import",
     ]);
-    expect(
-      rules("libs/datamanager/src/components/Toolbar/Actions.jsx", 'import { Form } from "../Common/Form";'),
-    ).toEqual(["form-engine-import"]);
     expect(rules(page, 'const { Form } = require("../../components/Form");')).toEqual(["form-engine-import"]);
   });
 

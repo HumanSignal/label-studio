@@ -34,6 +34,8 @@ export interface NumberInputProps
   stepper?: "side" | "compact" | "none";
   /** The wide width, for a word placeholder such as "No limit", or to line up with a field that has a unit. */
   wide?: boolean;
+  /** The narrow width, for a number of a few characters, such as a weight or a threshold between 0 and 1. */
+  narrow?: boolean;
   /** For a field where empty means "no limit": stepping down from min empties the field instead of stopping there. */
   emptyBelowMin?: boolean;
 }
@@ -73,6 +75,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
       unit,
       stepper = "side",
       wide = false,
+      narrow = false,
       emptyBelowMin = false,
       size = "medium",
       disabled,
@@ -187,6 +190,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
           stepper === "side" && styles.side,
           shortUnitEnd && styles.unitEnd,
           (wide || (max !== undefined && Math.abs(Math.trunc(max)) >= WIDE_FROM) || isWordUnit(unit)) && styles.wide,
+          narrow && styles.narrow,
           wrapperClassName,
         )}
         leading={stepper === "side" ? stepButton(-1) : leading}

@@ -1,10 +1,9 @@
-import { type FC, type RefObject, useCallback, useRef } from "react";
-import { cn } from "../../utils/bem";
-import { IconSend } from "@humansignal/icons";
-
-import { TextArea } from "../../common/TextArea/TextArea";
+import { type FC, type FocusEvent, type FormEvent, type KeyboardEvent, useCallback, useRef } from "react";
+import { PaperPlaneRightIcon } from "@humansignal/icons";
+import { Button, TextArea } from "@humansignal/ui";
 import { observer } from "mobx-react";
-import { Button } from "@humansignal/ui";
+import { cn } from "../../utils/bem";
+import { isMacOS } from "../../utils/utilities";
 
 export type CommentFormProps = {
   value?: string;
@@ -17,18 +16,22 @@ export type CommentFormProps = {
   classifications?: object | null;
 };
 
+const ROW_HEIGHT = 40;
+
+export const isSubmitShortcut = (event: KeyboardEvent) =>
+  event.key === "Enter" && (event.ctrlKey || (isMacOS() && event.metaKey));
+
 export const CommentFormBase: FC<CommentFormProps> = observer(
   ({ value = "", inline = true, onChange, onSubmit, onBlur, rows = 1, maxRows = 4, classifications }) => {
-    const formRef = useRef<HTMLFormElement>(null);
-    const actionRef = useRef<{ update?: (text?: string) => void; el?: RefObject<HTMLTextAreaElement> }>({});
+    const textAreaRef = useRef<HTMLTextAreaElement>(null);
 
     const submitHandler = useCallback(
-      async (e?: any) => {
+      async (e?: FormEvent) => {
         e?.preventDefault?.();
 
-        if (!formRef.current) return;
+        if (!textAreaRef.current) return;
 
-        const comment = (new FormData(formRef.current).get("comment") as string)?.trim();
+        const comment = textAreaRef.current.value.trim();
 
         if (!comment && !classifications) return;
 
@@ -37,39 +40,45 @@ export const CommentFormBase: FC<CommentFormProps> = observer(
       [onSubmit],
     );
 
-    const onInput = useCallback(
-      (comment: string) => {
-        onChange?.(comment || "");
+    const onKeyDown = useCallback(
+      (event: KeyboardEvent<HTMLTextAreaElement>) => {
+        if (!inline || !isSubmitShortcut(event)) return;
+
+        const comment = event.currentTarget.value.trim();
+        if (!comment) return;
+
+        onSubmit?.(comment);
       },
-      [onChange],
+      [inline, onSubmit],
     );
 
     return (
-      <form ref={formRef as any} className={cn("comment-form").mod({ inline }).toClassName()} onSubmit={submitHandler}>
+      <form
+        className={`${cn("comment-form").mod({ inline }).toClassName()} flex items-start gap-tight`}
+        onSubmit={submitHandler}
+      >
         <TextArea
-          actionRef={actionRef}
+          ref={textAreaRef}
           name="comment"
           placeholder="Add a comment"
-          value={value}
+          aria-label="TextArea Input"
+          data-testid="textarea-input"
+          defaultValue={value}
           rows={rows}
-          maxRows={maxRows}
-          onChange={onChange}
-          onInput={onInput}
-          onSubmit={(newValue) => {
-            if (!inline) return;
-
-            newValue = newValue.trim();
-            if (!newValue) return;
-
-            onSubmit?.(newValue);
-          }}
+          autosize
+          maxHeight={ROW_HEIGHT * Math.max(maxRows - 1, 1)}
+          wrapperClassName="min-w-0 flex-1"
+          onChange={(e) => onChange?.(e.target.value || "")}
+          onKeyDown={onKeyDown}
           onBlur={(e) => onBlur?.(e)}
         />
-        <div className={cn("comment-form").elem("primary-action").toClassName()}>
-          <Button type="submit" aria-label="Submit comment" variant="neutral" look="ghost">
-            <IconSend />
-          </Button>
-        </div>
+        <Button
+          type="submit"
+          aria-label="Submit comment"
+          variant="neutral"
+          look="ghost"
+          leading={<PaperPlaneRightIcon size={18} weight="bold" />}
+        />
       </form>
     );
   },

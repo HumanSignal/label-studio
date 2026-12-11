@@ -19,6 +19,6 @@ export default defineManifest({
     "aria-label when there is no visible label",
   ],
   replaces: ["jsx:<textarea>"],
-  notes:
-    "The form-bound copies (LSE and LSO app Form/Elements/TextArea, Data Manager Common/Form) move with the Forms epic UTC-1672; the editor comment forms' common/TextArea moves in UTC-1691.",
+  retired: ["services/lso/web/libs/editor/src/common/TextArea/TextArea.tsx"],
+  notes: "The form-bound copy (LSE app Form/Elements/TextArea) moves with the Forms epic UTC-1672.",
 });

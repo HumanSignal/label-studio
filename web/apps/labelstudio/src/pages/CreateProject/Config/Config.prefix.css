@@ -293,10 +293,6 @@
   }
 }
 
-.configure__container > div > header .toggle-items {
-  margin-left: auto;
-}
-
 .wizard .configure__code {
   overflow-x: hidden;
 }
@@ -383,22 +379,13 @@
 .wizard .configure__add-labels {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
+  gap: var(--spacing-tight);
   flex: 1;
   min-width: 300px;
 
-  & span {
-    color: var(--color-neutral-content-subtler);
-  }
-
-  & textarea {
-    flex-grow: 1;
-    margin: 8px 0;
-    border-color: var(--color-neutral-border);
-    background: var(--color-neutral-surface);
-    color: var(--color-neutral-content);
-    font: inherit;
-    width: 100%;
+  & > button {
+    align-self: flex-start;
   }
 }
 
@@ -423,9 +410,7 @@
 }
 
 .wizard .configure__current-labels-header {
-  font-size: 16px;
   padding-bottom: var(--spacing-tighter);
-  color: var(--color-neutral-content);
 }
 
 .wizard .configure__labels-list {

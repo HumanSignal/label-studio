@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState, useRef } from "react";
 import CM from "codemirror";
 import { Button, cnm, Typography } from "@humansignal/ui";
 import { InfoIcon, TrashIcon } from "@humansignal/icons";
-import { ToggleItems } from "../../../components";
 import { useAPI } from "../../../providers/ApiProvider";
 import { cn } from "../../../utils/bem";
 import { Palette } from "../../../utils/colors";
@@ -15,10 +14,15 @@ import { TemplatesList } from "./TemplatesList";
 
 import tags from "@humansignal/core/lib/utils/schema/tags.json";
 import { UnsavedChanges } from "./UnsavedChanges";
-import { Checkbox, CodeEditor, Input, Select } from "@humansignal/ui";
+import { Checkbox, CodeEditor, Input, SegmentedControl, Select, TextArea } from "@humansignal/ui";
 import { snakeCase } from "@humansignal/core";
 import { useConfigResizer } from "./useConfigResizer";
 import { EditorResizer } from "./EditorResizer";
+
+const VIEW_OPTIONS = [
+  { value: "code", label: "Code" },
+  { value: "visual", label: "Visual" },
+];
 
 const wizardClass = cn("wizard");
 const configClass = cn("configure");
@@ -50,7 +54,9 @@ const AdaptivePreview = React.memo(
         <div className={configClass.elem("preview-container").toClassName()}>
           <div className={configClass.elem("preview-info-banner").toClassName()}>
             <InfoIcon size={16} weight="bold" />
-            <span>{LARGE_CONFIG_MESSAGE}</span>
+            <Typography as="span" variant="body" size="small">
+              {LARGE_CONFIG_MESSAGE}
+            </Typography>
             <Button size="small" onClick={onUpdatePreview} waiting={isUpdating} disabled={isUpdating}>
               {isUpdating ? "Updating..." : "Update Preview"}
             </Button>
@@ -66,15 +72,17 @@ const AdaptivePreview = React.memo(
 
 const EmptyConfigPlaceholder = () => (
   <div className={configClass.elem("empty-config").toClassName()}>
-    <p>Your labeling configuration is empty. It is required to label your data.</p>
-    <p>
+    <Typography variant="body" size="small">
+      Your labeling configuration is empty. It is required to label your data.
+    </Typography>
+    <Typography variant="body" size="small">
       Start from one of our predefined templates or create your own config on the Code panel. The labeling config is
       XML-based and you can{" "}
       <a href="https://labelstud.io/tags/" target="_blank" rel="noreferrer">
         read about the available tags in our documentation
       </a>
       .
-    </p>
+    </Typography>
   </div>
 );
 
@@ -138,26 +146,28 @@ const ConfigureControl = ({ control, template }) => {
 
   return (
     <div className={configClass.elem("labels").toClassName()}>
-      <form className={configClass.elem("add-labels").toClassName()} action="">
-        <h4>{tagname === "Choices" ? "Add choices" : "Add label names"}</h4>
-        <span>Use new line as a separator to add multiple labels</span>
-        <textarea
+      <div className={configClass.elem("add-labels").toClassName()}>
+        <TextArea
           name="labels"
-          id=""
-          cols="50"
-          rows="5"
+          label={tagname === "Choices" ? "Add choices" : "Add label names"}
+          description="Use new line as a separator to add multiple labels"
+          rows={5}
           ref={refLabels}
           onKeyPress={onKeyPress}
-          className="lsf-textarea-ls p-tight px-base"
         />
         <Button type="button" size="small" look="outlined" onClick={onAddLabels} aria-label="Add labels">
           Add
         </Button>
-      </form>
+      </div>
       <div className={configClass.elem("current-labels").toClassName()}>
-        <h3 className={configClass.elem("current-labels-header").toClassName()}>
+        <Typography
+          as="h3"
+          variant="label"
+          size="medium"
+          className={configClass.elem("current-labels-header").toClassName()}
+        >
           {tagname === "Choices" ? "Choices" : "Labels"} ({control.children.length})
-        </h3>
+        </Typography>
         <ul className={configClass.elem("labels-list").toClassName()}>
           {Array.from(control.children).map((label) => (
             <Label
@@ -268,7 +278,9 @@ const ConfigureSettings = ({ template }) => {
   return (
     <ul className={configClass.elem("settings").toClassName()}>
       <li>
-        <h4>Configure settings</h4>
+        <Typography as="h4" variant="label" size="medium">
+          Configure settings
+        </Typography>
         <ul className={configClass.elem("object-settings").toClassName()}>{items}</ul>
       </li>
     </ul>
@@ -373,17 +385,19 @@ const ConfigureColumns = ({ columns, template }) => {
 
   return (
     <div className={configClass.elem("object").toClassName()}>
-      <h4>Configure data</h4>
+      <Typography as="h4" variant="label" size="medium">
+        Configure data
+      </Typography>
       {template.objects.length > 1 && columns?.length > 0 && columns.length < template.objects.length && (
-        <p className={configClass.elem("object-error").toClassName()}>
+        <Typography variant="body" size="small" className={configClass.elem("object-error").toClassName()}>
           This template requires more data than you have for now
-        </p>
+        </Typography>
       )}
       {columns?.length === 0 && (
-        <p className={configClass.elem("object-error").toClassName()}>
+        <Typography variant="body" size="small" className={configClass.elem("object-error").toClassName()}>
           To select which field(s) to label you need to upload the data. Alternatively, you can provide it using Code
           mode.
-        </p>
+        </Typography>
       )}
       {template.objects.map((obj) => (
         <ConfigureColumn key={obj.getAttribute("name")} {...{ obj, template, columns }} />
@@ -653,7 +667,9 @@ const Configurator = ({
         }}
       >
         <div className="flex flex-col">
-          <h1>Labeling Interface{hasChanges ? " *" : ""}</h1>
+          <Typography as="h1" variant="headline" size="medium">
+            Labeling Interface{hasChanges ? " *" : ""}
+          </Typography>
           <header>
             <Button
               type="button"
@@ -665,7 +681,15 @@ const Configurator = ({
             >
               Browse Templates
             </Button>
-            <ToggleItems items={{ code: "Code", visual: "Visual" }} active={configure} onSelect={onSelect} />
+            <SegmentedControl
+              size="small"
+              className="ml-auto"
+              aria-label="Editor view"
+              data-testid="labeling-config-view"
+              options={VIEW_OPTIONS}
+              selectedOption={configure}
+              onChange={onSelect}
+            />
           </header>
           <div className={configClass.elem("editor").toClassName()}>
             {configure === "code" && (

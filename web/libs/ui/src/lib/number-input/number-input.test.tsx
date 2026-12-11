@@ -60,6 +60,13 @@ describe("NumberInput", () => {
     expect(container.querySelector("[class*='wide']")).not.toBeNull();
   });
 
+  it("takes the narrow width when asked", () => {
+    const { container } = render(<NumberInput aria-label="Weight" narrow max={1} />);
+
+    expect(container.querySelector("[class*='narrow']")).not.toBeNull();
+    expect(container.querySelector("[class*='wide']")).toBeNull();
+  });
+
   it("lets the user type freely and clamps when the field is left", () => {
     const onValueChange = mock();
     render(<NumberInput aria-label="Score" defaultValue={50} min={0} max={100} onValueChange={onValueChange} />);
