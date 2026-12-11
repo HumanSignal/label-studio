@@ -69,7 +69,7 @@ describe("control sizes", () => {
       ["Select", "../lib/select/select.module.css"],
       ["InputFile", "../lib/InputFile/InputFile.module.css"],
       ["SegmentedControl", "../lib/segmented-control/segmented-control.module.css"],
-      ["MultiTreeSelect", "../lib/multi-tree-select/multi-tree-select.prefix.css"],
+      ["TreeSelect", "../lib/tree-select/tree-select-trigger.prefix.css"],
     ])("%s declares the icon size of every control size", async (_name, path) => {
       const css = await read(path);
       for (const size of CONTROL_SIZE_NAMES) expect(css).toContain(`${CONTROL_SIZES.icons.sizes[size].icon}px`);
@@ -81,7 +81,7 @@ describe("control sizes", () => {
       ["SearchInput", "../lib/search-input/search-input.module.css"],
       ["Select", "../lib/select/select.module.css"],
       ["InputFile", "../lib/InputFile/InputFile.module.css"],
-      ["MultiTreeSelect", "../lib/multi-tree-select/multi-tree-select.prefix.css"],
+      ["TreeSelect", "../lib/tree-select/tree-select-trigger.prefix.css"],
     ])("%s pads and gaps with semantic spacing tokens, never primitives", async (_name, path) => {
       const css = await read(path);
       const spacing = [...css.matchAll(/(?:padding|gap|margin)[a-z-]*:[^;]*/g)].map((m) => m[0]);

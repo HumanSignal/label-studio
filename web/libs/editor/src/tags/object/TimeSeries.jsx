@@ -3,7 +3,7 @@ import * as d3 from "d3";
 import { inject, observer } from "mobx-react";
 import { getEnv, getRoot, getType, types, isAlive, flow } from "mobx-state-tree";
 import { throttle } from "@humansignal/core/lib/utils/lodash-replacements";
-import { Spin } from "antd";
+import { Spinner } from "@humansignal/ui";
 
 import ObjectBase from "./Base";
 import ObjectTag from "../../components/Tags/Object";
@@ -1542,8 +1542,8 @@ const HtxTimeSeriesViewRTS = ({ item }) => {
   // the last thing updated during initialisation
   if (!item?.brushRange?.length || !item.data) {
     return (
-      <div style={{ textAlign: "center", height: 100 }}>
-        <Spin size="large" delay={300} />
+      <div className="flex h-[100px] flex-col">
+        <Spinner fill label="Loading time series" />
       </div>
     );
   }

@@ -1,561 +1,637 @@
-import { memo, useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { FixedSizeList as List, type ListChildComponentProps, type ListOnItemsRenderedProps } from "react-window";
-
-import { IconChevronRight } from "@humansignal/icons";
-
+import { CaretDownIcon, MagnifyingGlassIcon } from "@humansignal/icons";
+import { cnb as bem } from "@humansignal/core/lib/utils/bem";
+import {
+  type CSSProperties,
+  type HTMLAttributes,
+  type KeyboardEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { type ControlSize, controlIconWeight } from "../../ds-manifest/control-sizes";
+import { cnm } from "../../utils/utils";
+import { Badge } from "../badge/badge";
 import { Button } from "../button/button";
-import { Checkbox } from "../checkbox/checkbox";
+import { Dropdown, type DropdownRef } from "../dropdown/dropdown";
+import { Input } from "../input/input";
 import { Spinner } from "../spinner/spinner";
-import { cn } from "../../utils/utils";
+import { TreeRows, type TreeRowsProps, type TreeSelectCheckState, type TreeSelectNode } from "./tree-rows";
+import {
+  deriveCheckStates,
+  filterTree,
+  findNode,
+  flatMatches,
+  selectableValues,
+  textOfNode,
+  toggleTreeValue,
+  withDescendants,
+  type TreeSearchFilter,
+  visibleSelection,
+} from "./tree-select-utils";
+import "./tree-select-trigger.prefix.css";
 
-export type TreeSelectCheckState = "checked" | "unchecked" | "indeterminate";
+const ALL_KEY = "$$all";
+const FLAT_ROW_HEIGHT = 44;
+const DROPDOWN_INDENT = 20;
+const DROPDOWN_LIST_MAX_HEIGHT = 320;
 
-export type TreeSelectNode = {
-  label: ReactNode;
-  /** Render a mounted row label with its current state, without rebuilding the node tree. */
-  renderLabel?: (state: { selected: boolean; expanded: boolean }) => ReactNode;
-  value: string;
-  key: string;
-  /** Plain text name when the visible label contains markup. */
-  ariaLabel?: string;
-  testId?: string;
-  isLeaf?: boolean;
-  children?: TreeSelectNode[];
-  disabled?: boolean;
-  loading?: boolean;
-  /** When set, checkbox reflects hierarchy instead of membership in `selectedValues` alone. */
-  checkState?: TreeSelectCheckState;
-  /** Optional control after the label (e.g. row actions). Clicks should stop propagation when needed. */
-  rowSuffix?: ReactNode;
-  /**
-   * When false, `label` is not wrapped in a button (use for embedded inputs or custom controls).
-   * Checkbox column is unchanged; expand chevron still applies when applicable.
-   */
-  labelIsInteractive?: boolean;
-  /**
-   * When true with an expandable row, label click toggles expand/collapse instead of selection.
-   * Checkbox remains controlled by `disabled` / selection handlers separately (e.g. leafs-only parents).
-   */
-  expandLabelTogglesExpand?: boolean;
+/** What a custom `footer` gets to build its own Clear and Apply. */
+export type TreeSelectFooterApi = {
+  /** The selection as the list shows it, pending picks included. */
+  values: string[];
+  hasPendingChanges: boolean;
+  apply: () => void;
+  clear: () => void;
 };
 
-export type TreeSelectProps = {
-  nodes: TreeSelectNode[];
-  expandedKeys: string[];
-  selectedValues: string[];
-  /** Resolve dynamic state only for mounted rows (and keyboard activation). */
-  getNodeState?: (node: TreeSelectNode) => { checkState?: TreeSelectCheckState; disabled?: boolean };
-  loadingKeys?: ReadonlySet<string>;
-  onToggleExpand: (node: TreeSelectNode) => void | Promise<void>;
-  onToggleSelect: (node: TreeSelectNode) => void;
-  className?: string;
-  /** A named tree enables tree semantics and roving keyboard navigation. */
-  ariaLabel?: string;
-  ariaLabelledBy?: string;
-  required?: boolean;
+type EngineProps = Omit<
+  TreeRowsProps,
+  "expandedKeys" | "selectedValues" | "onToggleExpand" | "onToggleSelect" | "multiple"
+>;
+
+export type TreeSelectProps = EngineProps & {
+  /** Only sets `aria-multiselectable`. Use `selection` to change what a row does. */
   multiple?: boolean;
-};
 
-type FlatNode = {
-  node: TreeSelectNode;
-  depth: number;
-  parentKey?: string;
-  position: number;
-  siblingCount: number;
-};
-
-type TreeNavigation = {
-  accessible: boolean;
-  focusedKey: string | undefined;
-  registerRow: (key: string, element: HTMLDivElement | null) => void;
-  onRowFocus: (key: string) => void;
-  onRowKeyDown: (event: KeyboardEvent<HTMLDivElement>, node: TreeSelectNode) => void;
-};
-
-type RowData = Omit<TreeSelectProps, "nodes" | "className" | "expandedKeys" | "selectedValues"> & {
-  rows: FlatNode[];
-  expandedSet: ReadonlySet<string>;
-  selectedSet: ReadonlySet<string>;
-} & TreeNavigation;
-
-export type TreeSelectItemProps = Omit<TreeSelectProps, "nodes" | "className" | "expandedKeys" | "selectedValues"> & {
-  node: TreeSelectNode;
-  depth: number;
-  expandedSet: ReadonlySet<string>;
-  selectedSet: ReadonlySet<string>;
-  position: number;
-  siblingCount: number;
-  focused: boolean;
-} & Omit<TreeNavigation, "focusedKey" | "onRowFocus" | "onRowKeyDown"> &
-  Partial<Pick<TreeNavigation, "onRowFocus" | "onRowKeyDown">>;
-
-function ariaLabelForNode(node: TreeSelectNode): string {
-  return node.ariaLabel ?? (typeof node.label === "string" ? node.label : node.value);
-}
-
-type TreeSelectBranchProps = Omit<
-  TreeSelectItemProps,
-  "expandedSet" | "loadingKeys" | "selectedSet" | "getNodeState"
-> & {
-  expanded: boolean;
-  loading: boolean;
-  checked: boolean;
-  indeterminate: boolean;
-  disabled: boolean;
-};
-
-function TreeSelectBranch({
-  node,
-  depth,
-  expanded,
-  loading,
-  checked,
-  indeterminate,
-  disabled,
-  onToggleExpand,
-  onToggleSelect,
-  accessible,
-  focused,
-  position,
-  siblingCount,
-  registerRow,
-  onRowFocus,
-  onRowKeyDown,
-}: TreeSelectBranchProps) {
-  const key = String(node.key);
-  const hasChildren = !!node.children?.length;
-  const showExpand = hasChildren || node.isLeaf === false;
-  const labelInteractive = node.labelIsInteractive !== false;
-  const expandLabelTogglesExpand = !!node.expandLabelTogglesExpand;
+  /** The selected values. Leave it off, with `defaultSelectedValues`, to let the tree keep them. */
+  selectedValues?: string[];
+  defaultSelectedValues?: string[];
+  /** The new selection after a click, or after Apply with `requireApply`. */
+  onChange?: (values: string[], nodes: TreeSelectNode[]) => void;
   /**
-   * Hover when the row is still interactable: selectable, expandable (chevron / expand-only parents),
-   * or label expands in leafs-only mode. Fully locked leaf rows (e.g. max usage) get no hover.
-   * Match Select/ColumnPicker options: `hover:bg-primary-emphasis-subtle` on the interactive surface.
+   * The row that was clicked, for a caller that computes the selection itself and passes each node's `checkState`.
+   * With it and without `onChange`, the tree changes nothing on its own.
    */
-  const rowShowsHover = !disabled || showExpand;
+  onToggleSelect?: (node: TreeSelectNode) => void;
+  /** Parent and children are selected on their own: a parent does not bring its children, nor they it. */
+  preventAutoChildSelection?: boolean;
 
-  const handleExpandClick = useCallback(
-    async (e: React.MouseEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      await onToggleExpand(node);
-    },
-    [node, onToggleExpand],
-  );
+  /** The expanded keys. Leave it off, with `defaultExpandedKeys`, to let the tree keep them. */
+  expandedKeys?: string[];
+  defaultExpandedKeys?: string[];
+  onToggleExpand?: (node: TreeSelectNode) => void | Promise<void>;
+  /** Called when a node with `isLeaf: false` and no children opens. The row waits on the returned promise. */
+  onExpand?: (node: TreeSelectNode) => void | Promise<void>;
+  /** Top-level nodes to leave out. */
+  hiddenNodeFilter?: (node: TreeSelectNode) => boolean;
 
-  const handleSelect = useCallback(
-    (e: React.SyntheticEvent) => {
-      e.stopPropagation();
-      if (disabled) return;
-      onToggleSelect(node);
-    },
-    [disabled, node, onToggleSelect],
-  );
+  /** `inline` (default) draws the tree in place; `dropdown` draws a trigger that opens it. */
+  display?: "inline" | "dropdown";
+  /** Height of the trigger. */
+  size?: ControlSize;
+  placeholder?: string;
+  disabled?: boolean;
+  /** Replaces the selected values in the trigger, e.g. with a SummaryLabel. */
+  selectionTrigger?: ReactNode | ((selection: { values: string[]; nodes: TreeSelectNode[] }) => ReactNode);
+  triggerClassName?: string;
+  triggerProps?: HTMLAttributes<HTMLDivElement> & { "data-testid"?: string };
+  /** When true, the trigger grows to fit wrapped values. */
+  growableTrigger?: boolean;
+  dropdownClassName?: string;
+  dropdownStyle?: CSSProperties;
+  /** Match the popover width to the trigger. Default true. */
+  syncWidth?: boolean;
+  /** Called when the dropdown opens or closes, e.g. to fetch on open. */
+  onToggle?: (open: boolean) => void;
 
-  return (
-    <div
-      ref={accessible ? (element) => registerRow(key, element) : undefined}
-      role={accessible ? "treeitem" : undefined}
-      aria-label={accessible ? ariaLabelForNode(node) : undefined}
-      aria-level={accessible ? depth + 1 : undefined}
-      aria-posinset={accessible ? position : undefined}
-      aria-setsize={accessible ? siblingCount : undefined}
-      aria-expanded={accessible && showExpand ? expanded : undefined}
-      aria-checked={accessible ? (indeterminate ? "mixed" : checked) : undefined}
-      aria-disabled={accessible ? disabled && !showExpand : undefined}
-      tabIndex={accessible ? (focused ? 0 : -1) : undefined}
-      data-testid={node.testId}
-      data-key={key}
-      onFocus={accessible ? () => onRowFocus?.(key) : undefined}
-      onKeyDown={accessible ? (event) => onRowKeyDown?.(event, node) : undefined}
-      className={cn(
-        "group min-w-0 w-full max-w-full overflow-hidden rounded-smallest transition-colors duration-150 ease-out",
-        accessible &&
-          "focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-focus",
-        rowShowsHover && "hover:bg-primary-emphasis-subtle",
-      )}
-    >
-      <div
-        className="flex h-8 w-full max-w-full min-w-0 items-center gap-tighter py-0 pr-tight"
-        style={{ paddingLeft: depth * 10 + 2 }}
-      >
-        {showExpand ? (
-          <Button
-            type="button"
-            variant="neutral"
-            look="ghost"
-            size="smaller"
-            align="center"
-            className={cn(
-              "size-5 shrink-0 !min-h-5 !min-w-5 rounded-smallest border-0 !p-0 shadow-none",
-              "text-neutral-content-subtle hover:bg-primary-emphasis-subtle",
-              "focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-focus",
-              "[&>span]:!min-h-0 [&>span]:min-w-0 [&>span]:!flex-1 [&>span]:!justify-center [&>span]:!p-0 [&>span]:!px-0",
-            )}
-            aria-expanded={expanded}
-            aria-label={expanded ? "Collapse" : "Expand"}
-            onClick={handleExpandClick}
-            tabIndex={accessible ? -1 : undefined}
-          >
-            {loading ? (
-              <Spinner size="small" />
-            ) : (
-              <IconChevronRight
-                className={`size-3.5 shrink-0 text-neutral-content-subtle transition-transform duration-200 ${expanded ? "rotate-90" : ""}`}
-              />
-            )}
-          </Button>
-        ) : (
-          <span className="w-5 shrink-0" aria-hidden />
-        )}
-        <Checkbox
-          checked={checked}
-          indeterminate={indeterminate}
-          disabled={disabled}
-          ariaLabel={`Select ${ariaLabelForNode(node)}`}
-          onChange={handleSelect}
-          className="shrink-0"
-          tabIndex={accessible ? -1 : undefined}
-        />
-        {labelInteractive ? (
-          <Button
-            type="button"
-            data-testid="taxonomy-tree-row-label"
-            variant="neutral"
-            look="ghost"
-            size="small"
-            align="left"
-            className={cn(
-              "htx-taxonomy-node-title min-h-8 min-w-0 flex-1 !h-8 rounded-smallest border-0 !shadow-none",
-              "text-left font-normal text-body-small leading-tight text-neutral-content",
-              "hover:!bg-transparent disabled:opacity-50 disabled:hover:!bg-transparent",
-              "focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-focus",
-              "[&>span]:min-w-0 [&>span]:flex-1 [&>span]:justify-start [&>span]:px-tighter [&>span]:py-0 [&>span]:text-left",
-            )}
-            disabled={expandLabelTogglesExpand ? false : disabled}
-            onClick={expandLabelTogglesExpand && showExpand ? handleExpandClick : handleSelect}
-            tabIndex={accessible ? -1 : undefined}
-          >
-            {node.renderLabel ? node.renderLabel({ selected: checked, expanded }) : node.label}
-          </Button>
-        ) : (
-          <div
-            data-tree-row-action
-            data-testid="taxonomy-tree-row-label"
-            className="htx-taxonomy-node-title min-w-0 flex-1 text-left text-body-small leading-tight text-neutral-content px-tighter py-0"
-          >
-            {node.renderLabel ? node.renderLabel({ selected: checked, expanded }) : node.label}
-          </div>
-        )}
-        {node.rowSuffix != null ? (
-          <div
-            data-tree-row-action
-            className="flex shrink-0 items-center self-stretch opacity-0 pointer-events-none transition-opacity duration-150 group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {node.rowSuffix}
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
-}
+  searchable?: boolean;
+  searchPlaceholder?: string;
+  /** `client` (default) narrows `nodes` here; `server` only reports the query, and `nodes` arrive already narrowed. */
+  searchMode?: "client" | "server";
+  onSearch?: (query: string) => void;
+  /** Client search: whether a node matches. The query arrives trimmed and lower-cased. Default: label or `searchBy`. */
+  searchFilter?: TreeSearchFilter;
+  /** Client search: `tree` (default) keeps matches under their parents; `flat` lists them with their path below. */
+  searchResults?: "tree" | "flat";
+  /** Characters before a client search narrows the tree. Default 1. */
+  searchMinLength?: number;
+  /** Shows a spinner in place of the rows. */
+  isLoading?: boolean;
 
-function areTreeSelectBranchPropsEqual(prev: TreeSelectBranchProps, next: TreeSelectBranchProps): boolean {
-  if (prev.accessible !== next.accessible || prev.focused !== next.focused) return false;
-  if (prev.position !== next.position || prev.siblingCount !== next.siblingCount) return false;
-  if (prev.registerRow !== next.registerRow || prev.onRowFocus !== next.onRowFocus) return false;
-  if (prev.onRowKeyDown !== next.onRowKeyDown) return false;
-  if (prev.depth !== next.depth) return false;
-  if (prev.expanded !== next.expanded || prev.loading !== next.loading) return false;
-  if (prev.checked !== next.checked || prev.indeterminate !== next.indeterminate || prev.disabled !== next.disabled)
-    return false;
-  if (prev.onToggleExpand !== next.onToggleExpand) return false;
-  if (prev.onToggleSelect !== next.onToggleSelect) return false;
+  /** A first row that selects every node, such as "All workspaces". Multiple selection only. */
+  allLabel?: string;
+  /** Picks stay pending until Apply; closing the dropdown drops them. Multiple selection only. */
+  requireApply?: boolean;
+  /** Above the search field. */
+  header?: ReactNode;
+  /** A line between the search field and the rows, such as "1 of 20 skills". */
+  listMeta?: ReactNode;
+  /** A column header right above the rows, aligned with them. */
+  listHeader?: ReactNode;
+  /** Under the rows. Replaces the Apply button of `requireApply`. */
+  footer?: ReactNode | ((api: TreeSelectFooterApi) => ReactNode);
+};
 
-  const pn = prev.node;
-  const nn = next.node;
-  if (pn.key !== nn.key || pn.value !== nn.value) return false;
-  if (pn.ariaLabel !== nn.ariaLabel || pn.testId !== nn.testId) return false;
-  if (pn.checkState !== nn.checkState) return false;
-  if (!!pn.disabled !== !!nn.disabled) return false;
-  if (!!pn.loading !== !!nn.loading) return false;
-  if (pn.labelIsInteractive !== nn.labelIsInteractive) return false;
-  if (pn.expandLabelTogglesExpand !== nn.expandLabelTogglesExpand) return false;
-  if (pn.isLeaf !== nn.isLeaf) return false;
-  if ((pn.children?.length ?? 0) !== (nn.children?.length ?? 0)) return false;
-  if (pn.label !== nn.label || pn.renderLabel !== nn.renderLabel) return false;
-  if (pn.rowSuffix !== nn.rowSuffix) return false;
+const sameValues = (a: readonly string[], b: readonly string[]) => {
+  if (a.length !== b.length) return false;
+  const set = new Set(a);
+  return b.every((value) => set.has(value));
+};
 
-  return true;
-}
+const toggleKey = (keys: string[], key: string) =>
+  keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key];
 
-const MemoTreeSelectBranch = memo(TreeSelectBranch, areTreeSelectBranchPropsEqual);
-
-export function TreeSelectItem({ expandedSet, loadingKeys, selectedSet, getNodeState, ...props }: TreeSelectItemProps) {
-  const { node } = props;
-  const state = getNodeState?.(node);
-  const checkState = state?.checkState ?? node.checkState;
-  return (
-    <MemoTreeSelectBranch
-      {...props}
-      expanded={expandedSet.has(String(node.key))}
-      loading={!!loadingKeys?.has(String(node.key)) || !!node.loading}
-      checked={checkState === undefined ? selectedSet.has(node.value) : checkState === "checked"}
-      indeterminate={checkState === "indeterminate"}
-      disabled={state?.disabled ?? !!node.disabled}
-    />
-  );
-}
-
-function TreeSelectRow({ index, style, data }: ListChildComponentProps<RowData>) {
-  const row = data.rows[index];
-
-  return (
-    <div style={{ ...style, width: "100%", maxWidth: "100%", overflow: "hidden" }}>
-      <TreeSelectItem
-        node={row.node}
-        depth={row.depth}
-        expandedSet={data.expandedSet}
-        loadingKeys={data.loadingKeys}
-        selectedSet={data.selectedSet}
-        getNodeState={data.getNodeState}
-        onToggleExpand={data.onToggleExpand}
-        onToggleSelect={data.onToggleSelect}
-        accessible={data.accessible}
-        focused={data.focusedKey === String(row.node.key)}
-        position={row.position}
-        siblingCount={row.siblingCount}
-        registerRow={data.registerRow}
-        onRowFocus={data.onRowFocus}
-        onRowKeyDown={data.onRowKeyDown}
-      />
-    </div>
-  );
-}
-
-const rowKey = (index: number, data: RowData) => data.rows[index].node.key;
-
-/** Must match rendered row height (`h-8` + no vertical padding) for react-window. */
-const ROW_HEIGHT = 32;
-const MAX_VISIBLE_ROWS = 12;
-
+/**
+ * One tree select: rows with lazy children and roving keyboard, with multiple, single or no selection, in place or
+ * behind a trigger with search, an "all" row and Apply.
+ */
 export const TreeSelect = ({
   nodes,
-  expandedKeys,
-  loadingKeys,
+  multiple,
+  selection = "multiple",
   selectedValues,
-  getNodeState,
-  onToggleExpand,
+  defaultSelectedValues,
+  onChange,
   onToggleSelect,
+  preventAutoChildSelection = false,
+  expandedKeys,
+  defaultExpandedKeys,
+  onToggleExpand,
+  onExpand,
+  hiddenNodeFilter,
+  loadingKeys,
+  getNodeState,
+  display = "inline",
+  size,
+  placeholder,
+  disabled = false,
+  selectionTrigger,
+  triggerClassName,
+  triggerProps,
+  growableTrigger,
+  dropdownClassName,
+  dropdownStyle,
+  syncWidth = true,
+  onToggle,
+  searchable = false,
+  searchPlaceholder = "Search...",
+  searchMode = "client",
+  onSearch,
+  searchFilter,
+  searchResults = "tree",
+  searchMinLength = 1,
+  isLoading = false,
+  allLabel,
+  requireApply = false,
+  header,
+  listMeta,
+  listHeader,
+  footer,
   className,
   ariaLabel,
   ariaLabelledBy,
-  required,
-  multiple = true,
+  indent,
+  rowHeight,
+  listMaxHeight,
+  emptyState,
+  ...rows
 }: TreeSelectProps) => {
-  const accessible = !!(ariaLabel || ariaLabelledBy);
-  const [focusedKey, setFocusedKey] = useState<string>();
-  const [renderedRange, setRenderedRange] = useState<ListOnItemsRenderedProps>();
-  const listRef = useRef<List<RowData>>(null);
-  const rowElements = useRef(new Map<string, HTMLDivElement>());
-  const pendingFocus = useRef<string>();
-  const expandedSet = useMemo(() => new Set(expandedKeys), [expandedKeys]);
-  const selectedSet = useMemo(() => new Set(selectedValues), [selectedValues]);
-  const rows = useMemo(() => {
-    const list: FlatNode[] = [];
-    const walk = (treeNodes: TreeSelectNode[], depth: number, parentKey?: string) => {
-      treeNodes.forEach((node, index) => {
-        list.push({ node, depth, parentKey, position: index + 1, siblingCount: treeNodes.length });
-        const isExpanded = expandedSet.has(String(node.key));
-        if (isExpanded && node.children?.length) {
-          walk(node.children, depth + 1, String(node.key));
-        }
-      });
-    };
+  const isDropdown = display === "dropdown";
+  const single = selection === "single";
+  const cascade = selection === "multiple" && !preventAutoChildSelection;
+  const pendingMode = requireApply && selection === "multiple";
+  /** The caller computes the selection itself, as the taxonomy trees do. */
+  const callerOwnsSelection = onToggleSelect !== undefined && onChange === undefined;
 
-    walk(nodes, 0);
-    return list;
-  }, [expandedSet, nodes]);
-  const rowIndices = useMemo(() => new Map(rows.map((row, index) => [String(row.node.key), index])), [rows]);
-  const focusedIndex = focusedKey === undefined ? 0 : (rowIndices.get(focusedKey) ?? 0);
-  const activeIndex =
-    rows.length > MAX_VISIBLE_ROWS &&
-    renderedRange &&
-    (focusedIndex < renderedRange.overscanStartIndex || focusedIndex > renderedRange.overscanStopIndex)
-      ? Math.min(renderedRange.visibleStartIndex, rows.length - 1)
-      : focusedIndex;
-  const activeKey = String(rows[activeIndex]?.node.key ?? "");
-  const registerRow = useCallback((key: string, element: HTMLDivElement | null) => {
-    if (element) {
-      rowElements.current.set(key, element);
-      if (pendingFocus.current === key) {
-        pendingFocus.current = undefined;
-        element.focus({ preventScroll: true });
-      }
-    } else {
-      rowElements.current.delete(key);
-    }
-  }, []);
-  const focusRow = useCallback(
-    (index: number) => {
-      const row = rows[index];
-      if (!row) return;
-      const key = String(row.node.key);
-      pendingFocus.current = key;
-      setFocusedKey(key);
-      listRef.current?.scrollToItem(index, "smart");
-      const element = rowElements.current.get(key);
-      if (element) {
-        pendingFocus.current = undefined;
-        element.focus({ preventScroll: true });
-      }
-    },
-    [rows],
+  const baseNodes = useMemo(
+    () => (hiddenNodeFilter ? nodes.filter((node) => !hiddenNodeFilter(node)) : nodes),
+    [hiddenNodeFilter, nodes],
   );
-  const handleRowKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLDivElement>, node: TreeSelectNode) => {
-      const target = event.target as HTMLElement;
-      if (target.closest("input, textarea, select, [contenteditable=true], [data-tree-row-action]")) return;
-      const index = rowIndices.get(String(node.key));
-      if (index === undefined) return;
-      const row = rows[index];
-      const expandable = !!node.children?.length || node.isLeaf === false;
-      const expanded = expandedSet.has(String(node.key));
-      const toggleExpand = () => {
-        // Expanding can switch between plain and virtual rows, replacing the focused DOM element.
-        pendingFocus.current = String(node.key);
-        void onToggleExpand(node);
+
+  const [innerSelected, setInnerSelected] = useState<string[]>(defaultSelectedValues ?? []);
+  const committed = selectedValues ?? innerSelected;
+  const [pending, setPending] = useState<string[] | null>(null);
+  const chosen = pending ?? committed;
+  const hasPendingChanges = pending !== null && !sameValues(pending, committed);
+
+  const [innerExpanded, setInnerExpanded] = useState<string[]>(defaultExpandedKeys ?? []);
+  const [searchExpanded, setSearchExpanded] = useState<string[]>([]);
+  const [innerLoading, setInnerLoading] = useState<ReadonlySet<string>>(new Set());
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+
+  const dropdownRef = useRef<DropdownRef | null>(null);
+  const triggerRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  const pendingLoads = useRef(new Set<string>());
+
+  const searching = searchable && searchMode === "client" && query.trim().length >= searchMinLength;
+  const flat = searching && searchResults === "flat";
+
+  /** The server returned part of the tree, so a parent's children on screen are not all of its children. */
+  const partialTree = searchable && searchMode === "server" && query.trim() !== "";
+  /** With cascade a selected parent stands for its children, also those that arrive later. Not for a caller-owned one. */
+  const current = useMemo(
+    () => (cascade && !callerOwnsSelection ? withDescendants(baseNodes, chosen) : chosen),
+    [baseNodes, callerOwnsSelection, cascade, chosen],
+  );
+  const currentSet = useMemo(() => new Set(current), [current]);
+
+  const narrowed = useMemo(() => {
+    if (!searching) return null;
+    if (searchResults === "flat") {
+      const matches = flatMatches(baseNodes, query, searchFilter).filter(
+        ({ node }) => !single || !(node.children?.length || node.isLeaf === false),
+      );
+      return {
+        nodes: matches.map(
+          ({ node, path }): TreeSelectNode => ({
+            ...node,
+            children: undefined,
+            isLeaf: true,
+            description: path.length ? path.join(" / ") : undefined,
+          }),
+        ),
+        expandedKeys: [] as string[],
       };
-      switch (event.key) {
-        case "ArrowDown":
-          focusRow(Math.min(index + 1, rows.length - 1));
-          break;
-        case "ArrowUp":
-          focusRow(Math.max(index - 1, 0));
-          break;
-        case "Home":
-          focusRow(0);
-          break;
-        case "End":
-          focusRow(rows.length - 1);
-          break;
-        case "ArrowRight":
-          if (expandable && !expanded) toggleExpand();
-          else if (expanded && node.children?.length) focusRow(index + 1);
-          break;
-        case "ArrowLeft":
-          if (expandable && expanded) toggleExpand();
-          else if (row.parentKey !== undefined) {
-            const parentIndex = rowIndices.get(row.parentKey);
-            if (parentIndex !== undefined) focusRow(parentIndex);
-          }
-          break;
-        case "Enter":
-        case " ":
-          if (node.expandLabelTogglesExpand && expandable) toggleExpand();
-          else if (!(getNodeState?.(node).disabled ?? node.disabled) && node.labelIsInteractive !== false)
-            onToggleSelect(node);
-          break;
-        default:
-          return;
+    }
+    return filterTree(baseNodes, query, searchFilter);
+  }, [baseNodes, query, searchFilter, searchResults, searching, single]);
+
+  // Open the matches once per query: a new nodes array for the same query keeps what the user collapsed.
+  const expandedForQuery = useRef<string>();
+  useEffect(() => {
+    if (!narrowed) {
+      expandedForQuery.current = undefined;
+      return;
+    }
+    if (expandedForQuery.current === query) return;
+    expandedForQuery.current = query;
+    setSearchExpanded(narrowed.expandedKeys);
+  }, [narrowed, query]);
+
+  const hasAll = !!allLabel && selection === "multiple";
+  const allValues = useMemo(() => (hasAll ? selectableValues(baseNodes) : []), [baseNodes, hasAll]);
+  const allSelected = useMemo(
+    () => allValues.length > 0 && allValues.every((value) => currentSet.has(value)),
+    [allValues, currentSet],
+  );
+  const showAll = hasAll && !searching && !partialTree && baseNodes.length > 0;
+
+  const shownNodes = useMemo(() => {
+    const list = narrowed ? narrowed.nodes : baseNodes;
+    if (!showAll) return list;
+    return [{ key: ALL_KEY, value: ALL_KEY, label: allLabel, isLeaf: true } as TreeSelectNode, ...list];
+  }, [allLabel, baseNodes, narrowed, showAll]);
+
+  const shownExpanded = searching ? searchExpanded : (expandedKeys ?? innerExpanded);
+
+  const checkStates = useMemo(
+    () => (callerOwnsSelection ? null : deriveCheckStates(baseNodes, currentSet, cascade)),
+    [baseNodes, callerOwnsSelection, cascade, currentSet],
+  );
+
+  const resolveNodeState = useCallback(
+    (node: TreeSelectNode): { checkState?: TreeSelectCheckState; disabled?: boolean } => {
+      if (node.key === ALL_KEY) {
+        const some = allValues.some((value) => currentSet.has(value));
+        return { checkState: allSelected ? "checked" : some ? "indeterminate" : "unchecked" };
       }
-      event.preventDefault();
-      event.stopPropagation();
+      const own = getNodeState?.(node) ?? {};
+      if (own.checkState !== undefined || node.checkState !== undefined || !checkStates) return own;
+      return { ...own, checkState: checkStates.get(node.key) ?? "unchecked" };
     },
-    [expandedSet, focusRow, getNodeState, onToggleExpand, onToggleSelect, rowIndices, rows],
+    [allSelected, allValues, checkStates, currentSet, getNodeState],
   );
 
-  const keyDownRef = useRef(handleRowKeyDown);
-  keyDownRef.current = handleRowKeyDown;
-  const onRowKeyDown = useCallback<NonNullable<TreeSelectItemProps["onRowKeyDown"]>>(
-    (event, node) => keyDownRef.current(event, node),
-    [],
+  const mergedLoading = useMemo(() => {
+    if (!innerLoading.size) return loadingKeys;
+    return new Set([...(loadingKeys ?? []), ...innerLoading]);
+  }, [innerLoading, loadingKeys]);
+
+  const handleToggleExpand = useCallback(
+    async (node: TreeSelectNode) => {
+      const key = String(node.key);
+      const opening = !(searching ? searchExpanded : (expandedKeys ?? innerExpanded)).includes(key);
+      let toggled: void | Promise<void>;
+      if (searching) {
+        setSearchExpanded((keys) => toggleKey(keys, key));
+      } else {
+        if (expandedKeys === undefined) setInnerExpanded((keys) => toggleKey(keys, key));
+        toggled = onToggleExpand?.(node);
+      }
+      if (opening && onExpand && node.isLeaf === false && !node.children?.length && !pendingLoads.current.has(key)) {
+        pendingLoads.current.add(key);
+        setInnerLoading((keys) => new Set(keys).add(key));
+        try {
+          await onExpand(node);
+        } catch {
+          // The caller reports its own failure; the node stays without children and loads again on the next expand.
+        } finally {
+          pendingLoads.current.delete(key);
+          setInnerLoading((keys) => {
+            const next = new Set(keys);
+            next.delete(key);
+            return next;
+          });
+        }
+      }
+      await toggled;
+    },
+    [expandedKeys, innerExpanded, onExpand, onToggleExpand, searchExpanded, searching],
   );
 
-  const useVirtualizedList = rows.length > MAX_VISIBLE_ROWS;
-  const visibleCount = Math.min(rows.length, MAX_VISIBLE_ROWS);
-  const listHeight = Math.max(ROW_HEIGHT, visibleCount * ROW_HEIGHT);
-  const rowData = useMemo<RowData>(
-    () => ({
-      rows,
-      expandedSet,
-      selectedSet,
-      getNodeState,
-      loadingKeys,
-      onToggleExpand,
-      onToggleSelect,
-      accessible,
-      focusedKey: activeKey,
-      registerRow,
-      onRowFocus: setFocusedKey,
-      onRowKeyDown,
-    }),
+  const commit = useCallback(
+    (values: string[]) => {
+      if (selectedValues === undefined) setInnerSelected(values);
+      const chosen = new Set(values);
+      const picked: TreeSelectNode[] = [];
+      const collect = (list: TreeSelectNode[]) => {
+        for (const node of list) {
+          if (chosen.has(node.value)) picked.push(node);
+          if (node.children?.length) collect(node.children);
+        }
+      };
+      collect(baseNodes);
+      onChange?.(values, picked);
+    },
+    [baseNodes, onChange, selectedValues],
+  );
+
+  const handleToggleSelect = useCallback(
+    (node: TreeSelectNode) => {
+      if (callerOwnsSelection) {
+        onToggleSelect?.(node);
+        return;
+      }
+      let next: string[];
+      if (node.key !== ALL_KEY) {
+        next = toggleTreeValue(baseNodes, current, findNode(baseNodes, node.key) ?? node, {
+          cascade,
+          single,
+          partialTree,
+        });
+      } else if (allSelected) {
+        // Values the user cannot toggle here (disabled or hidden) stay as they are.
+        const togglable = new Set(allValues);
+        next = current.filter((value) => !togglable.has(value));
+      } else {
+        next = Array.from(new Set([...current, ...allValues]));
+      }
+      onToggleSelect?.(node);
+      if (pendingMode) {
+        setPending(next);
+        return;
+      }
+      commit(next);
+      if (single && isDropdown) {
+        dropdownRef.current?.close();
+        triggerRef.current?.focus();
+      }
+    },
     [
-      rows,
-      expandedSet,
-      selectedSet,
-      getNodeState,
-      loadingKeys,
-      onToggleExpand,
+      allSelected,
+      allValues,
+      baseNodes,
+      callerOwnsSelection,
+      cascade,
+      commit,
+      current,
+      isDropdown,
       onToggleSelect,
-      accessible,
-      activeKey,
-      registerRow,
-      onRowKeyDown,
+      partialTree,
+      pendingMode,
+      single,
     ],
   );
 
-  return (
-    <div
-      role={accessible ? "tree" : undefined}
-      aria-label={ariaLabel}
-      aria-labelledby={ariaLabelledBy}
-      aria-required={accessible ? required : undefined}
-      aria-multiselectable={accessible ? multiple : undefined}
-      className={cn(
-        "taxonomy-tree min-h-0 min-w-0 w-full max-w-full overflow-x-hidden",
-        useVirtualizedList ? "max-h-96 overflow-y-hidden py-tighter" : "max-h-96 overflow-y-auto py-tighter",
-        className,
-      )}
-    >
-      {useVirtualizedList ? (
-        <List
-          ref={listRef}
-          itemData={rowData}
-          itemKey={rowKey}
-          itemCount={rows.length}
-          itemSize={ROW_HEIGHT}
-          height={listHeight}
-          width="100%"
-          overscanCount={6}
-          onItemsRendered={accessible ? setRenderedRange : undefined}
-          style={{ overflowX: "hidden" }}
+  // Rows are memoised on their handlers: keep one identity each, so a pick or an expand redraws only its own rows.
+  const handlers = useRef({ handleToggleExpand, handleToggleSelect });
+  handlers.current = { handleToggleExpand, handleToggleSelect };
+  const stableToggleExpand = useCallback((node: TreeSelectNode) => handlers.current.handleToggleExpand(node), []);
+  const stableToggleSelect = useCallback((node: TreeSelectNode) => handlers.current.handleToggleSelect(node), []);
+
+  const changeQuery = useCallback(
+    (value: string) => {
+      setQuery(value);
+      onSearch?.(value);
+    },
+    [onSearch],
+  );
+
+  const apply = useCallback(() => {
+    if (pending !== null && !sameValues(pending, committed)) commit(pending);
+    setPending(null);
+    dropdownRef.current?.close();
+    triggerRef.current?.focus();
+  }, [commit, committed, pending]);
+
+  const clear = useCallback(() => {
+    if (pendingMode) setPending([]);
+    else commit([]);
+  }, [commit, pendingMode]);
+
+  const handleDropdownToggle = (visible: boolean) => {
+    setOpen(visible);
+    if (!visible) {
+      setPending(null);
+      if (query) changeQuery("");
+    }
+    onToggle?.(visible);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const timer = setTimeout(() => {
+      if (searchable) searchRef.current?.focus();
+      else panelRef.current?.querySelector<HTMLElement>('[role="treeitem"][tabindex="0"]')?.focus();
+    });
+    return () => clearTimeout(timer);
+  }, [open, searchable]);
+
+  const treeLabel = ariaLabel ?? (isDropdown && !ariaLabelledBy ? (placeholder ?? "Options") : undefined);
+
+  const tree = isLoading ? (
+    <div className="min-h-20 w-full p-wide" data-testid="tree-select-loading">
+      <Spinner fill />
+    </div>
+  ) : (
+    <TreeRows
+      {...rows}
+      nodes={shownNodes}
+      multiple={multiple}
+      selection={selection}
+      expandedKeys={shownExpanded}
+      selectedValues={current}
+      loadingKeys={mergedLoading}
+      showLoadingRow={onExpand !== undefined}
+      getNodeState={resolveNodeState}
+      onToggleExpand={stableToggleExpand}
+      onToggleSelect={stableToggleSelect}
+      ariaLabel={treeLabel}
+      ariaLabelledBy={ariaLabelledBy}
+      indent={indent ?? (isDropdown ? DROPDOWN_INDENT : undefined)}
+      rowHeight={rowHeight ?? (flat ? FLAT_ROW_HEIGHT : undefined)}
+      listMaxHeight={listMaxHeight ?? (isDropdown ? DROPDOWN_LIST_MAX_HEIGHT : undefined)}
+      emptyState={
+        emptyState ??
+        (searchable && query ? (
+          <div className="px-base py-tight text-body-small text-neutral-content-subtler">No results found.</div>
+        ) : undefined)
+      }
+      className={isDropdown ? undefined : className}
+    />
+  );
+
+  const footerApi: TreeSelectFooterApi = { values: current, hasPendingChanges, apply, clear };
+  const footerContent =
+    typeof footer === "function" ? (
+      footer(footerApi)
+    ) : footer != null ? (
+      footer
+    ) : pendingMode ? (
+      <div className="flex border-t border-neutral-border p-tight">
+        <Button
+          type="button"
+          onClick={apply}
+          variant="primary"
+          look="filled"
+          size="small"
+          className="flex-1"
+          disabled={!hasPendingChanges}
+          aria-label="Apply tree selection"
+          data-testid="tree-select-apply"
         >
-          {TreeSelectRow}
-        </List>
-      ) : (
-        rows.map((row) => (
-          <TreeSelectItem
-            key={row.node.key}
-            node={row.node}
-            depth={row.depth}
-            expandedSet={expandedSet}
-            loadingKeys={loadingKeys}
-            selectedSet={selectedSet}
-            getNodeState={getNodeState}
-            onToggleExpand={onToggleExpand}
-            onToggleSelect={onToggleSelect}
-            accessible={accessible}
-            focused={activeKey === String(row.node.key)}
-            position={row.position}
-            siblingCount={row.siblingCount}
-            registerRow={registerRow}
-            onRowFocus={setFocusedKey}
-            onRowKeyDown={onRowKeyDown}
+          Apply
+        </Button>
+      </div>
+    ) : null;
+
+  const hasShell = searchable || header != null || listMeta != null || listHeader != null || footerContent != null;
+  if (!isDropdown && !hasShell) return tree;
+
+  const handlePanelKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape" && isDropdown) {
+      event.preventDefault();
+      event.stopPropagation();
+      dropdownRef.current?.close();
+      triggerRef.current?.focus();
+    }
+  };
+
+  const panel = (
+    <div
+      ref={panelRef}
+      className={cnm("flex min-h-0 w-full flex-col", !isDropdown && className)}
+      data-testid="tree-select-panel"
+      onKeyDown={handlePanelKeyDown}
+    >
+      {header}
+      {searchable ? (
+        <div className="p-tight">
+          <Input
+            ref={searchRef}
+            size="small"
+            value={query}
+            placeholder={searchPlaceholder}
+            aria-label={searchPlaceholder}
+            leading={<MagnifyingGlassIcon size={16} weight="bold" aria-hidden />}
+            onChange={(event) => changeQuery(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "ArrowDown") return;
+              const first = panelRef.current?.querySelector<HTMLElement>('[role="treeitem"][tabindex="0"]');
+              if (!first) return;
+              event.preventDefault();
+              first.focus();
+            }}
           />
-        ))
-      )}
+        </div>
+      ) : null}
+      {listMeta != null ? (
+        <div
+          className="px-base py-tighter text-end text-body-smaller text-neutral-content-subtler"
+          data-testid="tree-select-list-meta"
+        >
+          {listMeta}
+        </div>
+      ) : null}
+      {listHeader}
+      <div className={cnm("min-h-0", (searchable || header != null) && "px-tighter")}>{tree}</div>
+      {footerContent}
+    </div>
+  );
+
+  if (!isDropdown) return panel;
+
+  const committedNodes = visibleSelection(baseNodes, committed, cascade);
+  const root = bem("multi-tree-select");
+  let triggerContent: ReactNode;
+  if (selectionTrigger !== undefined) {
+    triggerContent =
+      typeof selectionTrigger === "function"
+        ? selectionTrigger({ values: committed, nodes: committedNodes })
+        : selectionTrigger;
+  } else if (!committedNodes.length || selection === "none") {
+    triggerContent = <span className={root.elem("selection__placeholder").toClassName()}>{placeholder}</span>;
+  } else if (single) {
+    triggerContent = textOfNode(committedNodes[0]);
+  } else {
+    // A server search shows part of the tree, so "all" cannot be told from what is on screen.
+    const committedSet = new Set(cascade && !callerOwnsSelection ? withDescendants(baseNodes, committed) : committed);
+    const everything =
+      hasAll && !partialTree && allValues.length > 0 && allValues.every((value) => committedSet.has(value));
+    triggerContent = (
+      <div className={root.elem("selection").toClassName()}>
+        {everything ? (
+          <Badge size={size === "smaller" ? "small" : undefined} data-testid="tree-select-tag">
+            {allLabel}
+          </Badge>
+        ) : (
+          committedNodes.map((node) => (
+            <Badge key={node.key} size={size === "smaller" ? "small" : undefined} data-testid="tree-select-tag">
+              {textOfNode(node)}
+            </Badge>
+          ))
+        )}
+      </div>
+    );
+  }
+
+  const handleTriggerKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    triggerProps?.onKeyDown?.(event);
+    if (event.defaultPrevented || disabled || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault();
+    dropdownRef.current?.toggle();
+  };
+
+  return (
+    <div className={cnm(root.toClassName(), className)} data-size={size ?? "medium"}>
+      <Dropdown.Trigger
+        ref={dropdownRef}
+        constrainHeight
+        syncWidth={syncWidth}
+        dropdownClassName={dropdownClassName}
+        style={dropdownStyle}
+        disabled={disabled}
+        content={panel}
+        onToggle={handleDropdownToggle}
+      >
+        <div
+          {...triggerProps}
+          ref={triggerRef}
+          role={triggerProps?.role ?? "button"}
+          tabIndex={triggerProps?.tabIndex ?? (disabled ? -1 : 0)}
+          aria-expanded={open}
+          aria-haspopup="tree"
+          aria-disabled={disabled || undefined}
+          className={cnm(
+            root.elem("input").mod({ growable: growableTrigger }).toClassName(),
+            disabled && "cursor-not-allowed opacity-50",
+            triggerClassName,
+            triggerProps?.className,
+          )}
+          onKeyDown={handleTriggerKeyDown}
+        >
+          <span className={root.elem("value").toClassName()}>{triggerContent}</span>
+          <div className={root.elem("icon").mod({ open }).toClassName()}>
+            <CaretDownIcon weight={controlIconWeight(size)} />
+          </div>
+        </div>
+      </Dropdown.Trigger>
     </div>
   );
 };

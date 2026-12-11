@@ -1,0 +1,165 @@
+/**
+ * The trigger of TreeSelect, and of MultiTreeSelectDropdown until its pickers move to TreeSelect.
+ *
+ * Trigger chrome is driven by `--multi-tree-*` variables read with inline fallbacks. The fallbacks
+ * are the only source of the defaults — nothing here declares the variables — so a consumer that
+ * declares one on the trigger (or any ancestor) is the sole declaration in the cascade and wins
+ * regardless of where this global stylesheet lands in the bundle. Override these instead of
+ * redeclaring `height` / `border` / `padding`, which tie on specificity with a single class.
+ */
+.multi-tree-select {
+  display: flex;
+  flex-direction: column;
+  width: var(--multi-tree-width, 100%);
+  box-sizing: border-box;
+
+  /*
+   * The `size` prop: 32 and 24px, as Button, Select and Input. `medium` declares nothing, so the 40px
+   * fallbacks below stay the only default and a consumer's own variables still win.
+   *
+   * The control icon rule: the text sits a text inset from the edge and the caret a padding from it.
+   * The caret's box is the icon plus a hairline of hover area, pulled into the padding by that hairline.
+   */
+  &[data-size="small"] {
+    --multi-tree-trigger-height: var(--spacing-800);
+    --multi-tree-trigger-font-size: var(--font-size-label-small);
+    --multi-tree-trigger-line-height: var(--line-height-label-small);
+    --multi-tree-trigger-padding: 0 calc(var(--spacing-tight) + 16px + var(--spacing-tight)) 0 var(--spacing-tight);
+    --multi-tree-trigger-caret-size: 16px;
+  }
+
+  &[data-size="smaller"] {
+    --multi-tree-trigger-height: var(--spacing-600);
+    --multi-tree-trigger-font-size: var(--font-size-label-smaller);
+    --multi-tree-trigger-line-height: var(--line-height-label-smaller);
+    --multi-tree-trigger-padding: 0 calc(var(--spacing-tight) + 12px + var(--spacing-tighter)) 0 var(--spacing-tight);
+    --multi-tree-trigger-caret-size: 12px;
+  }
+
+  &__icon {
+    height: var(
+      --multi-tree-trigger-caret-box,
+      calc(var(--multi-tree-trigger-caret-size, 20px) + 2 * var(--spacing-tightest))
+    );
+    width: var(
+      --multi-tree-trigger-caret-box,
+      calc(var(--multi-tree-trigger-caret-size, 20px) + 2 * var(--spacing-tightest))
+    );
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    right: var(--multi-tree-trigger-caret-offset, calc(var(--spacing-tight) - var(--spacing-tightest)));
+    color: var(--color-neutral-content-subtler);
+    display: flex;
+    border-radius: var(--corner-radius-small);
+    align-items: center;
+    justify-content: center;
+    transition: transform 200ms ease-out;
+    background: var(--multi-tree-trigger-caret-background, var(--color-neutral-background));
+    z-index: 20;
+
+    &_open {
+      transform: translateY(-50%) rotate(180deg);
+    }
+
+    & svg {
+      height: var(--multi-tree-trigger-caret-size, 20px);
+      width: var(--multi-tree-trigger-caret-size, 20px);
+    }
+  }
+
+  &__selection {
+    display: flex;
+    gap: 0.5rem;
+
+    &__placeholder {
+      color: var(--color-neutral-content-subtler);
+      font-size: var(--multi-tree-trigger-font-size, 1rem);
+      line-height: var(--multi-tree-trigger-line-height, 24px);
+    }
+
+    svg {
+      height: 1rem;
+      width: 1rem;
+      margin-right: var(--spacing-tighter);
+    }
+  }
+
+  &__value {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__input {
+    position: relative;
+    cursor: pointer;
+    max-width: 100%;
+    height: var(--multi-tree-trigger-height, var(--spacing-1000));
+    min-height: var(--multi-tree-trigger-height, var(--spacing-1000));
+    background: var(--multi-tree-trigger-background, var(--color-neutral-background));
+    color: var(--multi-tree-trigger-color, inherit);
+    font-size: var(--multi-tree-trigger-font-size, 1rem);
+    font-weight: var(--multi-tree-trigger-font-weight, inherit);
+    line-height: var(--multi-tree-trigger-line-height, 22px);
+    letter-spacing: var(--multi-tree-trigger-letter-spacing, inherit);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border: var(--multi-tree-trigger-border, 1px solid var(--color-neutral-border));
+    border-left: var(
+      --multi-tree-trigger-border-left,
+      var(--multi-tree-trigger-border, 1px solid var(--color-neutral-border))
+    );
+    box-shadow: var(--multi-tree-trigger-shadow, none);
+    box-sizing: border-box;
+    border-radius: var(--multi-tree-trigger-radius, var(--corner-radius-small));
+    padding: var(
+      --multi-tree-trigger-padding,
+      0 calc(var(--spacing-tight) + 20px + var(--spacing-tight)) 0 var(--spacing-base)
+    );
+    transition:
+      box-shadow 200ms ease-out,
+      border-color 200ms ease-out;
+    display: flex;
+    align-items: center;
+
+    &:hover {
+      border-color: var(--multi-tree-trigger-border-color-hover, var(--color-neutral-border-bold));
+    }
+  }
+
+  &__input_growable {
+    height: auto;
+    min-height: var(--multi-tree-trigger-height, var(--spacing-1000));
+    white-space: normal;
+    overflow: visible;
+    align-items: center;
+    padding-top: var(--spacing-tighter);
+    padding-bottom: var(--spacing-tighter);
+  }
+
+  &__input_growable &__selection {
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  &__input_growable &__value {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  &__input_growable &__icon {
+    top: var(--spacing-tighter);
+    transform: none;
+  }
+
+  &__input_growable &__icon_open {
+    transform: rotate(180deg);
+  }
+}

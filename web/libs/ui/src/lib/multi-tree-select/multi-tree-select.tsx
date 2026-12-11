@@ -5,6 +5,7 @@ import { type MultiTreeSelectProps, MultiTreeSelectProvider, useMultiTreeSelectP
 import { TreeSearch } from "./tree-search";
 import { TreeSelect } from "./tree-select";
 import { TreeSelected } from "./tree-selected";
+import "../tree-select/tree-select-trigger.prefix.css";
 import "./multi-tree-select.prefix.css";
 
 export const MultiTreeSelect = memo(
