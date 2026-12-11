@@ -1,198 +1,20 @@
 import { CaretDownIcon, IconChevronRight, IconTrash } from "@humansignal/icons";
-import { Button, Spinner, EnterpriseBadge, Message, Typography } from "@humansignal/ui";
+import { Button, EnterpriseBadge } from "@humansignal/ui";
 import { inject, observer } from "mobx-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useActions } from "../../../hooks/useActions";
 import { cn } from "../../../utils/bem";
-import { FF_LOPS_E_3, isFF } from "../../../utils/feature-flags";
 import { Dropdown } from "@humansignal/ui";
-import Form from "../../Common/Form/Form";
+import { ActionDialog } from "./ActionDialog";
 import { Menu } from "../../Common/Menu/Menu";
-import { modal, useModalControls } from "../../Common/Modal/Modal";
 import "./ActionsButton.prefix.css";
 
-const isFFLOPSE3 = isFF(FF_LOPS_E_3);
 const injector = inject(({ store }) => ({
   store,
   hasSelected: store.currentView?.selected?.hasSelected ?? false,
 }));
 
-const DialogContent = ({ text, details = [], form, formRef, store, action, validateApi, ctaApi, errorApi }) => {
-  const [formData, setFormData] = useState(form);
-  const [isLoading, setIsLoading] = useState(false);
-  const [errors, setErrors] = useState([]);
-
-  useEffect(() => {
-    if (!formData) {
-      setIsLoading(true);
-      store
-        .fetchActionForm(action.id)
-        .then((form) => {
-          setFormData(form);
-        })
-        .finally(() => {
-          setIsLoading(false);
-        });
-    }
-  }, [formData, store, action.id]);
-
-  // Expose a validate() to the dialog footer. It runs the form's own validators
-  // (e.g. required fields), hides the form's built-in (unstyled) message block,
-  // and surfaces any errors here using the shared <Message> component so the
-  // feedback is styled and sits right under the form.
-  useEffect(() => {
-    if (!validateApi) return;
-    validateApi.validate = () => {
-      const f = formRef.current;
-      if (!f?.validateFields) return true;
-      const valid = f.validateFields();
-      f.disableValidationMessage?.();
-      setErrors(valid ? [] : Array.from(f.validation.values()));
-      return valid;
-    };
-    return () => {
-      validateApi.validate = null;
-    };
-  }, [validateApi, formRef]);
-
-  // Let the footer push server-side errors (e.g. an invalid Expression/Number value returned by
-  // the action) into the same styled <Message> block used for client-side validation.
-  useEffect(() => {
-    if (!errorApi) return;
-    errorApi.setErrors = setErrors;
-    return () => {
-      errorApi.setErrors = null;
-    };
-  }, [errorApi]);
-
-  const fields = formData?.toJSON ? formData.toJSON() : formData;
-  const formFields = useMemo(
-    () => (fields ?? []).flatMap((section) => (Array.isArray(section?.fields) ? section.fields : section)),
-    [fields],
-  );
-  const existingColumns = useMemo(
-    () =>
-      new Set(
-        formFields.find((field) => field?.name === "column_name")?.options?.map((option) => option.value ?? option),
-      ),
-    [formFields],
-  );
-
-  const handleFormChange = useCallback(
-    (event) => {
-      if (event.target?.name !== "column_name") return;
-      ctaApi?.setText?.(existingColumns.has(event.target.value) ? "Update Column" : "Add Column");
-    },
-    [ctaApi, existingColumns],
-  );
-
-  return (
-    <div className={cn("dialog-content").toClassName()}>
-      {text && (
-        <Typography variant="body" size="medium" className={cn("dialog-content").elem("text").toClassName()}>
-          {text}
-        </Typography>
-      )}
-      {details.length > 0 && (
-        <div className="flex flex-col gap-tight mt-base">
-          {details.map(({ title, description }) => (
-            <Typography key={title} variant="body" size="small">
-              <strong>{title}</strong> {description}
-            </Typography>
-          ))}
-        </div>
-      )}
-      {isLoading && (
-        <div
-          className={cn("dialog-content").elem("loading").toClassName()}
-          style={{ display: "flex", justifyContent: "center", marginTop: 16 }}
-        >
-          <Spinner />
-        </div>
-      )}
-      {formData && (
-        <div className={cn("dialog-content").elem("form").toClassName()} style={{ paddingTop: 16 }}>
-          <Form.Builder
-            ref={formRef}
-            fields={fields}
-            autosubmit={false}
-            withActions={false}
-            onChange={handleFormChange}
-          />
-        </div>
-      )}
-      {errors.length > 0 && (
-        <Message variant="error" look="ghost" size="small" style={{ marginTop: 8 }}>
-          {errors.length === 1 ? (
-            errors[0].messages[0]
-          ) : (
-            <ul style={{ margin: 0, paddingInlineStart: 16 }}>
-              {errors.map((error) => (
-                <li key={error.label}>{error.messages[0]}</li>
-              ))}
-            </ul>
-          )}
-        </Message>
-      )}
-    </div>
-  );
-};
-
-/**
- * Footer for action dialogs. Unlike `Modal.confirm` (whose OK button always closes),
- * this runs the form's own client-side validation (e.g. required fields) and keeps the
- * dialog open when invalid, surfacing the form's existing validation messages.
- */
-const DialogFooter = ({ destructive, okText, validateApi, ctaApi, errorApi, onOk }) => {
-  const controls = useModalControls();
-  const [currentOkText, setCurrentOkText] = useState(okText);
-
-  useEffect(() => {
-    if (!ctaApi) return;
-    ctaApi.setText = setCurrentOkText;
-    return () => {
-      ctaApi.setText = null;
-    };
-  }, [ctaApi]);
-
-  const handleOk = async () => {
-    if (validateApi?.validate && !validateApi.validate()) return;
-    const result = await onOk();
-    // A failed action returns structured messages; surface them in the dialog and keep it open
-    // so the user can fix their input rather than losing it to a closed modal. Every other
-    // outcome closes the dialog (client-side invalid input already returned above).
-    if (result?.errorMessages?.length) {
-      errorApi?.setErrors?.(result.errorMessages);
-      return;
-    }
-    controls?.hide();
-  };
-
-  return (
-    <div className="flex gap-2 justify-end">
-      <Button
-        onClick={() => controls?.hide()}
-        look="outlined"
-        variant="neutral"
-        autoFocus
-        aria-label="Cancel"
-        data-testid="dialog-cancel-button"
-      >
-        Cancel
-      </Button>
-      <Button
-        onClick={handleOk}
-        variant={destructive ? "negative" : "primary"}
-        aria-label={currentOkText ?? "Confirm"}
-        data-testid="dialog-ok-button"
-      >
-        {currentOkText ?? "OK"}
-      </Button>
-    </div>
-  );
-};
-
-const ActionButton = ({ action, parentRef, store, formRef }) => {
+const ActionButton = ({ action, parentRef, store, openDialog }) => {
   const isDeleteAction = action.id.includes("delete");
   const hasChildren = !!action.children?.length;
   const submenuRef = useRef();
@@ -203,10 +25,10 @@ const ActionButton = ({ action, parentRef, store, formRef }) => {
       if (action.disabled) return;
       action?.callback
         ? action?.callback(store.currentView?.selected?.snapshot, action)
-        : invokeAction(action, isDeleteAction, store, formRef);
+        : invokeAction(action, isDeleteAction, store, openDialog);
       parentRef?.current?.close?.();
     },
-    [store.currentView?.selected, action, isDeleteAction, parentRef, store, formRef],
+    [store.currentView?.selected, action, isDeleteAction, parentRef, store, openDialog],
   );
 
   const titleContainer = (
@@ -254,7 +76,7 @@ const ActionButton = ({ action, parentRef, store, formRef }) => {
                 action={childAction}
                 parentRef={parentRef}
                 store={store}
-                formRef={formRef}
+                openDialog={openDialog}
               />
             ))}
           </ul>
@@ -289,7 +111,7 @@ const ActionButton = ({ action, parentRef, store, formRef }) => {
   );
 };
 
-const invokeAction = (action, destructive, store, formRef) => {
+const invokeAction = (action, destructive, store, openDialog) => {
   if (action.dialog) {
     const { text, form, title, details, ok_text: actionOkText } = action.dialog;
 
@@ -327,46 +149,14 @@ const invokeAction = (action, destructive, store, formRef) => {
       dialogText = `You are about to delete the selected ${objectType}.\n\nThis can't be undone.`;
     }
 
-    const submit = () => {
-      const body = formRef.current?.assembleFormData({ asJSON: true });
-
-      store.SDK.invoke("actionDialogOk", action.id, { body });
-      return store.invokeAction(action.id, { body });
-    };
-
-    // Shared bridge so the footer's OK button can trigger the form's validation
-    // (rendered in DialogContent) and keep the dialog open when invalid.
-    const validateApi = { validate: null };
-    const ctaApi = { setText: null };
-    const errorApi = { setErrors: null };
-
-    modal({
+    openDialog({
+      action,
       title: dialogTitle ? dialogTitle : destructive ? "Destructive action" : "Confirm action",
-      body: (
-        <DialogContent
-          text={dialogText}
-          details={details}
-          form={form}
-          formRef={formRef}
-          store={store}
-          action={action}
-          validateApi={validateApi}
-          ctaApi={ctaApi}
-          errorApi={errorApi}
-        />
-      ),
-      footer: (
-        <DialogFooter
-          destructive={destructive}
-          okText={okButtonText}
-          validateApi={validateApi}
-          ctaApi={ctaApi}
-          errorApi={errorApi}
-          onOk={submit}
-        />
-      ),
-      allowClose: false,
-      closeOnClickOutside: false,
+      text: dialogText,
+      details,
+      form,
+      destructive,
+      okText: okButtonText,
     });
   } else {
     store.invokeAction(action.id);
@@ -375,9 +165,11 @@ const invokeAction = (action, destructive, store, formRef) => {
 
 export const ActionsButton = injector(
   observer(({ store, size, hasSelected, ...rest }) => {
-    const formRef = useRef();
+    const menuRef = useRef();
     const selectedCount = store.currentView.selectedCount;
     const [isOpen, setIsOpen] = useState(false);
+    const [actionDialog, setActionDialog] = useState(null);
+    const closeActionDialog = useCallback(() => setActionDialog(null), []);
 
     // Use TanStack Query hook for fetching actions
     const {
@@ -393,40 +185,42 @@ export const ActionsButton = injector(
       return [...store.availableActions, ...serverActions].filter((a) => !a.hidden).sort((a, b) => a.order - b.order);
     }, [store.availableActions, serverActions]);
     const actionButtons = actions.map((action) => (
-      <ActionButton key={action.id} action={action} parentRef={formRef} store={store} formRef={formRef} />
+      <ActionButton key={action.id} action={action} parentRef={menuRef} store={store} openDialog={setActionDialog} />
     ));
-    const recordTypeLabel = isFFLOPSE3 && store.SDK.type === "DE" ? "Record" : "Task";
 
     return (
-      <Dropdown.Trigger
-        content={
-          <Menu size="compact">
-            {isLoading || isFetching ? (
-              <Menu.Item data-testid="loading-actions" disabled>
-                Loading actions...
-              </Menu.Item>
-            ) : (
-              actionButtons
-            )}
-          </Menu>
-        }
-        openUpwardForShortViewport={false}
-        disabled={!hasSelected}
-        onToggle={setIsOpen}
-      >
-        <Button
-          size={size}
-          variant="neutral"
-          look="outlined"
+      <>
+        <Dropdown.Trigger
+          content={
+            <Menu size="compact">
+              {isLoading || isFetching ? (
+                <Menu.Item data-testid="loading-actions" disabled>
+                  Loading actions...
+                </Menu.Item>
+              ) : (
+                actionButtons
+              )}
+            </Menu>
+          }
+          openUpwardForShortViewport={false}
           disabled={!hasSelected}
-          trailing={<CaretDownIcon />}
-          aria-label="Tasks Actions"
-          data-testid="dm-actions-button"
-          {...rest}
+          onToggle={setIsOpen}
         >
-          {selectedCount > 0 ? `${selectedCount} ${recordTypeLabel}${selectedCount > 1 ? "s" : ""}` : "Actions"}
-        </Button>
-      </Dropdown.Trigger>
+          <Button
+            size={size}
+            variant="neutral"
+            look="outlined"
+            disabled={!hasSelected}
+            trailing={<CaretDownIcon />}
+            aria-label="Tasks Actions"
+            data-testid="dm-actions-button"
+            {...rest}
+          >
+            {selectedCount > 0 ? `${selectedCount} Task${selectedCount > 1 ? "s" : ""}` : "Actions"}
+          </Button>
+        </Dropdown.Trigger>
+        {actionDialog && <ActionDialog {...actionDialog} store={store} onClose={closeActionDialog} />}
+      </>
     );
   }),
 );

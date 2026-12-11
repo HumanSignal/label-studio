@@ -1,84 +1,49 @@
-import { getProviderConfig } from "../providers";
+import { Message } from "@humansignal/ui";
+import { FormInput, FormSection, FormToggle, formStack } from "../../../forms";
 import { ProviderForm } from "../components/provider-form";
-import Input from "apps/labelstudio/src/components/Form/Elements/Input/Input";
-import { Toggle } from "@humansignal/ui";
+import type { ProviderConfig } from "../types/common";
+import type { StorageForm, StorageTarget } from "../values";
 
 interface ProviderDetailsStepProps {
-  formData: any;
-  errors: Record<string, string>;
-  handleProviderFieldChange: (name: string, value: any) => void;
-  handleFieldBlur?: (name: string, value: any) => void;
+  form: StorageForm;
+  /** The chosen provider's name, for the message when it is not one the wizard knows. */
   provider?: string;
+  config?: ProviderConfig;
   isEditMode?: boolean;
-  target?: "import" | "export";
+  target?: StorageTarget;
 }
 
 export const ProviderDetailsStep = ({
-  formData,
-  errors,
-  handleProviderFieldChange,
-  handleFieldBlur,
+  form,
   provider,
+  config,
   isEditMode = false,
   target,
 }: ProviderDetailsStepProps) => {
-  const providerConfig = getProviderConfig(provider);
-
-  if (!provider || !providerConfig) {
-    return <div className="text-red-500">{!provider ? "No provider selected" : `Unknown provider: ${provider}`}</div>;
+  if (!config) {
+    return <Message variant="negative">{provider ? `Unknown provider: ${provider}` : "No provider selected"}</Message>;
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-semibold">{providerConfig.title}</h2>
-        <p className="text-muted-foreground">{providerConfig.description}</p>
-      </div>
-
-      {/* Title field - common for all providers */}
-      <div className="space-y-2">
-        <Input
-          name="title"
-          value={formData.title ?? ""}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleProviderFieldChange("title", e.target.value)}
-          placeholder="Enter a descriptive name (e.g., 'Legal Documents', 'Training Data')"
-          validate=""
-          skip={false}
-          labelProps={{}}
-          ghost={false}
-          tooltip=""
-          tooltipIcon={null}
-          required={true}
-          label="Storage Title"
-          description="This name will help you identify this connection in your project"
-          footer={errors.title ? <span className="text-negative-content">{errors.title}</span> : ""}
-          className={errors.title ? "border-negative-content" : ""}
-        />
-      </div>
-
-      <ProviderForm
-        provider={providerConfig}
-        formData={formData}
-        errors={errors}
-        onChange={handleProviderFieldChange}
-        onBlur={handleFieldBlur}
-        isEditMode={isEditMode}
-        target={target}
+    <div className={formStack}>
+      <FormInput
+        form={form}
+        name="title"
+        label="Storage Title"
+        description="This name will help you identify this connection in your project"
+        placeholder="Enter a descriptive name (e.g., 'Legal Documents', 'Training Data')"
+        required
       />
 
-      {/* Export-specific common fields */}
+      <ProviderForm form={form} provider={config} isEditMode={isEditMode} target={target} />
+
       {target === "export" && (
-        <div className="space-y-6">
-          <div className="space-y-2">
-            <Toggle
-              checked={formData.can_delete_objects ?? false}
-              onChange={(e) => handleProviderFieldChange("can_delete_objects", e.target.checked)}
-              aria-label="Can delete objects from storage"
-              label="Can delete objects from storage"
-              description="If unchecked, annotations will not be deleted from storage"
-            />
-          </div>
-        </div>
+        <FormToggle
+          form={form}
+          name="can_delete_objects"
+          label="Can delete objects from storage"
+          description="If unchecked, annotations will not be deleted from storage"
+        />
       )}
     </div>
   );

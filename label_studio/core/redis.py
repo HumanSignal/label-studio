@@ -142,7 +142,30 @@ def _capture_context() -> dict:
         if key not in ['user', 'request'] and _is_serializable(value):
             context_data[key] = value
 
+    context_data.update(_run_job_context_capture_hooks())
+
     return context_data
+
+
+def _run_job_context_capture_hooks() -> dict:
+    """Collect extra job context from ``settings.JOB_CONTEXT_CAPTURE_HOOKS``.
+
+    Each hook is a dotted path to a no-argument callable returning a dict of serializable values (or None).
+    Its keys land in the job meta like the rest of the captured context and are restored into
+    ``CurrentContext`` by the worker, so state that lives outside ``CurrentContext`` (e.g. a ContextVar)
+    can follow the job across the queue hop. A failing hook is logged and skipped.
+    """
+    extra = {}
+    for hook_path in getattr(settings, 'JOB_CONTEXT_CAPTURE_HOOKS', None) or ():
+        try:
+            values = import_string(hook_path)()
+        except Exception:
+            logger.warning('Job context capture hook %s failed', hook_path, exc_info=True)
+            continue
+        for key, value in (values or {}).items():
+            if _is_serializable(value):
+                extra[key] = value
+    return extra
 
 
 def _canonical_job_func(job) -> str:
@@ -261,6 +284,25 @@ def redis_delete(key):
     return _redis.delete(key)
 
 
+# Keyword arguments reserved by rq.Queue.enqueue; never meant for the job function itself.
+_RQ_ENQUEUE_ONLY_KWARGS = frozenset(
+    {
+        'meta',
+        'job_id',
+        'on_success',
+        'on_stopped',
+        'result_ttl',
+        'ttl',
+        'failure_ttl',
+        'depends_on',
+        'description',
+        'at_front',
+        'pipeline',
+        'repeat',
+    }
+)
+
+
 def start_job_async_or_sync(job, *args, in_seconds=0, **kwargs):
     """
     Start job async with redis or sync if redis is not connected.
@@ -360,8 +402,10 @@ def start_job_async_or_sync(job, *args, in_seconds=0, **kwargs):
         logger.warning(f'Redis is not available; job {job.__name__} on queue {queue_name} skipped (allow_sync=False).')
         return None
     else:
+        # RQ-only enqueue options would reach the job function as unexpected keyword arguments.
+        job_kwargs = {k: v for k, v in kwargs.items() if k not in _RQ_ENQUEUE_ONLY_KWARGS}
         try:
-            result = job(*args, **kwargs)
+            result = job(*args, **job_kwargs)
             return result
         except Exception:
             exc_info = sys.exc_info()

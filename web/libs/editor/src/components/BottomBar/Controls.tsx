@@ -71,7 +71,7 @@ const ControlButton = observer(({ button, disabled, onClick, variant, look }: Co
     <Button
       {...button.props}
       variant={button.variant ?? variant}
-      look={button.look ?? look}
+      look={(button.look === "string" ? "ghost" : button.look) ?? look}
       tooltip={button.tooltip}
       className="w-[150px]"
       aria-label={button.ariaLabel}
@@ -167,6 +167,7 @@ export const Controls = controlsInjector<{ annotation: MSTAnnotation }>(
         const button = listed.find((item) => item.name === name);
         const hasCustomReject = listed.length > 0;
         const selected = store.annotationStore?.selected;
+        if (selected?.isOwnReviewBlocked) return;
         closeRejectMenu();
 
         const runReject = () => {
@@ -238,7 +239,13 @@ export const Controls = controlsInjector<{ annotation: MSTAnnotation }>(
       return <div className={cn("controls").toClassName()}>{buttons}</div>;
     }
 
-    if (isReview) {
+    if (isReview && annotation.isOwnReviewBlocked) {
+      buttons.push(
+        <div className={cn("controls").elem("skipped-info").toClassName()} key="own-review">
+          You can't review your own annotation
+        </div>,
+      );
+    } else if (isReview) {
       const hasChanges = Boolean(history?.canUndo || versions?.draft);
       const reviewState = normalizeReviewAcceptedState(annotation.acceptedState);
       const reviewCopy = resolveReviewBarCopy(reviewState, hasChanges);
@@ -407,7 +414,7 @@ export const Controls = controlsInjector<{ annotation: MSTAnnotation }>(
           <div className="p-tighter rounded">
             <Button
               name="submit-option"
-              look="string"
+              look="ghost"
               size="small"
               className="w-[150px]"
               onClick={async (event) => {

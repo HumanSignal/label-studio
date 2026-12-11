@@ -1,14 +1,13 @@
 import { useCallback, useContext, useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Button, Typography, Spinner, EmptyState, SimpleCard } from "@humansignal/ui";
+import { Button, Typography, Spinner, EmptyState, Card, ModalWindow } from "@humansignal/ui";
 import { useUpdatePageTitle, createTitleFromSegments } from "@humansignal/core";
-import { Form, Label, Toggle } from "../../../components/Form";
-import { modal } from "../../../components/Modal/Modal";
-import { IconModels, IconExternal } from "@humansignal/icons";
+import { ArrowSquareOutIcon, GraphIcon } from "@humansignal/icons";
 import { useAPI } from "../../../providers/ApiProvider";
 import { ProjectContext } from "../../../providers/ProjectProvider";
 import { MachineLearningList } from "./MachineLearningList";
-import { CustomBackendForm } from "./Forms";
+import { CustomBackendDialog } from "./Forms";
+import { ModelTrainingSection } from "./ModelTrainingSection";
 import { TestRequest } from "./TestRequest";
 import { StartModelTraining } from "./StartModelTraining";
 import "./MachineLearningSettings.prefix.css";
@@ -36,58 +35,12 @@ export const MachineLearningSettings = () => {
     setLoaded(true);
   }, [project, setBackends]);
 
-  const startTrainingModal = useCallback(
-    (backend) => {
-      const modalProps = {
-        title: "Start Model Training",
-        style: { width: 760 },
-        closeOnClickOutside: true,
-        body: <StartModelTraining backend={backend} />,
-      };
-
-      modal(modalProps);
-    },
-    [project],
-  );
-
-  const showRequestModal = useCallback(
-    (backend) => {
-      const modalProps = {
-        title: "Test Request",
-        style: { width: 760 },
-        closeOnClickOutside: true,
-        body: <TestRequest backend={backend} />,
-      };
-
-      modal(modalProps);
-    },
-    [project],
-  );
-
-  const showMLFormModal = useCallback(
-    (backend) => {
-      const action = backend ? "updateMLBackend" : "addMLBackend";
-      const modalProps = {
-        title: `${backend ? "Edit" : "Connect"} Model`,
-        style: { width: 760 },
-        closeOnClickOutside: false,
-        body: (
-          <CustomBackendForm
-            action={action}
-            backend={backend}
-            project={project}
-            onSubmit={() => {
-              fetchBackends();
-              modalRef.close();
-            }}
-          />
-        ),
-      };
-
-      const modalRef = modal(modalProps);
-    },
-    [project, fetchBackends],
-  );
+  // One dialog at a time: start training, test request, or the connect/edit form.
+  const [mlDialog, setMlDialog] = useState(null);
+  const closeMlDialog = () => setMlDialog(null);
+  const startTrainingModal = useCallback((backend) => setMlDialog({ kind: "train", backend }), []);
+  const showRequestModal = useCallback((backend) => setMlDialog({ kind: "test", backend }), []);
+  const showMLFormModal = useCallback((backend) => setMlDialog({ kind: "form", backend }), []);
 
   useEffect(() => {
     if (project.id) {
@@ -101,13 +54,13 @@ export const MachineLearningSettings = () => {
         <Typography variant="headline" size="medium" className="mb-base">
           Model
         </Typography>
-        {loading && <Spinner size={32} />}
+        {loading && <Spinner />}
         {loaded && backends.length === 0 && (
-          <SimpleCard title="" className="bg-primary-background border-primary-border-subtler p-base">
+          <Card size="compact" title="" className="bg-primary-background border-primary-border-subtler p-base">
             <EmptyState
               size="medium"
               variant="primary"
-              icon={<IconModels />}
+              icon={<GraphIcon weight="bold" />}
               title="Let's connect your first model"
               description="Connect a machine learning model to generate live predictions for your project. Compare predictions, accelerate labeling with automatic prelabeling, and direct your team to the most impactful tasks through active learning."
               actions={
@@ -129,16 +82,16 @@ export const MachineLearningSettings = () => {
                       rel="noopener noreferrer"
                       data-testid="ml-help-link"
                       aria-label="Learn more about machine learning models (opens in new window)"
-                      className="inline-flex items-center gap-1 hover:underline"
+                      className="inline-flex items-center gap-tighter hover:underline"
                     >
                       Learn more
-                      <IconExternal width={16} height={16} />
+                      <ArrowSquareOutIcon size={16} weight="bold" />
                     </a>
                   </Typography>
                 )
               }
             />
-          </SimpleCard>
+          </Card>
         )}
         <MachineLearningList
           onEdit={(backend) => showMLFormModal(backend)}
@@ -173,40 +126,31 @@ export const MachineLearningSettings = () => {
           </div>
         )}
 
-        <Form
-          action="updateProject"
-          formData={{ ...project }}
-          params={{ pk: project.id }}
-          onSubmit={() => fetchProject()}
-        >
-          {backends.length > 0 && (
-            <div className="p-wide border border-neutral-border rounded-md">
-              <Form.Row columnCount={1}>
-                <Label text="Configuration" large />
-
-                <div>
-                  <Toggle
-                    label="Start model training on annotation submission"
-                    description="This option will send a request to /train with information about annotations. You can use this to enable an Active Learning loop. You can also manually start training through model menu in its card."
-                    name="start_training_on_annotation_update"
-                  />
-                </div>
-              </Form.Row>
-            </div>
-          )}
-
-          {backends.length > 0 && (
-            <Form.Actions>
-              <Form.Indicator>
-                <span case="success">Saved!</span>
-              </Form.Indicator>
-              <Button type="submit" look="primary" className="w-[120px]" aria-label="Save machine learning settings">
-                Save
-              </Button>
-            </Form.Actions>
-          )}
-        </Form>
+        {backends.length > 0 && <ModelTrainingSection project={project} onSaved={() => fetchProject()} />}
       </div>
+      <ModalWindow
+        open={mlDialog?.kind === "train" || mlDialog?.kind === "test"}
+        onOpenChange={(open) => !open && closeMlDialog()}
+        title={mlDialog?.kind === "train" ? "Start Model Training" : "Test Request"}
+        size="medium"
+        dataTestId="ml-settings-modal"
+      >
+        {mlDialog?.kind === "train" && <StartModelTraining backend={mlDialog.backend} />}
+        {mlDialog?.kind === "test" && <TestRequest backend={mlDialog.backend} />}
+      </ModalWindow>
+      {mlDialog?.kind === "form" && (
+        <CustomBackendDialog
+          open
+          action={mlDialog.backend ? "updateMLBackend" : "addMLBackend"}
+          backend={mlDialog.backend}
+          project={project}
+          onClose={closeMlDialog}
+          onSubmit={() => {
+            fetchBackends();
+            closeMlDialog();
+          }}
+        />
+      )}
     </section>
   );
 };

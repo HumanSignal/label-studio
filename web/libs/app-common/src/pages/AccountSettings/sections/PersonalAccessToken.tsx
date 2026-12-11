@@ -1,48 +1,49 @@
 import { useCopyText } from "@humansignal/core";
+import { sameOriginFetch } from "@humansignal/core/lib/api-proxy/same-origin-fetch";
 import { ArrowSquareOutIcon, CopyIcon } from "@humansignal/icons";
-import { Button, Label, Typography } from "@humansignal/ui";
-/**
- * FIXME: This is legacy imports. We're not supposed to use such statements
- * each one of these eventually has to be migrated to core/ui
- */
-import { Input, TextArea } from "apps/labelstudio/src/components/Form";
+import { Button, Field, Input, TextArea, Typography } from "@humansignal/ui";
 import { atom, useAtomValue } from "jotai";
-import { atomWithMutation, atomWithQuery } from "jotai-tanstack-query";
-import styles from "./PersonalAccessToken.module.css";
+import { atomWithMutation } from "jotai-tanstack-query";
+import { useStepUp, type WithStepUp } from "../../../components/step-up/step-up-provider";
 
-const tokenAtom = atomWithQuery(() => ({
-  queryKey: ["access-token"],
-  queryFn: async () => {
-    const result = await fetch("/api/current-user/token");
-    return result.json();
+// The token is a credential: it is shown on request, after the user confirms their identity
+const revealTokenAtom = atomWithMutation(() => ({
+  mutationKey: ["access-token"],
+  mutationFn: async (withStepUp: WithStepUp) => {
+    const result = await withStepUp("Show your access token", () => sameOriginFetch("/api/current-user/token"));
+    return result.ok ? result.json() : {};
   },
 }));
 
 const resetTokenAtom = atomWithMutation(() => ({
   mutationKey: ["reset-token"],
-  mutationFn: async () => {
-    const result = await fetch("/api/current-user/reset-token", {
-      method: "post",
-    });
-    return result.json();
+  mutationFn: async (withStepUp: WithStepUp) => {
+    const result = await withStepUp("Reset your access token", () =>
+      sameOriginFetch("/api/current-user/reset-token/", {
+        method: "post",
+      }),
+    );
+    return result.ok ? result.json() : {};
   },
 }));
 
 const currentTokenAtom = atom((get) => {
-  const initialToken = get(tokenAtom).data?.token;
+  const revealedToken = get(revealTokenAtom).data?.token;
   const resetToken = get(resetTokenAtom).data?.token;
 
-  return resetToken ?? initialToken;
+  return resetToken ?? revealedToken;
 });
 
 const curlStringAtom = atom((get) => {
-  const currentToken = get(currentTokenAtom);
+  const currentToken = get(currentTokenAtom) ?? "<your access token>";
   const curlString = `curl -X GET ${location.origin}/api/projects/ -H 'Authorization: Token ${currentToken}'`;
   return curlString;
 });
 
 export const PersonalAccessToken = () => {
   const token = useAtomValue(currentTokenAtom);
+  const withStepUp = useStepUp();
+  const reveal = useAtomValue(revealTokenAtom);
   const reset = useAtomValue(resetTokenAtom);
   const curl = useAtomValue(curlStringAtom);
   const [copyToken, tokenCopied] = useCopyText({ defaultText: token });
@@ -50,36 +51,49 @@ export const PersonalAccessToken = () => {
 
   return (
     <div id="personal-access-token">
-      <div className="flex flex-col gap-6">
-        <div>
-          <Label text="Access Token" className={styles.label} />
-          <div className="flex gap-2 w-full justify-between">
-            <Input name="token" className={styles.input} readOnly value={token ?? ""} />
+      <div className="flex flex-col gap-wide">
+        <div className="flex w-full items-end justify-between gap-tight">
+          <div className="min-w-0 flex-1">
+            <Input name="token" label="Access Token" readOnly value={token ?? "••••••••••••••••"} />
+          </div>
+          {!token && (
             <Button
-              leading={<CopyIcon />}
-              onClick={() => copyToken()}
-              disabled={tokenCopied}
               variant="primary"
               look="outlined"
-              className="w-[116px]"
+              onClick={() => reveal.mutate(withStepUp)}
+              waiting={reveal.isPending}
+              data-testid="access-token-show"
             >
-              {tokenCopied ? "Copied!" : "Copy"}
+              Show
             </Button>
-            <Button variant="negative" look="outlined" onClick={() => reset.mutate()}>
-              Reset
-            </Button>
-          </div>
+          )}
+          <Button
+            leading={<CopyIcon />}
+            onClick={() => copyToken()}
+            disabled={!token || tokenCopied}
+            variant="primary"
+            look="outlined"
+            className="w-[116px]"
+          >
+            {tokenCopied ? "Copied!" : "Copy"}
+          </Button>
+          <Button variant="negative" look="outlined" onClick={() => reset.mutate(withStepUp)}>
+            Reset
+          </Button>
         </div>
-        <div>
-          <Label text="Example CURL Request" className={styles.label} />
-          <div className="flex gap-2 w-full justify-between">
-            <TextArea
-              name="example-curl"
-              readOnly
-              className={styles.textarea}
-              rawClassName={styles.textarea}
-              value={curl ?? ""}
-            />
+        <Field id="example-curl" label="Example CURL Request" wired>
+          <div className="flex w-full items-start justify-between gap-tight">
+            <div className="min-w-0 flex-1">
+              <TextArea
+                id="example-curl"
+                name="example-curl"
+                rows={3}
+                resize="none"
+                readOnly
+                value={curl ?? ""}
+                data-testid="example-curl-textarea"
+              />
+            </div>
             <Button
               leading={<CopyIcon />}
               onClick={() => copyCurl()}
@@ -87,11 +101,12 @@ export const PersonalAccessToken = () => {
               variant="primary"
               look="outlined"
               className="w-[116px]"
+              data-testid="example-curl-copy"
             >
               {curlCopied ? "Copied!" : "Copy"}
             </Button>
           </div>
-        </div>
+        </Field>
       </div>
     </div>
   );
@@ -105,11 +120,13 @@ export function PersonalAccessTokenDescription() {
         <>
           {" "}
           See{" "}
-          <a href="https://labelstud.io/guide/api.html" target="_blank" rel="noreferrer" className="inline-flex gap-1">
-            Docs{" "}
-            <span>
-              <ArrowSquareOutIcon size={20} />
-            </span>
+          <a
+            href="https://labelstud.io/guide/api.html"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex gap-tighter"
+          >
+            Docs <ArrowSquareOutIcon size={20} />
           </a>
         </>
       )}

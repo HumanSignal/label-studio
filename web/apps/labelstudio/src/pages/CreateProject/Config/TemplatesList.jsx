@@ -1,10 +1,9 @@
 import React from "react";
-import { Spinner } from "../../../components";
 import { useAPI } from "../../../providers/ApiProvider";
 import { cn } from "../../../utils/bem";
 import "./Config.prefix.css";
 import { IconInfo } from "@humansignal/icons";
-import { Button, EnterpriseBadge } from "@humansignal/ui";
+import { Button, EnterpriseBadge, Spinner } from "@humansignal/ui";
 
 const listClass = cn("templates-list");
 
@@ -100,7 +99,7 @@ export const TemplatesList = ({ selectedGroup, selectedRecipe, onCustomTemplate,
         <Button
           type="button"
           align="left"
-          look="string"
+          look="ghost"
           size="small"
           onClick={onCustomTemplate}
           className="w-full"
@@ -110,7 +109,11 @@ export const TemplatesList = ({ selectedGroup, selectedRecipe, onCustomTemplate,
         </Button>
       </aside>
       <main>
-        {!templates && <Spinner style={{ width: "100%", height: 200 }} />}
+        {!templates && (
+          <div className="w-full h-[200px]">
+            <Spinner fill />
+          </div>
+        )}
         <TemplatesInGroup
           templates={templates || []}
           group={selected}
@@ -118,7 +121,7 @@ export const TemplatesList = ({ selectedGroup, selectedRecipe, onCustomTemplate,
           isEdition={isEdition}
         />
       </main>
-      <footer className="flex items-center justify-center gap-1">
+      <footer className="flex items-center justify-center gap-tighter">
         <IconInfo className={listClass.elem("info-icon").toClassName()} width="20" height="20" />
         <span>
           See the documentation to{" "}

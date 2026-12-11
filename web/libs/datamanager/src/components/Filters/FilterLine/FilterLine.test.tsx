@@ -4,7 +4,13 @@ import { destroy, types, unprotect } from "mobx-state-tree";
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import { observer } from "mobx-react";
 import { TabStore } from "../../../stores/Tabs/store";
-import { FilterLine, UnavailableFilterNotice, formatConjunctionLabel, isFilterEditingDisabled } from "./FilterLine";
+import { FilterLines } from "../Filters";
+import {
+  UnavailableFilterNotice,
+  childFilterScopeHint,
+  formatConjunctionLabel,
+  isFilterEditingDisabled,
+} from "./FilterLine";
 import { useRecentFilters } from "../../../hooks/useRecentFilters";
 import { filtersToPickerGroups } from "../../Common/ColumnPicker";
 
@@ -245,19 +251,7 @@ const createTopLevelReviewCountFilter = (alias: "reviews_accepted" | "reviews_re
 
 const FilterLineHarness = observer(
   ({ view, disabled = false }: { view: ReturnType<typeof createUnavailableFilter>["view"]; disabled?: boolean }) => (
-    <>
-      {view.filters.map((filter, index) => (
-        <FilterLine
-          key={filter.id}
-          filter={filter}
-          pickerFilters={view.availableFilters}
-          index={index}
-          view={view}
-          disabled={disabled}
-          disabledTooltip="This tab is locked. Unlock it to change filters."
-        />
-      ))}
-    </>
+    <FilterLines view={view} disabled={disabled} disabledTooltip="This tab is locked. Unlock it to change filters." />
   ),
 );
 
@@ -684,20 +678,7 @@ const createDataParentFilter = () => {
  */
 const UnifiedFilterLineHarness = observer(({ view }: { view: ReturnType<typeof createDataParentFilter>["view"] }) => {
   const { recentEntries } = useRecentFilters(1);
-  return (
-    <>
-      {view.filters.map((filter, index) => (
-        <FilterLine
-          key={filter.id}
-          filter={filter}
-          pickerFilters={view.availableFilters}
-          recentEntries={recentEntries}
-          index={index}
-          view={view}
-        />
-      ))}
-    </>
-  );
+  return <FilterLines view={view} recentEntries={recentEntries} />;
 });
 
 describe("filter column dropdown (FIT-2433)", () => {
@@ -769,6 +750,7 @@ const reviewsColumnsRaw = [
     type: "List",
     target: "tasks",
     parent: "reviews",
+    help: "User who made the review",
     schema: { multiple: true },
     allowed_child_filters: ["reviewed_at", "annotators", "is_current_verdict"],
     visibility_defaults: { filter: true },
@@ -864,6 +846,21 @@ describe("Reviews filter section", () => {
     );
   });
 
+  it("shows the field help on the parent and the scope hint on the child conjunction", async () => {
+    const setup = createReviewsFilter([
+      { filter: "filter:tasks:reviews.is_current_verdict", operator: "equal", value: true },
+    ]);
+    root = setup.root;
+    const { unmount } = renderFilterLine(setup.view);
+
+    fireEvent.mouseEnter(screen.getByTestId("filter-line-column"));
+    expect(await screen.findByText("User who made the review")).toBeInTheDocument();
+
+    fireEvent.mouseEnter(screen.getByTestId("filter-line-child-conjunction"));
+    expect(await screen.findByText("Applies to the same review as the filter above")).toBeInTheDocument();
+    unmount();
+  });
+
   it("adds the sibling Reviewed at column as a child, not the root column", () => {
     const setup = createReviewsFilter();
     root = setup.root;
@@ -922,5 +919,107 @@ describe("Reviews filter section", () => {
     const operator = within(screen.getAllByTestId("filter-line-operator")[1]).getByRole("button");
     expect(operator).toHaveTextContent("is");
     expect(operator).toBeDisabled();
+  });
+});
+
+describe("childFilterScopeHint", () => {
+  it.each([
+    [
+      { id: "tasks:reviews.reviewed_by", isReviewsFilterColumn: true },
+      "Applies to the same review as the filter above",
+    ],
+    [
+      { id: "tasks:annotations_results_json.sentiment", isAnnotationResultsFilterColumn: true },
+      "Applies to the same annotation as the filter above",
+    ],
+    [
+      { id: "tasks:predictions_results_json.sentiment", isAnnotationResultsFilterColumn: true },
+      "Applies to the same prediction as the filter above",
+    ],
+    [{ id: "tasks:annotators" }, null],
+  ])("%o", (field, expected) => {
+    expect(childFilterScopeHint(field)).toBe(expected);
+  });
+});
+
+describe("filters panel on the form kit", () => {
+  let root: ReturnType<typeof RootStore.create> | null = null;
+
+  afterEach(() => {
+    if (root) destroy(root);
+    root = null;
+  });
+
+  it("saves a typed value to the view through the form's autosave", async () => {
+    const setup = createNumberFilter();
+    root = setup.root;
+    const save = mock(() => {});
+    setup.filter.save = save as never;
+    renderFilterLine(setup.view);
+
+    fireEvent.change(within(screen.getByTestId("filter-line-value")).getByRole("spinbutton"), {
+      target: { value: "43" },
+    });
+
+    // The view keeps its value until the autosave writes the form's.
+    expect(setup.filter.currentValue).toBe(42);
+    await waitFor(() => expect(setup.filter.currentValue).toBe(43), { timeout: 2000 });
+    expect(save).toHaveBeenCalledWith(true);
+  });
+
+  it("shows a change made to the view's filters from outside the panel", async () => {
+    const setup = createNumberFilter();
+    root = setup.root;
+    renderFilterLine(setup.view);
+
+    setup.filter.setValue(7);
+
+    await waitFor(() => expect(within(screen.getByTestId("filter-line-value")).getByRole("spinbutton")).toHaveValue(7));
+  });
+
+  it("draws a filter added to the view and drops one removed from it", async () => {
+    const setup = createNumberFilter();
+    root = setup.root;
+    renderFilterLine(setup.view);
+
+    setup.view.createFilter();
+    await waitFor(() => expect(screen.getAllByTestId("filter-line")).toHaveLength(2));
+
+    setup.view.deleteFilter(setup.view.filters[1]);
+    await waitFor(() => expect(screen.getAllByTestId("filter-line")).toHaveLength(1));
+  });
+});
+
+describe("Operator switch to a list (BROS-1203)", () => {
+  it("seeds the list from the single value when the condition becomes `is any of`", async () => {
+    (window as any).APP_SETTINGS = {
+      ...((window as any).APP_SETTINGS ?? {}),
+      feature_flags: {
+        ...((window as any).APP_SETTINGS?.feature_flags ?? {}),
+        fflag_feat_bros_1203_dm_is_any_of_filter_short: true,
+      },
+    };
+    const { view, filter } = createNumberFilter();
+    renderFilterLine(view);
+
+    filter.setOperator("in_list");
+
+    await waitFor(() => expect(screen.getByTestId("list-input-textarea")).toHaveValue("42"));
+  });
+});
+
+describe("Typing in a filter value (autosave)", () => {
+  it("keeps the same input focused after the value is saved to the view", async () => {
+    const { view } = createNumberFilter();
+    renderFilterLine(view);
+
+    const input = screen.getByTestId("filter-line-value").querySelector("input") as HTMLInputElement;
+    input.focus();
+    fireEvent.change(input, { target: { value: "12" } });
+
+    await waitFor(() => expect(view.filters[0].value).toBe(12), { timeout: 3000 });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(input.isConnected).toBe(true);
+    expect(document.activeElement).toBe(input);
   });
 });

@@ -34,6 +34,35 @@ describe("AiChatToolActivity", () => {
     expect(screen.getByTestId("ai-chat-tool-item-3")).toHaveAttribute("data-status", "failed");
   });
 
+  it("shows an attention status with the item's own label instead of Completed", () => {
+    render(
+      <AiChatToolActivity
+        summary="Tools"
+        items={[
+          { id: "a", label: "visual_review", status: "attention", statusLabel: "Needs revision" },
+          { id: "b", label: "visual_review", status: "attention" },
+        ]}
+        defaultExpanded
+      />,
+    );
+    expect(screen.getByTestId("ai-chat-tool-item-a")).toHaveAttribute("data-status", "attention");
+    expect(screen.getByText("Needs revision")).toBeInTheDocument();
+    expect(screen.getByText("Needs attention")).toBeInTheDocument();
+    expect(screen.queryByText("Completed")).not.toBeInTheDocument();
+  });
+
+  it("lets a settled item rename its status badge", () => {
+    render(
+      <AiChatToolActivity
+        summary="Tools"
+        items={[{ id: "a", label: "check", status: "completed", statusLabel: "Passed" }]}
+        defaultExpanded
+      />,
+    );
+    expect(screen.getByText("Passed")).toBeInTheDocument();
+    expect(screen.queryByText("Completed")).not.toBeInTheDocument();
+  });
+
   it("renders children slot instead of items when provided", () => {
     render(
       <AiChatToolActivity summary="Custom" defaultExpanded>
@@ -50,6 +79,22 @@ describe("AiChatToolActivity", () => {
     expect(summary.querySelector("[data-testid='ai-chat-loading-icon']")).toBeInTheDocument();
   });
 
+  it("shows the busy loader when `busy` is set even if no item is running", () => {
+    const done = [{ id: "1", label: "Write code", status: "completed" as const }];
+    const { rerender } = render(<AiChatToolActivity summary="Generating" items={done} busy />);
+    const summary = screen.getByRole("button", { name: /Generating/i });
+    expect(summary).toHaveAttribute("aria-busy", "true");
+    expect(summary.querySelector("[data-testid='ai-chat-loading-icon']")).toBeInTheDocument();
+
+    rerender(<AiChatToolActivity summary="Generating" items={done} />);
+    expect(screen.getByRole("button", { name: /Generating/i })).not.toHaveAttribute("aria-busy");
+  });
+
+  it("can turn the loader off with busy={false} while an item is pending", () => {
+    render(<AiChatToolActivity summary="Paused" items={items} busy={false} />);
+    expect(screen.getByRole("button", { name: /Paused/i })).not.toHaveAttribute("aria-busy");
+  });
+
   it("keeps a single throbber: header when collapsed, active step when expanded", () => {
     render(<AiChatToolActivity summary="Generating…" items={items} />);
     const summary = screen.getByRole("button", { name: /Generating/i });
@@ -61,6 +106,24 @@ describe("AiChatToolActivity", () => {
       screen.getByTestId("ai-chat-tool-item-2").querySelector("[data-testid='ai-chat-loading-icon']"),
     ).toBeInTheDocument();
     expect(document.querySelectorAll("[data-testid='ai-chat-loading-icon']")).toHaveLength(1);
+  });
+
+  // FIT-3698 review: `busy` without a running row must keep the header loader when expanded.
+  it("keeps the header loader when expanded while busy without a running item", () => {
+    const done = [{ id: "1", label: "artifact_create", status: "completed" as const }];
+    render(<AiChatToolActivity summary="Generating interface" items={done} busy />);
+    fireEvent.click(screen.getByRole("button", { name: /Generating interface/i }));
+    expect(screen.getByText("artifact_create")).toBeInTheDocument();
+    expect(screen.getAllByTestId("ai-chat-loading-icon")).toHaveLength(1);
+  });
+
+  it("does not open an empty panel when there is nothing to list", () => {
+    const { container } = render(<AiChatToolActivity summary="Generating interface" items={[]} busy />);
+    const summary = screen.getByRole("button", { name: /Generating interface/i });
+    fireEvent.click(summary);
+    expect(container.querySelector("ul")).toBeNull();
+    expect(summary).not.toHaveAttribute("aria-expanded", "true");
+    expect(screen.getAllByTestId("ai-chat-loading-icon")).toHaveLength(1);
   });
 
   it("uses dots loading icon for in-progress rows instead of a custom icon", () => {

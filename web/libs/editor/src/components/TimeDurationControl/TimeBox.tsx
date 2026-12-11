@@ -1,7 +1,7 @@
 import React, { type FC, useCallback, useEffect, useState } from "react";
 import { cn } from "../../utils/bem";
 import { MaskUtil } from "../../utils/InputMask";
-import Label from "../../common/Label/Label";
+import { Typography } from "@humansignal/ui";
 
 import "./TimeBox.prefix.css";
 
@@ -97,9 +97,12 @@ export const TimeBox: FC<TimerProps> = ({ sidepanel = false, value, readonly = f
   );
 
   return label ? (
-    <Label size="small" flat text={label}>
+    <label className="flex flex-col">
+      <Typography variant="label" size="smallest">
+        {label}
+      </Typography>
       {timeBoxContent}
-    </Label>
+    </label>
   ) : (
     timeBoxContent
   );

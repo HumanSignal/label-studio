@@ -1,5 +1,6 @@
 import {
   FF_FIT_ANNOTATIONS_VERTICAL_LAYOUT,
+  FF_INTERFACE_AGENT_SESSIONS,
   FF_INTERFACES,
   FF_INTERFACES_AGENT_WORKFLOW,
   FF_INTERFACES_SCENARIOS,
@@ -66,6 +67,10 @@ export const isSegmentAnythingEditorEnabled = () => isActive(FF_SEGMENT_ANYTHING
 
 /** Agent chat/plan flow inside Interfaces; gated separately from the base Interfaces product flag. */
 export const isInterfacesAgentWorkflowEnabled = () => isActive(FF_INTERFACES) && isActive(FF_INTERFACES_AGENT_WORKFLOW);
+
+/** Server-side record of Interfaces Agent chat sessions (FIT-3628); only meaningful with the agent workflow on. */
+export const isInterfaceAgentSessionsEnabled = () =>
+  isInterfacesAgentWorkflowEnabled() && isActive(FF_INTERFACE_AGENT_SESSIONS);
 
 /** Interaction tests (scenarios.js) inside Interfaces; gated separately from the agent workflow. */
 export const isInterfaceScenariosEnabled = () => isActive(FF_INTERFACES) && isActive(FF_INTERFACES_SCENARIOS);

@@ -54,22 +54,6 @@
     margin: 0 0 0 40px;
     max-width: 500px;
   }
-
-  .label-ls {
-    &__text {
-      padding: 0;
-    }
-
-    &__text:first-child {
-      margin-bottom: var(--spacing-tight);
-    }
-  }
-
-  .radio-group-ls__buttons {
-    & .label__content {
-      padding: 0 4px;
-    }
-  }
 }
 
 .workspace-placeholder {

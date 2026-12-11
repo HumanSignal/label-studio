@@ -67,11 +67,6 @@ export const FF_UTC_1206_REUSEABLE_MEMBERS_FILTERING = "fflag_utc_1206_reuseable
 export const FF_UTC_1166_FILTER_SHELL = "fflag_utc_1166_filter_shell";
 
 /**
- * FSM State Fields
- */
-export const FF_FSM_STATE_FIELDS = "fflag_feat_fit_710_fsm_state_fields";
-
-/**
  * Starter Cloud (Self Serve) plan
  * @link https://app.launchdarkly.com/default/test/features/fflag_feat_front_leap_482_self_serve_short/
  */
@@ -129,12 +124,6 @@ export const FF_SEGMENT_ANYTHING_ML_BACKEND = "fflag_feat_bros_951_ml_backend_sh
 export const FF_ECHO_466_TAXONOMY_ANTD_REMOVAL = "fflag_feat_all_echo_466_taxonomy_antd_removal_short";
 
 /**
- * Single feature flag for migrating app-chrome dialogs from legacy `modal()` / `Modal` to `ModalWindow`.
- * Use `ff.isActive(FF_MODAL_WINDOW_APP_CHROME)` next to each migrated modal (not a global switch in app Modal.tsx).
- */
-export const FF_MODAL_WINDOW_APP_CHROME = "fflag_feat_front_fit_1559_modal_window_short";
-
-/**
  * New drafts + undo/redo architecture in the new editor (`editor-shell`).
  * When OFF, both editors behave exactly as today (existing draft / `screenHistoryAtom` path).
  * When ON, the editor-shell routes changes through the Canvas / UndoRedoStack / Draft / DraftBridge
@@ -164,6 +153,18 @@ export const FF_INTERFACES_AGENT_WORKFLOW = "fflag_feat_interfaces_agent_workflo
  * Requires FF_INTERFACES; when off, the Create Interface agent does not author or run tests.
  */
 export const FF_INTERFACES_SCENARIOS = "fflag_feat_interfaces_scenarios";
+
+/**
+ * FIT-3504: after the Interfaces agent creates a screen, screenshot it, have a UI/UX reviewer judge the layout and
+ * apply the reviewer's fixes (at most two rounds). Requires FF_INTERFACES_AGENT_WORKFLOW.
+ */
+export const FF_INTERFACES_VISUAL_REVIEW = "fflag_feat_fit_3504_interface_visual_review_short";
+
+/**
+ * FIT-3628: kill switch for recording Interfaces Agent chat sessions server-side (sync, `agent_session` on Save,
+ * finalize on Discard). Requires FF_INTERFACES_AGENT_WORKFLOW.
+ */
+export const FF_INTERFACE_AGENT_SESSIONS = "fflag_feat_fit_3628_interface_agent_sessions";
 
 /**
  * Dynamic Interface Components (e.g. AudioCanvas) and component-level skills/hotkeys for Custom Interfaces.
@@ -204,15 +205,6 @@ export const FF_PROJECT_DM_COLUMN_ACCESS = "fflag_feat_all_fit_2808_dm_column_ac
  * Vertical annotations sidebar with filtering and resizable column in labeling UI.
  */
 export const FF_FIT_ANNOTATIONS_VERTICAL_LAYOUT = "fflag_feat_front_fit_annotations_vertical_layout_short";
-
-/**
- * Host-side protection against duplicate ReactCode regions: accept postMessage
- * mutations only from the instance's own iframe (tag names repeat across
- * projects, so tag-only matching let a lingering second editor session write
- * other tasks' regions into its annotation) and echo regions back after each
- * mutation. Gated for per-org rollout (affected orgs first).
- */
-export const FF_BROS_1486_REACTCODE_DUP_REGIONS = "fflag_fix_bros_1486_react_code_external_apps_duplicate_regions";
 
 /**
  * View-Only users: free, bounded read-only billing seat type.
@@ -256,11 +248,6 @@ export const FF_ASK_AI_ANNOTATOR_MODE = "fflag_utc_1233_admin_sees_worker_toggle
  * a slower ordinary answer rather than a broken one.
  */
 export const FF_ASK_AI_AGENT = "fflag_utc_1233_ask_ai_agent";
-
-/**
- * Configurable reject actions, including requeueing work to another annotator.
- */
-export const FF_REJECT_REDISTRIBUTE = "fflag_feat_utc_1178_reject_requeue_other_short";
 
 /**
  * Manual payment batches (UTC-1260): an org admin creates, on a Program's Pay runs tab, a batch of
@@ -319,3 +306,38 @@ export const FF_RESTRICTED_LOCATIONS = "fflag_feat_utc_1437_restricted_locations
  * never the installation default (which is `true` on-prem). Remove with the AskAIInComments folder.
  */
 export const FF_UTC_1446_ASK_AI_IN_COMMENTS = "fflag_feat_utc_1446_ask_ai_in_comments";
+
+/**
+ * UTC-1459: Managers+ can mark a project as Done from the project actions menu and reset its state later.
+ */
+export const FF_MANUAL_PROJECT_DONE = "fflag_feat_utc_1459_manual_project_done";
+
+/**
+ * Reviewed status follows the project's review criteria everywhere, including rejections with no rework.
+ * Read by the backend for the Data Manager column; the review settings label follows it.
+ */
+export const FF_UNIFIED_REVIEWED_STATUS = "fflag_fix_utc_1339_unified_reviewed_status_short";
+
+/**
+ * Low agreement by dimension and partial annotations: Low Agreement Resolution's project cap on extra
+ * annotations, its dimension trigger and partial annotations on Interfaces. Ships with the backend flag of the
+ * same name.
+ */
+export const FF_UTC_1724_LOW_AGREEMENT_BY_DIMENSION = "fflag_feat_utc_1724_low_agreement_by_dimension";
+
+/**
+ * Data Manager Reviews filter with reviewer, result and current-verdict children. Ships with the backend flag of
+ * the same name.
+ */
+export const FF_REVIEW_CHILD_FILTERS = "fflag_feat_utc_1368_review_child_filters";
+
+/**
+ * Workflow Automation & legacy Lambda-to-WASM upgrade entry points: gates `/workflows`, the sidebar
+ * Workflows link, `/api/workflows/*`, `AGREEMENT_COMPUTED` workflow event emission, and the legacy
+ * cloud-function upgrade banner. Checked with an explicit `false` default so an absent flag evaluates
+ * to OFF even when `feature_flags_default_value` is `true` on-prem.
+ *
+ * On-prem prerequisite: enabling this flag requires RQ workers serving the `workflows` queue with
+ * `--with-scheduler` (so `rq:scheduler-lock:workflows` is active for fair-share multiplexer backoff).
+ */
+export const FF_WORKFLOWS = "fflag_feat_all_fit_workflows_automation";

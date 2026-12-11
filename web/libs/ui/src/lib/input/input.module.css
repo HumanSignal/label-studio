@@ -1,0 +1,205 @@
+/*
+ * The frame is the visible field; the native input inside it is unstyled. Sizes mirror Button and
+ * Select (40, 32, 24px). Pointer focus darkens the border; keyboard focus adds the outline.
+ */
+.field {
+  --field-height: var(--spacing-1000);
+  --field-padding-start: var(--field-text-inset);
+  --field-padding-end: var(--field-text-inset);
+  --field-text-inset: var(--spacing-base);
+  --field-icon-size: 20px;
+  --field-font-size: var(--font-size-label-medium);
+  --field-line-height: var(--line-height-label-medium);
+
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-tight);
+  width: 100%;
+  min-width: 0;
+  height: var(--field-height);
+  padding: 0 var(--field-padding-end) 0 var(--field-padding-start);
+  box-sizing: border-box;
+  border: 1px solid var(--color-neutral-border);
+  border-radius: var(--corner-radius-small);
+  background: var(--color-neutral-background);
+  color: var(--color-neutral-content);
+  font-family: var(--font-family-base);
+  font-size: var(--field-font-size);
+  line-height: var(--field-line-height);
+  box-shadow: var(--shadow-input-inset);
+  transition: border-color 150ms ease-out;
+
+  --field-placeholder-color: var(--color-neutral-content-subtler);
+
+  &[data-size="small"] {
+    --field-height: var(--spacing-800);
+    --field-text-inset: var(--spacing-tight);
+    --field-icon-size: 16px;
+    --field-font-size: var(--font-size-label-small);
+    --field-line-height: var(--line-height-label-small);
+  }
+
+  &[data-size="smaller"] {
+    --field-height: var(--spacing-600);
+    --field-text-inset: var(--spacing-tight);
+    --field-icon-size: 12px;
+    --field-font-size: var(--font-size-label-smaller);
+    --field-line-height: var(--line-height-label-smaller);
+
+    gap: var(--spacing-tighter);
+  }
+
+  /* States follow the Text Field component in the design system file. */
+  &:hover:not([data-disabled], [data-saved]),
+  &:focus-within:not([data-saved]) {
+    --field-placeholder-color: var(--color-neutral-content-subtle);
+
+    border-color: var(--color-neutral-border-bold);
+  }
+
+  /* Keyboard focus: a ring that touches the frame, in the colour of the field's state. */
+  &[data-focus-visible],
+  &[data-focus-visible]:hover {
+    border-color: var(--color-primary-border-bold);
+    outline: 4px solid var(--color-primary-focus-outline);
+    outline-offset: 0;
+  }
+
+  /* Invalid: tinted, with the text and the placeholder in the error colour. */
+  &[data-invalid],
+  &[data-invalid]:hover {
+    --field-placeholder-color: var(--color-negative-content-subtle);
+
+    border-color: var(--color-negative-border);
+    background: var(--color-negative-background);
+    color: var(--color-negative-content);
+  }
+
+  &[data-invalid]:hover:not([data-disabled], :focus-within) {
+    --field-placeholder-color: var(--color-negative-content);
+
+    border-color: var(--color-negative-border-bold);
+  }
+
+  /* While the user types in it, the field is plain again so the text reads normally; the border keeps the error. */
+  &[data-invalid]:focus-within,
+  &[data-invalid]:focus-within:hover {
+    --field-placeholder-color: var(--color-neutral-content-subtle);
+
+    border-color: var(--color-negative-border-bold);
+    background: var(--color-neutral-background);
+    color: var(--color-neutral-content);
+  }
+
+  &[data-invalid][data-focus-visible],
+  &[data-invalid][data-focus-visible]:hover {
+    background: var(--color-negative-background);
+    box-shadow: none;
+    outline-color: var(--color-negative-focus-outline);
+  }
+
+  &[data-disabled],
+  &[data-disabled]:hover {
+    --field-placeholder-color: var(--color-neutral-content-subtlest);
+
+    background: var(--color-neutral-surface);
+    color: var(--color-neutral-content-subtlest);
+    cursor: not-allowed;
+  }
+
+  &[data-readonly] {
+    background: var(--color-neutral-surface);
+    color: var(--color-neutral-content-subtler);
+  }
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+
+  /*
+   * The text box is exactly one line and the padding fills the rest of the frame, so the text sits
+   * where a centred label sits in Button and Select. A full-height input is centred by the browser
+   * instead, 1px lower.
+   */
+  height: var(--field-line-height);
+  padding: calc((var(--field-height) - 2px - var(--field-line-height)) / 2) 0;
+  box-sizing: content-box;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+
+  &::placeholder {
+    color: var(--field-placeholder-color);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.affix {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--color-neutral-content-subtler);
+
+  & svg {
+    width: var(--field-icon-size);
+    height: var(--field-icon-size);
+    color: var(--color-neutral-icon);
+  }
+}
+
+/*
+ * The control icon rule: an icon sits a padding from the edge, where text would sit a text inset
+ * from it. An action button is the icon plus a hairline of hover area, so its glyph lands on the
+ * same line as an icon.
+ */
+.field:has(> .affix:first-child > svg) {
+  --field-padding-start: var(--spacing-tight);
+}
+
+.field:has(> .affix:last-child > svg) {
+  --field-padding-end: var(--spacing-tight);
+}
+
+.field:has(> .action:last-child) {
+  --field-padding-end: calc(var(--spacing-tight) - var(--spacing-tightest));
+}
+
+/* A text button at the end of the field (Change, Cancel): the same distance from the edge as an icon. */
+/* A saved secret is not a text field: the same discs as a password, as plain text, with only its Change button. */
+.savedSecret {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+  -webkit-text-security: disc;
+}
+
+.field:has(> .textAction:last-child) {
+  --field-padding-end: var(--spacing-tight);
+}
+
+.field .textAction {
+  flex: none;
+}
+
+.field .action {
+  flex: none;
+  width: calc(var(--field-icon-size) + 2 * var(--spacing-tightest));
+  min-width: 0;
+  height: calc(var(--field-icon-size) + 2 * var(--spacing-tightest));
+  padding: 0;
+
+  & svg {
+    width: var(--field-icon-size);
+    height: var(--field-icon-size);
+  }
+}

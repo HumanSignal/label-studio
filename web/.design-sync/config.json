@@ -43,23 +43,10 @@
     "NumberInput": null
   },
   "overrides": {
-    "MediaCard": {
-      "skip": ["ui-mediacard--pdf-real-sample"],
-      "cardMode": "column"
-    },
-    "BadgeGroup": {
-      "cardMode": "column"
-    },
     "Button": {
       "cardMode": "column"
     },
     "CollapsiblePanel": {
-      "cardMode": "column"
-    },
-    "CollectionHeader": {
-      "cardMode": "column"
-    },
-    "CollectionUploader": {
       "cardMode": "column"
     },
     "Dropdown": {
@@ -73,7 +60,7 @@
     },
     "Pagination": {
       "cardMode": "column",
-      "skip": ["ui-pagination--single-page"]
+      "skip": ["navigation-pagination--single-page"]
     },
     "Select": {
       "cardMode": "column"

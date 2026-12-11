@@ -24,7 +24,7 @@
   {% endblock %}
 
   {% block theme_colors %}
-  <script>
+  <script nonce="{{ request.csp_nonce }}">
     function handleThemeColor() {
       let themeColor = window.localStorage.getItem("preferred-color-scheme");
       if (themeColor === "Auto") {
@@ -61,6 +61,9 @@
 <body{% block body_attrs %}{% endblock %}>
 
 <div class="app-wrapper"></div>
+
+{# Logout is POST-only with CSRF; the SPA and Django pages submit this form to log out #}
+<form id="logout-form" method="post" action="{{ settings.HOSTNAME }}/logout" hidden>{% csrf_token %}</form>
 
 <template id="main-content">
   <main class="main">
@@ -153,13 +156,13 @@
     window.$RefreshSig$ = () => (type) => type
     window.__vite_plugin_react_preamble_installed__ = true
   </script>
-  <script type="module" src="{{ settings.FRONTEND_HOSTNAME }}/react-app/@vite/client"></script>
+  <script nonce="{{ request.csp_nonce }}" type="module" src="{{ settings.FRONTEND_HOSTNAME }}/react-app/@vite/client"></script>
   {% endif %}
-  <script type="module" src="{% manifest_asset 'main.js' %}"></script>
+  <script nonce="{{ request.csp_nonce }}" type="module" src="{% manifest_asset 'main.js' %}"></script>
 {% endblock %}
 
 {% block bottomjs %}
-  <script src="{{settings.HOSTNAME}}{% static 'js/jquery.min.js' %}"></script>
+  <script nonce="{{ request.csp_nonce }}" src="{{settings.HOSTNAME}}{% static 'js/jquery.min.js' %}"></script>
   <script nonce="{{request.csp_nonce}}">
 
     // CSRF

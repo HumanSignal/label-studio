@@ -23,7 +23,7 @@ on:
 jobs:
   dispatch:
     if: github.repository_owner == 'HumanSignal'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 10
     steps:
       - name: Dispatch sync runs

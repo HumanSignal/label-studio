@@ -1,8 +1,8 @@
+import { useState } from "react";
 import { format } from "date-fns/esm";
-import { Button, CodeBlock, Space, Tooltip } from "@humansignal/ui";
+import { Button, CodeBlock, Space, Tooltip, ModalWindow, Typography } from "@humansignal/ui";
 import { IconFileCopy } from "@humansignal/icons";
 import { DescriptionList } from "../../../components/DescriptionList/DescriptionList";
-import { modal } from "../../../components/Modal/Modal";
 import { Oneof } from "../../../components/Oneof/Oneof";
 import { getLastTraceback } from "../../../utils/helpers";
 import { useCopyText } from "@humansignal/core";
@@ -15,6 +15,24 @@ const CopyButton = ({ msg }) => {
     <Button variant="neutral" icon={<IconFileCopy />} onClick={() => copyText()} disabled={copied} className="w-[7rem]">
       {copied ? "Copied!" : "Copy"}
     </Button>
+  );
+};
+
+// FIT-3893: lead with the plain-language reason the backend stores in storage.meta.error_message; the raw log stays
+// one click away for support and admins.
+const SyncErrorBody = ({ message, log, codeClassName }) => {
+  const [showDetails, setShowDetails] = useState(false);
+  if (!message) return <CodeBlock code={log} variant="negative" className={codeClassName} />;
+  return (
+    <div className="flex flex-col gap-base">
+      <Typography data-testid="storage-sync-error-message">{message}</Typography>
+      <div>
+        <Button size="small" look="outlined" aria-expanded={showDetails} onClick={() => setShowDetails((v) => !v)}>
+          {showDetails ? "Hide technical details" : "Show technical details"}
+        </Button>
+      </div>
+      {showDetails && <CodeBlock code={log} variant="negative" className={codeClassName} />}
+    </div>
   );
 };
 
@@ -43,6 +61,8 @@ export const StorageSummary = ({ target, storage, className, storageTypes = [] }
       ? `${storage.meta.total_annotations} total annotations seen in the project at the sync moment.`
       : "";
 
+  const [errorLog, setErrorLog] = useState(null);
+
   const handleButtonClick = () => {
     const msg =
       `Error logs for ${target === "export" ? "export " : ""}${storage.type} ` +
@@ -50,38 +70,7 @@ export const StorageSummary = ({ target, storage, className, storageTypes = [] }
       `${getLastTraceback(storage.traceback)}\n\n` +
       `meta = ${JSON.stringify(storage.meta)}\n`;
 
-    const currentModal = modal({
-      title: "Storage Sync Error Log",
-      body: <CodeBlock code={msg} variant="negative" className="max-h-[50vh] overflow-y-auto" />,
-      footer: (
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          {!window.APP_SETTINGS?.whitelabel_is_active && (
-            <div>
-              <>
-                <a
-                  href="https://labelstud.io/guide/storage.html#Troubleshooting"
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  aria-label="Learn more about cloud storage troubleshooting"
-                >
-                  See docs
-                </a>{" "}
-                for troubleshooting tips on cloud storage connections.
-              </>
-            </div>
-          )}
-          <Space>
-            <CopyButton msg={msg} />
-            <Button variant="primary" className="w-[7rem]" onClick={() => currentModal.close()}>
-              Close
-            </Button>
-          </Space>
-        </div>
-      ),
-      style: { width: "700px" },
-      optimize: false,
-      allowClose: true,
-    });
+    setErrorLog(msg);
   };
 
   return (
@@ -146,6 +135,42 @@ export const StorageSummary = ({ target, storage, className, storageTypes = [] }
           {storage.last_sync ? format(new Date(storage.last_sync), "MMMM dd, yyyy ∙ HH:mm:ss") : "Not synced yet"}
         </DescriptionList.Item>
       </DescriptionList>
+      <ModalWindow
+        open={errorLog !== null}
+        onOpenChange={(open) => !open && setErrorLog(null)}
+        title="Storage Sync Error Log"
+        size="medium"
+        dataTestId="storage-sync-error-log-modal"
+        footer={
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
+            {!window.APP_SETTINGS?.whitelabel_is_active && (
+              <div>
+                <a
+                  href="https://labelstud.io/guide/storage.html#Troubleshooting"
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  aria-label="Learn more about cloud storage troubleshooting"
+                >
+                  See docs
+                </a>{" "}
+                for troubleshooting tips on cloud storage connections.
+              </div>
+            )}
+            <Space>
+              <CopyButton msg={errorLog ?? ""} />
+              <Button variant="primary" className="w-[7rem]" onClick={() => setErrorLog(null)}>
+                Close
+              </Button>
+            </Space>
+          </div>
+        }
+      >
+        <SyncErrorBody
+          message={storage.meta?.error_message}
+          log={errorLog ?? ""}
+          codeClassName="max-h-[50vh] overflow-y-auto"
+        />
+      </ModalWindow>
     </div>
   );
 };

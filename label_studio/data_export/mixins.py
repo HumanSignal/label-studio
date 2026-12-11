@@ -6,7 +6,6 @@ import shutil
 from datetime import datetime
 from functools import reduce
 
-from core.feature_flags import flag_set
 from core.redis import redis_connected, start_job_async_or_sync
 from core.utils.common import batch
 from core.utils.io import (
@@ -98,40 +97,48 @@ class ExportMixin:
             annotated: optional None or str:("include|exclude")
             task_ids: optional list of task ids, internal use only (not exposed by the export API)
         })
+        Incremental window uses Export.since / Export.until (half-open [since, until)) even when
+        task_filter_options is omitted.
         """
-        if not isinstance(task_filter_options, dict):
-            return tasks
-        if 'task_ids' in task_filter_options:
-            tasks = tasks.filter(id__in=task_filter_options['task_ids'])
-        if 'view' in task_filter_options:
-            try:
-                value = int(task_filter_options['view'])
-                prepare_params = View.objects.get(project=self.project, id=value).get_prepare_tasks_params(
-                    add_selected_items=True
-                )
-                tab_tasks = Task.prepared.only_filtered(prepare_params=prepare_params).values_list('id', flat=True)
-                tasks = tasks.filter(id__in=tab_tasks)
-            except (ValueError, View.DoesNotExist) as exc:
-                logger.warning(f'Incorrect view params {exc}')
-        if 'skipped' in task_filter_options:
-            value = task_filter_options['skipped']
-            if value == ONLY:
-                tasks = tasks.filter(annotations__was_cancelled=True)
-            elif value == EXCLUDE:
-                tasks = tasks.exclude(annotations__was_cancelled=True)
-        if 'finished' in task_filter_options:
-            value = task_filter_options['finished']
-            if value == ONLY:
-                tasks = tasks.filter(is_labeled=True)
-            elif value == EXCLUDE:
-                tasks = tasks.exclude(is_labeled=True)
-        if 'annotated' in task_filter_options:
-            value = task_filter_options['annotated']
-            # if any annotation exists and is not cancelled
-            if value == ONLY:
-                tasks = tasks.filter(annotations__was_cancelled=False)
-            elif value == EXCLUDE:
-                tasks = tasks.exclude(annotations__was_cancelled=False)
+        if isinstance(task_filter_options, dict):
+            if 'task_ids' in task_filter_options:
+                tasks = tasks.filter(id__in=task_filter_options['task_ids'])
+            if 'view' in task_filter_options:
+                try:
+                    value = int(task_filter_options['view'])
+                    prepare_params = View.objects.get(project=self.project, id=value).get_prepare_tasks_params(
+                        add_selected_items=True
+                    )
+                    tab_tasks = Task.prepared.only_filtered(prepare_params=prepare_params).values_list('id', flat=True)
+                    tasks = tasks.filter(id__in=tab_tasks)
+                except (ValueError, View.DoesNotExist) as exc:
+                    logger.warning(f'Incorrect view params {exc}')
+            if 'skipped' in task_filter_options:
+                value = task_filter_options['skipped']
+                if value == ONLY:
+                    tasks = tasks.filter(annotations__was_cancelled=True)
+                elif value == EXCLUDE:
+                    tasks = tasks.exclude(annotations__was_cancelled=True)
+            if 'finished' in task_filter_options:
+                value = task_filter_options['finished']
+                if value == ONLY:
+                    tasks = tasks.filter(is_labeled=True)
+                elif value == EXCLUDE:
+                    tasks = tasks.exclude(is_labeled=True)
+            if 'annotated' in task_filter_options:
+                value = task_filter_options['annotated']
+                # if any annotation exists and is not cancelled
+                if value == ONLY:
+                    tasks = tasks.filter(annotations__was_cancelled=False)
+                elif value == EXCLUDE:
+                    tasks = tasks.exclude(annotations__was_cancelled=False)
+
+        since = getattr(self, 'since', None)
+        until = getattr(self, 'until', None)
+        if since is not None:
+            tasks = tasks.filter(updated_at__gte=since)
+        if until is not None:
+            tasks = tasks.filter(updated_at__lt=until)
 
         return tasks
 
@@ -217,12 +224,9 @@ class ExportMixin:
         """expand: the export serializer's expand list. Relations it doesn't expand are serialized as IDs only, so
         their payload isn't loaded. None loads everything."""
 
-        # Only annotate FSM state if both feature flags are enabled
+        # Only annotate FSM state if FSM state fields are enabled
         # This prevents unnecessary query annotations when state won't be serialized
-        user = getattr(self, 'created_by', None)
-        with_state = flag_set('fflag_feat_fit_568_finite_state_management', user=user) and flag_set(
-            'fflag_feat_fit_710_fsm_state_fields', user=user
-        )
+        with_state = fsm_state_fields_enabled()
 
         annotations_qs = self._get_filtered_annotations_queryset(
             annotation_filter_options=annotation_filter_options, with_state=with_state, expand=expand

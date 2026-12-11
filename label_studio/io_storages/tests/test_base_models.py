@@ -1,7 +1,10 @@
 from unittest.mock import patch
 
 from django.test import TestCase, override_settings
+from io_storages.models import S3ImportStorage
+from io_storages.s3.models import S3ImportStorageLink
 from io_storages.tests.factories import AzureBlobExportStorageFactory, S3ImportStorageFactory
+from io_storages.utils import StorageObject
 from projects.tests.factories import ProjectFactory
 from tasks.models import Annotation
 from tasks.tests.factories import TaskFactory
@@ -128,6 +131,49 @@ class TestImportStorageResolveUris(TestCase):
         assert 'http://localhost:8080' in result
 
 
+class TestImportStorageTaskImportId(TestCase):
+    """Storage sync keeps the root id of a task-format JSON object as Task.import_id (ImportStorage._build_task)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.storage = S3ImportStorageFactory(bucket='test-bucket')
+        cls.project = cls.storage.project
+
+    def _add_task(self, task_data):
+        link_object = StorageObject(key='task.json', task_data=task_data)
+        task = S3ImportStorage.add_task(self.project, 1, 1, self.storage, link_object, S3ImportStorageLink)
+        task.refresh_from_db()
+        return task
+
+    def test_task_format_object_keeps_root_id(self):
+        task = self._add_task({'id': 4242, 'data': {'text': 'exported'}})
+
+        assert task.import_id == 4242
+        assert task.data == {'text': 'exported'}
+
+    def test_data_only_object_keeps_id_as_data(self):
+        task = self._add_task({'id': 4242, 'text': 'flat'})
+
+        assert task.import_id is None
+        assert task.data == {'id': 4242, 'text': 'flat'}
+
+    def test_root_id_that_is_not_an_integer_is_ignored(self):
+        task = self._add_task({'id': 'row-17', 'data': {'text': 'from another tool'}})
+
+        assert task.import_id is None
+
+    def test_bulk_insert_path_keeps_root_id(self):
+        link_object = StorageObject(key='bulk.json', task_data={'id': 7, 'data': {'text': 'bulk'}})
+        task, link_kwargs, _, _ = S3ImportStorage._build_task(self.project, 1, 1, link_object)
+
+        (created,) = S3ImportStorage.add_tasks_bulk(
+            self.project, self.storage, [(task, link_kwargs)], S3ImportStorageLink
+        )
+
+        created.refresh_from_db()
+        assert created.import_id == 7
+
+
 class TestExportStorageSaveAnnotationsStatus(TestCase):
     """ExportStorage.save_annotations should only mutate sync status when update_status is True."""
 
@@ -205,3 +251,140 @@ class TestExportStorageSaveAnnotationsStatus(TestCase):
                 storage.save_annotations(annotations)
 
         m_completed.assert_not_called()
+
+
+class TestExportFailureMessage(TestCase):
+    """FIT-3893: a failed export says why (a permissions problem on the target path) instead of only a count."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.project = ProjectFactory()
+        task = TaskFactory(project=cls.project)
+        Annotation.objects.create(task=task, project=cls.project, completed_by=cls.project.created_by, result=[])
+
+    def _storage(self):
+        from io_storages.s3.models import S3ExportStorage
+
+        return S3ExportStorage.objects.create(project=self.project, bucket='my-bucket', prefix='target/unauthorised')
+
+    def _export(self, storage, error):
+        with (
+            patch.object(type(storage), 'info_set_in_progress'),
+            patch.object(type(storage), 'save_annotation', side_effect=error),
+        ):
+            with self.assertRaises(RuntimeError) as ctx:
+                storage.save_annotations(Annotation.objects.filter(project=self.project))
+        return str(ctx.exception)
+
+    def test_s3_access_denied_is_reported_as_a_permissions_problem(self):
+        from botocore.exceptions import ClientError
+
+        error = ClientError(
+            {
+                'Error': {'Code': 'AccessDenied', 'Message': 'Access Denied'},
+                'ResponseMetadata': {'HTTPStatusCode': 403},
+            },
+            'PutObject',
+        )
+        message = self._export(self._storage(), error)
+
+        assert 'permission' in message.lower()
+        assert 'my-bucket' in message and 'target/unauthorised' in message
+        assert 'AccessDenied' in message
+        assert '1 annotation(s) failed to export' in message
+
+    def test_gcs_forbidden_is_reported_as_a_permissions_problem(self):
+        from google.api_core.exceptions import Forbidden
+
+        message = self._export(self._storage(), Forbidden('caller does not have storage.objects.create access'))
+
+        assert 'permission' in message.lower()
+        assert 'storage.objects.create' in message
+
+    def test_other_errors_include_the_cause(self):
+        message = self._export(self._storage(), ConnectionError('endpoint unreachable'))
+
+        assert 'permission' not in message.lower()
+        assert 'endpoint unreachable' in message
+
+    def test_storage_card_error_shows_the_permissions_message(self):
+        """The storage card shows the last traceback line; it must carry the permissions explanation."""
+        from botocore.exceptions import ClientError
+
+        storage = self._storage()
+        storage.meta['time_in_progress'] = storage.created_at.isoformat()
+        error = ClientError({'Error': {'Code': 'AccessDenied', 'Message': 'Access Denied'}}, 'PutObject')
+        with (
+            patch.object(type(storage), 'info_set_in_progress'),
+            patch.object(type(storage), 'save_annotation', side_effect=error),
+        ):
+            try:
+                storage.save_annotations(Annotation.objects.filter(project=self.project))
+            except RuntimeError:
+                storage.info_set_failed()
+
+        last_line = storage.traceback.strip().splitlines()[-1]
+        assert 'permission' in last_line.lower(), last_line
+
+    def test_stored_traceback_does_not_embed_the_sdk_exception(self):
+        """Only the short cause line reaches the storage card; the SDK's own traceback stays in the server log."""
+        storage = self._storage()
+        storage.meta['time_in_progress'] = storage.created_at.isoformat()
+        error = PermissionError('denied')
+        with (
+            patch.object(type(storage), 'info_set_in_progress'),
+            patch.object(type(storage), 'save_annotation', side_effect=error),
+        ):
+            try:
+                storage.save_annotations(Annotation.objects.filter(project=self.project))
+            except RuntimeError:
+                storage.info_set_failed()
+
+        assert 'The above exception was the direct cause' not in storage.traceback
+        assert 'During handling of the above exception' not in storage.traceback
+
+    def test_storage_card_gets_a_plain_language_message(self):
+        """FIT-3893 follow-up: the card shows a sentence, not a traceback; the technical text stays in traceback."""
+        from botocore.exceptions import ClientError
+
+        storage = self._storage()
+        storage.meta['time_in_progress'] = storage.created_at.isoformat()
+        error = ClientError({'Error': {'Code': 'AccessDenied', 'Message': 'Access Denied'}}, 'PutObject')
+        with (
+            patch.object(type(storage), 'info_set_in_progress'),
+            patch.object(type(storage), 'save_annotation', side_effect=error),
+        ):
+            try:
+                storage.save_annotations(Annotation.objects.filter(project=self.project))
+            except RuntimeError:
+                storage.info_set_failed()
+
+        message = storage.meta['error_message']
+        assert message.startswith('Label Studio doesn\'t have permission to write to "my-bucket/target/unauthorised"')
+        assert 'AccessDenied' in message
+        assert 'Traceback' not in message and 'ClientError' not in message and 'RuntimeError' not in message
+        assert 'Traceback' in storage.traceback
+
+    def test_plain_language_message_for_other_failures(self):
+        storage = self._storage()
+        storage.meta['time_in_progress'] = storage.created_at.isoformat()
+        with (
+            patch.object(type(storage), 'info_set_in_progress'),
+            patch.object(type(storage), 'save_annotation', side_effect=ConnectionError('endpoint unreachable')),
+        ):
+            try:
+                storage.save_annotations(Annotation.objects.filter(project=self.project))
+            except RuntimeError:
+                storage.info_set_failed()
+
+        assert storage.meta['error_message'].startswith("1 annotation(s) couldn't be exported.")
+
+    def test_next_sync_clears_the_message(self):
+        storage = self._storage()
+        storage.meta = {'error_message': 'old failure'}
+        storage.save(update_fields=['meta'])
+
+        storage.info_set_queued()
+        storage.refresh_from_db()
+
+        assert 'error_message' not in storage.meta

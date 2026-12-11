@@ -5,9 +5,9 @@ import { DotsThreeVerticalIcon, DotsSixVerticalIcon, IconLockLocked, PlusIcon } 
 import { cn } from "../../../utils/bem";
 import { Button, Tooltip } from "@humansignal/ui";
 import { Dropdown } from "@humansignal/ui";
-import Input from "../Input/Input";
 import "./Tabs.prefix.css";
 import { TabsMenu } from "./TabsMenu";
+import { TabNameForm } from "./TabNameForm";
 
 const TabsContext = createContext();
 export const tabsCN = cn("tabs-dm");
@@ -65,7 +65,7 @@ export const Tabs = ({
               <Button
                 className={tabsCN.elem("add").toClassName()}
                 size="smaller"
-                look="outline"
+                look="outlined"
                 variant="neutral"
                 onClick={onAdd}
                 aria-label="Open New Tab"
@@ -130,33 +130,21 @@ export const TabsItem = observer(
       return !renameMode && managable && (tabIsEditable || tabIsDeletable || tabIsCloneable || tabIsLockable);
     }, [renameMode, managable, tabIsEditable, tabIsDeletable, tabIsCloneable, tabIsLockable]);
 
-    const saveTabTitle = useCallback(
-      (ev) => {
-        const { type, key } = ev;
-        const isBlur = type === "blur";
-        const isEnter = key === "Enter";
-        const isEscape = key === "Escape";
-
-        if (isBlur || isEnter || isEscape) {
-          if (isEnter || isEscape) {
-            ev.preventDefault();
-            ev.stopPropagation();
-          }
-          setRenameMode(false);
-
-          if (isEscape) {
-            setCurrentTitle(savedTitle);
-            onCancelEditing?.();
-            return;
-          }
-
-          // Update the saved title when user confirms the save
-          setSavedTitle(currentTitle);
-          onFinishEditing(currentTitle);
-        }
+    const finishRename = useCallback(
+      (nextTitle) => {
+        setRenameMode(false);
+        setCurrentTitle(nextTitle);
+        setSavedTitle(nextTitle);
+        onFinishEditing(nextTitle);
       },
-      [currentTitle, savedTitle, onCancelEditing, onFinishEditing],
+      [onFinishEditing],
     );
+
+    const cancelRename = useCallback(() => {
+      setRenameMode(false);
+      setCurrentTitle(savedTitle);
+      onCancelEditing?.();
+    }, [savedTitle, onCancelEditing]);
 
     const handleKeyDown = useCallback(
       (ev) => {
@@ -208,18 +196,7 @@ export const TabsItem = observer(
             data-leave
           >
             {renameMode ? (
-              <Input
-                size="small"
-                autoFocus={true}
-                data-testid="dm-tab-name-input"
-                value={currentTitle}
-                aria-label="Tab name"
-                onKeyDown={saveTabTitle}
-                onBlur={saveTabTitle}
-                onChange={(ev) => {
-                  setCurrentTitle(ev.target.value);
-                }}
-              />
+              <TabNameForm title={savedTitle} onSave={finishRename} onCancel={cancelRename} />
             ) : (
               <>
                 {isLocked && (
@@ -273,7 +250,7 @@ export const TabsItem = observer(
             >
               <div className={tabsCN.elem("item-right-button").toClassName()}>
                 <Button
-                  look="outline"
+                  look="outlined"
                   size="smaller"
                   variant="neutral"
                   aria-label="Tab options"

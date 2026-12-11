@@ -1,76 +1,50 @@
-import { Label } from "@humansignal/ui";
-import { useEffect } from "react";
-import { ProviderGrid } from "../components";
-import type { ProviderConfig } from "../types/provider";
+import type { FC } from "react";
+import { Radio } from "@humansignal/ui";
+import { FormRadioGroup, FormSection, useFormValue, formStack } from "../../../forms";
+import type { ProviderConfig } from "../types/common";
+import type { StorageForm } from "../values";
 
 interface ProviderSelectionStepProps {
-  formData: {
-    provider: string;
-  };
-  errors: {
-    provider?: string;
-  };
-  handleSelectChange: (name: string, value: string) => void;
-  setFormState: (updater: (prevState: any) => any) => void;
-  storageTypesLoading?: boolean;
-  target?: "import" | "export";
+  form: StorageForm;
   providers: Record<string, ProviderConfig>;
+  /** Called on every click of a provider card, the selected one included. */
+  onPick?: (provider: string) => void;
 }
 
-export const ProviderSelectionStep = ({
-  formData,
-  errors,
-  handleSelectChange,
-  providers,
-}: ProviderSelectionStepProps) => {
-  // Set default provider if none is selected and we have options
-  useEffect(() => {
-    if (!formData.provider && Object.entries(providers).length > 0) {
-      // Find the first non-disabled provider
-      const enabledProviders = Object.values(providers).filter((provider) => !provider.disabled);
-      if (enabledProviders.length > 0) {
-        handleSelectChange("provider", enabledProviders[0].name);
-      }
-    }
-  }, [providers, formData.provider, handleSelectChange]);
+/** A provider that is listed but cannot be used says why in its first message. */
+const UnavailableNotice = ({ provider }: { provider: ProviderConfig }) => {
+  const message = provider.fields.find((field) => field.type === "message");
+  if (!message || message.type !== "message") return null;
+  const Content = typeof message.content === "function" ? (message.content as FC) : null;
+  return Content ? <Content /> : (message.content as JSX.Element);
+};
 
-  // Get the selected provider config
-  const selectedProvider = formData.provider ? providers[formData.provider] : null;
-  const isSelectedProviderDisabled = selectedProvider?.disabled || false;
-
-  // Get the message content from the provider config
-  const getMessageContent = () => {
-    if (!selectedProvider?.fields) return null;
-
-    const messageField = selectedProvider.fields.find((field) => field.type === "message");
-    return messageField?.content || null;
-  };
-
-  const messageContent = getMessageContent();
+export const ProviderSelectionStep = ({ form, providers, onPick }: ProviderSelectionStepProps) => {
+  const selected = providers[useFormValue(form, "provider")];
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-semibold">Choose your cloud storage provider</h2>
-        <p className="text-muted-foreground">Select the cloud storage service where your data is stored</p>
-      </div>
+    <div className={formStack}>
+      <FormRadioGroup form={form} name="provider" variant="card" label="Storage Provider" required>
+        {Object.values(providers).map((provider) => {
+          const Icon = provider.icon;
+          return (
+            <Radio
+              key={provider.name}
+              value={provider.name}
+              label={provider.title}
+              // The badge sits under the name with a little more room than a line of text would.
+              description={
+                provider.badge ? <span className="mt-tighter inline-flex">{provider.badge}</span> : undefined
+              }
+              icon={Icon ? <Icon className="h-8 w-8" /> : undefined}
+              data-testid={`storage-provider-${provider.name}`}
+              onClick={() => onPick?.(provider.name)}
+            />
+          );
+        })}
+      </FormRadioGroup>
 
-      <div className="space-y-4">
-        <div className="space-y-2">
-          <Label text="Storage Provider" required />
-          <ProviderGrid
-            providers={providers}
-            selectedProvider={formData.provider}
-            onProviderSelect={(providerName) => handleSelectChange("provider", providerName)}
-            error={errors.provider}
-          />
-        </div>
-
-        {/* Show alert message when disabled provider is selected */}
-        {isSelectedProviderDisabled && messageContent && (
-          <div>{typeof messageContent === "function" ? messageContent({}) : messageContent}</div>
-        )}
-      </div>
+      {selected?.disabled && <UnavailableNotice provider={selected} />}
     </div>
   );
 };

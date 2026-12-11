@@ -15,6 +15,7 @@ import React, {
   forwardRef,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -22,11 +23,12 @@ import React, {
 } from "react";
 import { VariableSizeList } from "react-window";
 import InfiniteLoader from "react-window-infinite-loader";
+import { controlIconWeight } from "../../ds-manifest/control-sizes";
 import { cn, cnm } from "../../utils/utils";
 import { Badge } from "../badge/badge";
 import { Button } from "../button/button";
 import { Checkbox } from "../checkbox/checkbox";
-import { Label } from "../label/label";
+import { Field } from "../field/field";
 import { Typography } from "../typography/typography";
 import { Tooltip } from "../Tooltip/Tooltip";
 import styles from "./select.module.css";
@@ -175,7 +177,7 @@ const SelectedItemsGroup = ({
             onClick={handleSelectAllClick}
             disabled={disabled}
             aria-label={selectAllLabel}
-            look="string"
+            look="ghost"
             size="smaller"
           >
             Select All
@@ -248,7 +250,7 @@ const SelectedItemsGroup = ({
  * tools.
  */
 
-export const Select = forwardRef(
+const SelectBase = forwardRef(
   <T, A extends SelectOption<T>[]>(
     {
       label,
@@ -258,7 +260,6 @@ export const Select = forwardRef(
       validate,
       required,
       skip,
-      labelProps,
       defaultValue,
       searchable,
       creatable = false,
@@ -275,6 +276,7 @@ export const Select = forwardRef(
       triggerProps,
       triggerClassName,
       contentClassName,
+      contentProps,
       size,
       searchFilter,
       onSearch,
@@ -300,12 +302,18 @@ export const Select = forwardRef(
       showGroupActions = false,
       open: controlledOpen,
       align = "start",
+      invalid,
+      error,
+      onBlur,
       ...props
     }: SelectProps<T, A>,
     _ref: ForwardedRef<HTMLSelectElement>,
   ) => {
     const ref = _ref ?? useRef<HTMLSelectElement>();
     const triggerRef = useRef<HTMLDivElement>(null);
+    // The label points at the trigger button.
+    const ownTriggerId = useId();
+    const triggerId = triggerProps?.id ?? ownTriggerId;
     const [query, setQuery] = useState<string>(defaultSearchValue);
     const valueRef = useRef<any>();
     let initialValue = defaultValue?.value ?? defaultValue ?? externalValue?.value ?? externalValue;
@@ -791,6 +799,7 @@ export const Select = forwardRef(
                 [styles.isInline]: isInline,
                 [styles.isOpen]: isOpen,
                 [styles.isDisabled]: disabled,
+                [styles.isInvalid]: invalid || error,
                 [styles.sizeSmaller]: size === "smaller",
                 [styles.sizeSmall]: size === "small",
               },
@@ -807,13 +816,19 @@ export const Select = forwardRef(
             data-name={props?.name}
             data-value={value ?? ""}
             aria-readonly={readOnly || undefined}
+            aria-invalid={invalid || error || undefined}
+            onBlur={onBlur}
             {...triggerProps}
+            id={label ? triggerId : triggerProps?.id}
+            aria-describedby={
+              triggerProps?.["aria-describedby"] ?? (label && description ? `${triggerId}-description` : undefined)
+            }
           >
             <span className="flex flex-1 text-left gap-2 max-w-full overflow-hidden" data-testid="select-display-value">
               {renderSelected ? renderSelected?.(selectedOptions, props?.placeholder) : displayValue}
             </span>
             <CaretDownIcon
-              weight="bold"
+              weight={controlIconWeight(size)}
               className={cnm(
                 styles.selectCaret,
                 "shrink-0 text-neutral-content-subtler pointer-events-none transition-transform ease-out duration-150",
@@ -822,7 +837,12 @@ export const Select = forwardRef(
             />
           </button>
         </PopoverTrigger>
-        <PopoverContent align={align} data-testid="select-popup" className={cnm("min-w-full", contentClassName)}>
+        <PopoverContent
+          {...contentProps}
+          align={align}
+          data-testid="select-popup"
+          className={cnm("min-w-full", contentClassName)}
+        >
           {isLoading ? (
             <span className={styles.selectLoading} tabIndex={-1}>
               Loading...
@@ -919,7 +939,7 @@ export const Select = forwardRef(
                             itemCount={listItems.length}
                             height={listHeight}
                             width={listWidth}
-                            style={{ maxWidth: "100%" }}
+                            style={{ minWidth: "100%", maxWidth: "100%" }}
                             onItemsRendered={onItemsRendered}
                             ref={infiniteLoaderRef}
                             overscanCount={isLazyVirtualList ? 4 : 0}
@@ -944,7 +964,18 @@ export const Select = forwardRef(
                 </CommandGroup>
               </CommandList>
               {/* Outside CommandList so it stays pinned while the options scroll. */}
-              {footer && <div className="p-tight border-t border-neutral-border flex">{footer}</div>}
+              {footer && (
+                <div
+                  className="p-tight border-t border-neutral-border flex"
+                  // A dialog opened from the footer is portaled, but its key events still bubble here through
+                  // React: keep them from the option list, which would take Enter as picking an option.
+                  onKeyDown={(e) => {
+                    if (!e.currentTarget.contains(e.target as Node)) e.stopPropagation();
+                  }}
+                >
+                  {footer}
+                </div>
+              )}
             </Command>
           )}
         </PopoverContent>
@@ -995,9 +1026,9 @@ export const Select = forwardRef(
 
     if (label) {
       return (
-        <Label required={required} description={description} text={label} {...labelProps}>
+        <Field id={triggerId} label={label} description={description} required={required} wired>
           {combobox}
-        </Label>
+        </Field>
       );
     }
     return combobox;
@@ -1005,6 +1036,83 @@ export const Select = forwardRef(
 ) as (<T, A extends SelectOption<T>[]>(props: SelectProps<T, A>) => React.ReactElement | null) & {
   displayName?: string;
 };
+
+const toValueList = (value: unknown): unknown[] => {
+  if (!isDefined(value)) return [];
+  const list = Array.isArray(value) ? value : [value];
+  return list.map((item: any) => item?.value ?? item);
+};
+
+const sameValues = (left: unknown[], right: unknown[]) =>
+  left.length === right.length && left.every((item) => right.includes(item));
+
+/**
+ * Multiple select whose picks stay pending until Apply. It drives SelectBase only through its public props
+ * (open, value, onChange, footer), so SelectBase itself is unchanged.
+ */
+const SelectWithApply = forwardRef((props: SelectProps<unknown, any[]>, ref: ForwardedRef<HTMLSelectElement>) => {
+  const { value, defaultValue, onChange, onOpen, onClose, footer, dataTestid, ...rest } = props;
+  const isControlled = value !== undefined;
+  const [uncontrolledValue, setUncontrolledValue] = useState<unknown[]>(() => toValueList(defaultValue));
+  const committed = useMemo(
+    () => (isControlled ? toValueList(value) : uncontrolledValue),
+    [isControlled, value, uncontrolledValue],
+  );
+  const [isOpen, setIsOpen] = useState(false);
+  const [pending, setPending] = useState<unknown[]>(committed);
+  const hasChanges = !sameValues(pending, committed);
+
+  const apply = () => {
+    if (!isControlled) setUncontrolledValue(pending);
+    onChange?.(pending);
+    setIsOpen(false);
+    onClose?.();
+  };
+
+  return (
+    <SelectBase
+      {...rest}
+      ref={ref}
+      multiple
+      dataTestid={dataTestid}
+      value={isOpen ? pending : committed}
+      open={isOpen}
+      onOpen={() => {
+        setPending(committed);
+        setIsOpen(true);
+        onOpen?.();
+      }}
+      onClose={() => {
+        setPending(committed);
+        setIsOpen(false);
+        onClose?.();
+      }}
+      onChange={(next: unknown) => setPending(toValueList(next))}
+      footer={
+        <>
+          {footer}
+          <Button
+            type="button"
+            variant="primary"
+            look="filled"
+            size="small"
+            className={footer ? undefined : "flex-1"}
+            disabled={!hasChanges}
+            data-testid={dataTestid ? `${dataTestid}-apply` : "select-apply"}
+            onClick={apply}
+          >
+            Apply
+          </Button>
+        </>
+      }
+    />
+  );
+});
+
+export const Select = forwardRef(
+  ({ requireApply, ...props }: SelectProps<unknown, any[]>, ref: ForwardedRef<HTMLSelectElement>) =>
+    requireApply && props.multiple ? <SelectWithApply {...props} ref={ref} /> : <SelectBase {...props} ref={ref} />,
+) as typeof SelectBase;
 
 type GroupActionsProps = {
   groupItems: any[];
@@ -1046,10 +1154,10 @@ const GroupActions = ({ groupItems, valueRef, setValue, onChange }: GroupActions
 
   return (
     <div className={styles.groupActions}>
-      <Button type="button" look="string" size="smaller" onClick={handleSelectAll}>
+      <Button type="button" look="ghost" size="smaller" onClick={handleSelectAll}>
         All
       </Button>
-      <Button type="button" look="string" size="smaller" onClick={handleSelectNone}>
+      <Button type="button" look="ghost" size="smaller" onClick={handleSelectNone}>
         None
       </Button>
     </div>

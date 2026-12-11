@@ -10,8 +10,8 @@
 import type { ReactNode } from "react";
 import { useMemo } from "react";
 import { flexRender, getCoreRowModel, useReactTable, createColumnHelper } from "@tanstack/react-table";
-import { cnm, Tooltip, Userpic } from "@humansignal/ui";
-import { IconAnnotationGroundTruth, IconCheckAlt, IconCrossAlt, IconInfoOutline, IconSparks } from "@humansignal/icons";
+import { cnm, Tooltip, Avatar } from "@humansignal/ui";
+import { CheckIcon, IconAnnotationGroundTruth, IconInfoOutline, IconSparks, XIcon } from "@humansignal/icons";
 import { formatMetricType } from "./agreement-utils";
 import { DistributionRow } from "./distribution-row";
 import { GroundTruthRow, MajorityVoteRow } from "./ground-truth-row";
@@ -29,14 +29,6 @@ import type {
   SummaryPrediction,
 } from "./types";
 import type { ValueCount } from "./use-ground-truth";
-
-// ---------------------------------------------------------------------------
-// Review badge styling constants
-// ---------------------------------------------------------------------------
-
-const REVIEW_BADGE_SIZE = 10;
-const REVIEW_BADGE_BORDER_RADIUS = 2;
-const REVIEW_BADGE_OFFSET = "translate(2px, 2px)";
 
 // ---------------------------------------------------------------------------
 // Table row type (annotator rows only — special rows rendered manually)
@@ -232,7 +224,7 @@ export const AnnotatorsDimensionsTable = ({
                   <th
                     key={header.id}
                     className={cnm(
-                      "px-4 py-2.5 text-left whitespace-nowrap font-semibold text-label-small bg-neutral-surface border-b border-neutral-border relative",
+                      "px-base py-tight text-left whitespace-nowrap font-semibold text-label-small bg-neutral-surface border-b border-neutral-border relative",
                       i === 0 && "border-r sticky left-0 z-20",
                     )}
                     style={{ minWidth: header.getSize() }}
@@ -252,26 +244,13 @@ export const AnnotatorsDimensionsTable = ({
               const ann = annotationForRow?.[annotator.index];
               const lastReview = ann?.reviews?.at?.(-1) ?? null;
 
-              const reviewBadge = lastReview ? (
-                <div
-                  style={{
-                    width: REVIEW_BADGE_SIZE,
-                    height: REVIEW_BADGE_SIZE,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    borderRadius: REVIEW_BADGE_BORDER_RADIUS,
-                    color: "var(--color-neutral-background)",
-                    backgroundColor: lastReview.accepted
-                      ? "var(--color-accent-kale-base)"
-                      : "var(--color-accent-persimmon-base)",
-                    boxShadow: "0 0 0 2px var(--color-neutral-background)",
-                    transform: REVIEW_BADGE_OFFSET,
-                  }}
-                >
-                  {lastReview.accepted ? <IconCheckAlt /> : <IconCrossAlt />}
-                </div>
-              ) : null;
+              const reviewBadge = lastReview
+                ? {
+                    variant: lastReview.accepted ? ("kale" as const) : ("persimmon" as const),
+                    icon: lastReview.accepted ? <CheckIcon weight="bold" /> : <XIcon weight="bold" />,
+                    label: lastReview.accepted ? "Accepted review" : "Rejected review",
+                  }
+                : null;
 
               const isClickable = !!(ann?.id && onAnnotationClick);
 
@@ -280,7 +259,7 @@ export const AnnotatorsDimensionsTable = ({
                   {/* Annotator name cell — click navigates to the annotation */}
                   <td
                     className={cnm(
-                      "px-4 py-2.5 align-middle border-r border-neutral-border sticky left-0 z-10",
+                      "px-base py-tight align-middle border-r border-neutral-border sticky left-0 z-10",
                       isEvenRow ? "bg-neutral-surface" : "bg-neutral-background",
                       "group-hover:bg-neutral-surface-hover",
                       rowIndex < displayAnnotators.length - 1 && "border-b border-neutral-border-subtle",
@@ -290,13 +269,14 @@ export const AnnotatorsDimensionsTable = ({
                     onClick={isClickable ? () => onAnnotationClick(ann.id) : undefined}
                   >
                     <div className="flex gap-tight items-center">
-                      <Userpic
+                      <Avatar
+                        size="large"
                         user={annotator.user}
-                        badge={reviewBadge ? { bottomRight: reviewBadge } : undefined}
+                        badge={reviewBadge}
                         className={annotator.isPrediction ? "!bg-accent-plum-subtle text-accent-plum-bold" : undefined}
                       >
                         {annotator.isPrediction && <IconSparks size={18} />}
-                      </Userpic>
+                      </Avatar>
                       <span className="text-label-small font-medium flex-1 truncate">{annotator.displayName}</span>
                       {ann?.ground_truth && (
                         <Tooltip title="Ground Truth">
@@ -363,7 +343,7 @@ export const AnnotatorsDimensionsTable = ({
                     const chips = (
                       <ValueChips
                         value={value}
-                        className={conflictTooltip ? "flex flex-wrap gap-1 cursor-default" : undefined}
+                        className={conflictTooltip ? "flex flex-wrap gap-tighter cursor-default" : undefined}
                         conflictingLabels={conflictingLabels}
                         labelColors={dimensionLabelColors?.get(dim.name)}
                       />
@@ -373,7 +353,7 @@ export const AnnotatorsDimensionsTable = ({
                       <td
                         key={dim.dimensionId}
                         className={cnm(
-                          "px-4 py-2.5 align-middle text-label-small transition-colors",
+                          "px-base py-tight align-middle text-label-small transition-colors",
                           isEvenRow ? "bg-neutral-surface" : "bg-neutral-background",
                           "group-hover:bg-neutral-surface-hover",
                           rowIndex < displayAnnotators.length - 1 && "border-b border-neutral-border-subtle",
@@ -392,7 +372,7 @@ export const AnnotatorsDimensionsTable = ({
             {scoreMap && (
               <tr>
                 <td
-                  className="px-4 py-2.5 align-middle text-label-small font-semibold text-neutral-content bg-neutral-background border-t-2 border-r border-neutral-border-bold sticky left-0 z-10"
+                  className="px-base py-tight align-middle text-label-small font-semibold text-neutral-content bg-neutral-background border-t-2 border-r border-neutral-border-bold sticky left-0 z-10"
                   style={{ minWidth: getColSize("annotator") }}
                 >
                   {groundTruthStatus === "saved" ? (
@@ -424,7 +404,7 @@ export const AnnotatorsDimensionsTable = ({
                     return (
                       <td
                         key={dim.dimensionId}
-                        className="px-4 py-2.5 align-middle text-label-small bg-neutral-background border-t-2 border-neutral-border-bold text-neutral-content-subtler italic"
+                        className="px-base py-tight align-middle text-label-small bg-neutral-background border-t-2 border-neutral-border-bold text-neutral-content-subtler italic"
                         style={{ minWidth: getColSize(`dim-${dim.dimensionId}`) }}
                       >
                         —
@@ -450,7 +430,7 @@ export const AnnotatorsDimensionsTable = ({
                   return (
                     <td
                       key={dim.dimensionId}
-                      className="px-4 py-2.5 align-middle bg-neutral-background border-t-2 border-neutral-border-bold"
+                      className="px-base py-tight align-middle bg-neutral-background border-t-2 border-neutral-border-bold"
                       style={{ minWidth: getColSize(`dim-${dim.dimensionId}`) }}
                     >
                       <Tooltip title={cellTooltip}>

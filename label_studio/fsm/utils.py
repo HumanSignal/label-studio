@@ -471,6 +471,32 @@ def bulk_initialize_states(
     return len(records)
 
 
+def bulk_initialize_inferred_states(
+    entities: list, states: list, user=None, reason: str = '', context_data_fn: Optional[Callable] = None
+) -> int:
+    """
+    Insert initial state records for just-created entities whose states the caller has already
+    inferred (states[i] belongs to entities[i]), one bulk insert per distinct state.
+
+    Same guarantees as bulk_initialize_states. Entities whose state is None or has no
+    initialization transition get no record, as in get_or_initialize_state.
+
+    Returns:
+        Number of state records created
+    """
+    by_state = {}
+    for entity, state in zip(entities, states, strict=True):
+        if state is not None:
+            by_state.setdefault(state, []).append(entity)
+
+    created = 0
+    for state, group in by_state.items():
+        if get_initialization_transition_name(group[0]._meta.model_name, state) is None:
+            continue
+        created += bulk_initialize_states(group, state, user=user, reason=reason, context_data_fn=context_data_fn)
+    return created
+
+
 def _task_created_context_data(task) -> dict:
     return {
         'task_id': task.id,

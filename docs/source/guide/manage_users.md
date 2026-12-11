@@ -28,4 +28,6 @@ Label Studio Enterprise user management options include:
 
 * **SSO/SAML and SCIM Integration**: For enterprises using Single Sign-On (SSO) or System for Cross-domain Identity Management (SCIM), Label Studio Enterprise allows mapping groups to roles at both the organization and project levels. For more information, see [SSO and SAML setup](auth_setup) and [SCIM2 setup](scim_setup). 
 
+* **Act as a different role**: Owners, Administrators, and Managers can temporarily act as a lower role to check what that role sees, without changing anyone's actual role. For more information, see [Act as a different role](act_as_role).
+
 * **Customization and Programmability**: You can programmatically assign roles to users and manage user accounts through API endpoints, allowing for automation and integration with external systems. For more information, see our [API reference](/api/#tag/Users). 

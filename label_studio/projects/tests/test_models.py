@@ -1,9 +1,15 @@
 """Tests for projects.models (Project model and related logic)."""
 
+from datetime import timedelta
+from unittest import skipUnless
+
+from django.contrib.postgres.search import SearchQuery
+from django.db import connection
 from django.test import TestCase
+from django.utils import timezone
 from projects.models import Project
 from projects.tests.factories import ProjectFactory
-from tasks.models import Task
+from tasks.models import Prediction, Task
 from tasks.tests.factories import AnnotationFactory, TaskFactory
 from users.tests.factories import UserFactory
 
@@ -35,6 +41,23 @@ class TestUpdateTasksStatesStaleProjectInstance(TestCase):
 
         assert project.maximum_annotations == 2
         assert set(Task.objects.filter(project=project).values_list('overlap', flat=True)) == {2}
+
+    def test_update_tasks_states_returns_quietly_when_project_was_deleted(self):
+        project = ProjectFactory(maximum_annotations=3, overlap_cohort_percentage=100)
+        # In-memory instance, as unpickled by an RQ job that runs after the project was deleted.
+        stale_project = Project.objects.get(pk=project.pk)
+        project.delete()
+
+        with self.assertLogs('projects.models', level='INFO') as logs:
+            result = stale_project._update_tasks_states(
+                maximum_annotations_changed=True,
+                overlap_cohort_percentage_changed=False,
+                tasks_number_changed=True,
+            )
+
+        assert result is None
+        assert any('no longer exists' in message for message in logs.output)
+        assert not Project.objects.filter(pk=project.pk).exists()
 
     def test_rearrange_overlap_cohort_uses_db_maximum_annotations(self):
         project = ProjectFactory(
@@ -145,3 +168,81 @@ class TestProjectHasPermission(TestCase):
         user = UserFactory()
 
         assert project.has_permission(user) is True
+
+
+class TestDeletePredictionsBumpsTaskUpdatedAt(TestCase):
+    def test_delete_model_version_predictions_bumps_only_affected_tasks(self):
+        """FIT-3092: QuerySet.delete skips Prediction.delete(); incremental exports need updated_at to move."""
+        project = ProjectFactory()
+        affected = TaskFactory(project=project)
+        other_version = TaskFactory(project=project)
+        Prediction.objects.create(task=affected, project=project, result=[], model_version='v1')
+        Prediction.objects.create(task=other_version, project=project, result=[], model_version='v2')
+        stale = timezone.now() - timedelta(days=3)
+        Task.objects.filter(id__in=[affected.id, other_version.id]).update(updated_at=stale)
+
+        assert project.delete_predictions(model_version='v1') == {'deleted_predictions': 1}
+
+        affected.refresh_from_db()
+        other_version.refresh_from_db()
+        assert affected.updated_at > stale
+        assert other_version.updated_at == stale
+
+
+@skipUnless(connection.vendor == 'postgresql', 'search_vector is a tsvector only on PostgreSQL')
+class TestProjectSearchVector(TestCase):
+    """UTC-1785: a trigger keeps project.search_vector current (it used to be a generated column)"""
+
+    @staticmethod
+    def matches(project, word):
+        query = SearchQuery(f"'{word}':*", search_type='raw', config='simple')
+        return Project.objects.filter(pk=project.pk, search_vector=query).exists()
+
+    def test_computed_on_insert(self):
+        project = ProjectFactory(title='Quokka census', description='Counting marsupials')
+
+        assert self.matches(project, 'quokka')
+        assert self.matches(project, 'marsupi')
+        assert self.matches(project, str(project.id))
+
+    def test_new_instance_holds_the_stored_value(self):
+        """INSERT ... RETURNING reads the trigger's value back, as Django did for the GeneratedField"""
+        project = ProjectFactory(title='Quokka census')
+
+        assert project.search_vector
+        assert project.search_vector == Project.objects.values_list('search_vector', flat=True).get(pk=project.pk)
+
+    def test_recomputed_when_title_or_description_changes(self):
+        project = ProjectFactory(title='Quokka census', description='Counting marsupials')
+
+        project.title = 'Wombat census'
+        project.save()
+        assert self.matches(project, 'wombat')
+        assert not self.matches(project, 'quokka')
+
+        Project.objects.filter(pk=project.pk).update(description='Echidna spines')
+        assert self.matches(project, 'echidna')
+        assert not self.matches(project, 'marsupi')
+
+    def test_kept_when_other_fields_change(self):
+        project = ProjectFactory(title='Quokka census')
+
+        Project.objects.filter(pk=project.pk).update(maximum_annotations=3)
+
+        assert self.matches(project, 'quokka')
+
+    def test_direct_writes_are_overwritten(self):
+        project = ProjectFactory(title='Quokka census')
+
+        Project.objects.filter(pk=project.pk).update(search_vector="'unrelated':1")
+
+        assert self.matches(project, 'quokka')
+        assert not self.matches(project, 'unrelated')
+
+    def test_100_character_title_is_stored_and_searchable(self):
+        title = 'platypus ' + 'x' * 91
+        project = ProjectFactory(title=title)
+
+        project.refresh_from_db()
+        assert project.title == title
+        assert self.matches(project, 'platypus')

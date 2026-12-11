@@ -299,6 +299,35 @@ describe("AppStore", () => {
     });
   });
 
+  describe("region:delete-all hotkey", () => {
+    it("confirmDeleteAllRegions asks in the editor confirm dialog and deletes only when confirmed", async () => {
+      const { registerConfirmModalDispatch } = await import("../../components/Infomodal/infomodal-dispatch");
+      const confirms = [];
+      registerConfirmModalDispatch((payload) => payload && confirms.push(payload));
+      const confirmSpy = spyOn(window, "confirm");
+      try {
+        const store = createStore();
+        store.initializeStore({});
+        const annotation = store.annotationStore.addAnnotation({ userGenerate: true });
+        store.annotationStore.selectAnnotation(annotation.id);
+        const deleteAll = spyOn(store.annotationStore.selected, "deleteAllRegions").mockImplementation(() => {});
+
+        store.confirmDeleteAllRegions();
+
+        expect(confirmSpy).not.toHaveBeenCalled();
+        expect(confirms).toHaveLength(1);
+        expect(confirms[0]).toMatchObject({ title: "Delete all regions", content: "Delete all?", okText: "Delete" });
+        expect(deleteAll).not.toHaveBeenCalled();
+
+        confirms[0].onOk();
+        expect(deleteAll).toHaveBeenCalledTimes(1);
+      } finally {
+        registerConfirmModalDispatch(null);
+        confirmSpy.mockRestore();
+      }
+    });
+  });
+
   describe("toggle state", () => {
     it("toggleSettings flips showingSettings", () => {
       const store = createStore();
@@ -350,6 +379,34 @@ describe("AppStore", () => {
       ]);
       expect(store.taskHistory.length).toBe(2);
       expect(store.taskHistory[0].taskId).toBe(10);
+    });
+
+    it("moveTaskToHistoryEnd makes an existing entry the newest, keeping its annotation id", () => {
+      const store = createStore();
+      store.initializeStore({});
+      store.setTaskHistory([
+        { taskId: 3, annotationId: null },
+        { taskId: 76, annotationId: "a76" },
+        { taskId: 38, annotationId: null },
+      ]);
+      store.moveTaskToHistoryEnd(76);
+      expect(store.taskHistory.map((h) => [h.taskId, h.annotationId])).toEqual([
+        [3, null],
+        [38, null],
+        [76, "a76"],
+      ]);
+
+      // FIT-3847: on the task next_task just served, ">" must not jump to older history entries
+      store.assignTask({ id: 76, data: "{}" });
+      expect(store.canGoNextTask).toBe(false);
+      expect(store.canGoPrevTask).toBe(true);
+    });
+
+    it("moveTaskToHistoryEnd appends a task that is not in history", () => {
+      const store = createStore();
+      store.setTaskHistory([{ taskId: 1, annotationId: null }]);
+      store.moveTaskToHistoryEnd(2);
+      expect(store.taskHistory.map((h) => h.taskId)).toEqual([1, 2]);
     });
 
     it("incrementQueuePosition clamps between 1 and queueTotal", () => {
@@ -938,6 +995,74 @@ describe("AppStore", () => {
         expect.anything(),
         expect.anything(),
       );
+    });
+  });
+
+  describe("own annotation in review (review:deny-own)", () => {
+    const ownAnnotationStore = (interfaces, extra = {}) => {
+      const store = createStore({ interfaces, user: { id: 7 }, users: [{ id: 7 }, { id: 8 }], ...extra });
+      store.initializeStore({
+        annotations: [
+          { id: 1, pk: 1, result: [], user: 7 },
+          { id: 2, pk: 2, result: [], user: 8 },
+        ],
+      });
+      return store;
+    };
+    const select = (store, pk) => {
+      const all = store.annotationStore.annotations;
+      store.annotationStore.selectAnnotation(all.find((a) => String(a.pk) === String(pk)).id);
+    };
+
+    it("acceptAnnotation and rejectAnnotation do nothing on the reviewer's own annotation", async () => {
+      const store = ownAnnotationStore(["basic", "review", "review:deny-own"]);
+      select(store, 1);
+
+      expect(store.annotationStore.selected.isOwnReviewBlocked).toBe(true);
+      store.acceptAnnotation();
+      store.rejectAnnotation({});
+      await new Promise((r) => setTimeout(r, 0));
+
+      expect(mockInvoke).not.toHaveBeenCalledWith("acceptAnnotation", expect.anything(), expect.anything());
+      expect(mockInvoke).not.toHaveBeenCalledWith("rejectAnnotation", expect.anything(), expect.anything());
+    });
+
+    it("submit and reject hotkeys do nothing on the reviewer's own annotation", async () => {
+      const events = [];
+      const originalDispatch = window.dispatchEvent.bind(window);
+      window.dispatchEvent = (event) => {
+        events.push(event);
+        return originalDispatch(event);
+      };
+      try {
+        const store = ownAnnotationStore(["basic", "review", "review:deny-own"], {
+          customButtons: { reject: [{ name: "remove", title: "Remove", menu: false }] },
+        });
+        select(store, 1);
+
+        store.handleSubmitHotkey();
+        store.handleSkipHotkey();
+        await new Promise((r) => setTimeout(r, 0));
+
+        expect(events.some((event) => event.type === "lsf:reject-with-action")).toBe(false);
+        expect(mockInvoke).not.toHaveBeenCalledWith("acceptAnnotation", expect.anything(), expect.anything());
+
+        select(store, 2);
+        store.handleSkipHotkey();
+        expect(events.find((event) => event.type === "lsf:reject-with-action")?.detail?.name).toBe("remove");
+      } finally {
+        window.dispatchEvent = originalDispatch;
+      }
+    });
+
+    it("does not block another user's annotation, or own annotations without review:deny-own", () => {
+      const store = ownAnnotationStore(["basic", "review", "review:deny-own"]);
+      select(store, 2);
+      expect(store.annotationStore.selected.isOwnReviewBlocked).toBe(false);
+
+      const managerStore = ownAnnotationStore(["basic", "review"]);
+      select(managerStore, 1);
+      expect(managerStore.annotationStore.selected.isOwnReviewBlocked).toBe(false);
     });
   });
 

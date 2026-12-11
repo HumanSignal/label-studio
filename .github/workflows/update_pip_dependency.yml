@@ -11,10 +11,8 @@ concurrency:
 jobs:
   open:
     name: Sync PR
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -29,7 +27,7 @@ jobs:
           git config --global user.email 'robot-ci-heartex@users.noreply.github.com'
 
       - name: "Set up uv"
-        uses: astral-sh/setup-uv@v10.3.2
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: '3.14'
           enable-cache: true
@@ -55,7 +53,7 @@ jobs:
           git push origin HEAD:refs/heads/${branch}
 
       - name: Create PR to 'develop'
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         id: create-pr
         with:
           github-token: ${{ secrets.GIT_PAT }}

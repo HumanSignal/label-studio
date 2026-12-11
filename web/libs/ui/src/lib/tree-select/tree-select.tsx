@@ -183,7 +183,7 @@ function TreeSelectBranch({
           <Button
             type="button"
             variant="neutral"
-            look="string"
+            look="ghost"
             size="smaller"
             align="center"
             className={cn(
@@ -198,7 +198,7 @@ function TreeSelectBranch({
             tabIndex={accessible ? -1 : undefined}
           >
             {loading ? (
-              <Spinner size={12} />
+              <Spinner size="small" />
             ) : (
               <IconChevronRight
                 className={`size-3.5 shrink-0 text-neutral-content-subtle transition-transform duration-200 ${expanded ? "rotate-90" : ""}`}
@@ -222,7 +222,7 @@ function TreeSelectBranch({
             type="button"
             data-testid="taxonomy-tree-row-label"
             variant="neutral"
-            look="string"
+            look="ghost"
             size="small"
             align="left"
             className={cn(

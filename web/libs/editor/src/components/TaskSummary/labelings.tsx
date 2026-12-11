@@ -124,7 +124,7 @@ export const renderers: Record<string, RendererType> = {
 
     // biome-ignore lint/suspicious/noArrayIndexKey: this piece won't be rerendered with updated data anyway and texts can be huge
     return (
-      <div className="text-sm text-ellipsis line-clamp-6 space-y-1">
+      <div className="text-sm text-ellipsis line-clamp-6 space-y-tighter">
         {texts.map((text, i) => (
           <p key={i} className="break-words">
             {text}
@@ -139,7 +139,7 @@ export const renderers: Record<string, RendererType> = {
     const value: Record<string, number[]> = resultValue(results[0]);
 
     return (
-      <div className="space-y-1.5">
+      <div className="space-y-tight">
         {Object.entries(value).map(([bucket, items]) => {
           return (
             <div key={bucket} className="text-sm">

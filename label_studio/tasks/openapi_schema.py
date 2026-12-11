@@ -86,6 +86,8 @@ annotation_response_example = {
     'created_at': '2024-06-18T23:45:46.048490Z',
     'updated_at': '2024-06-18T23:45:46.048538Z',
     'lead_time': 10,
+    # A partial annotation; null for a full one
+    'asked_dimensions': ['bboxes'],
 }
 
 prediction_response_example = {

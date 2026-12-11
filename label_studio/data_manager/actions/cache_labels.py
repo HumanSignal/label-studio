@@ -7,7 +7,8 @@ from core.permissions import AllPermissions
 from core.redis import start_job_async_or_sync
 from core.utils.iterators import iterate_queryset
 from data_manager.actions import DataManagerAction
-from django.db.models import QuerySet
+from django.db.models import F, QuerySet
+from django.db.models.functions import Greatest, Now
 from label_studio_sdk.label_interface import LabelInterface
 from tasks.models import Annotation, Prediction, Task
 
@@ -56,7 +57,10 @@ def cache_labels_job(project, task_ids, **kwargs):
         for source_obj in iterate_queryset(sources, chunk_size=CACHE_LABELS_SOURCE_CHUNK_SIZE):
             labels_by_task[source_obj.task_id].extend(extract_labels(source_obj, control_tag, label_interface_tags))
 
+        # Never move updated_at backwards past a concurrent write that committed in the meantime
+        updated_at = Greatest(F('updated_at'), Now())
         for task in tasks:
+            task.updated_at = updated_at
             task_labels = labels_by_task.get(task.id, [])
             # cache labels in separate data column
             # with counters
@@ -68,7 +72,7 @@ def cache_labels_job(project, task_ids, **kwargs):
             else:
                 task.data[column_name] = ', '.join(sorted(list(set(task_labels))))
 
-        Task.objects.bulk_update(tasks, fields=['data'], batch_size=CACHE_LABELS_BATCH_SIZE)
+        Task.objects.bulk_update(tasks, fields=['data', 'updated_at'], batch_size=CACHE_LABELS_BATCH_SIZE)
 
     if task_ids:
         project.summary.update_data_columns([Task.objects.get(id=task_ids[0])])

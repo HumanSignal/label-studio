@@ -1,7 +1,6 @@
 import { Button } from "@humansignal/ui";
 import { FF_DEV_1752, FF_DEV_2186, FF_FIT_1304_STRICT_OVERLAP, isFF } from "../utils/feature-flags";
 import { isDefined } from "../utils/utils";
-import { Modal } from "../components/Common/Modal/Modal";
 import { CommentsSdk } from "./comments-sdk";
 import { errorHandlerAllowSpecialErrors } from "./special-errors";
 import { redistributedAnnotationDetail } from "./operation-error-toast";
@@ -219,16 +218,21 @@ export class LSFWrapper {
       });
     }
 
-    const queueTotal = dm.store.project.reviewer_queue_total || dm.store.project.queue_total;
-    const queueDone = dm.store.project.queue_done;
-    const queueLeft = dm.store.project.queue_left;
-    const queuePosition = queueDone ? queueDone + 1 : queueLeft ? queueTotal - queueLeft + 1 : 1;
+    // The label stream counts the labeling queue for every role (FIT-3847): reviewer_queue_total
+    // and queue_left (reviewer_queue_left in LSE) describe the review queue, so neither is used here.
+    const queueTotal = dm.store.project.queue_total ?? 0;
+    const queueDone = dm.store.project.queue_done ?? 0;
+    const queuePosition = queueTotal > 0 ? Math.min(queueDone + 1, queueTotal) : queueDone + 1;
     const commentClassificationConfig = dm.store.project.comment_classification_config;
 
     const lsfProperties = {
       user: options.user,
       config: this.lsfConfig,
       task: taskToLSFormat(this.task),
+      // Review already passes this (ReviewPage). Without it the editor never
+      // sets store.project, and the task model drops task.project, so Chat
+      // cannot tell the completions API which project the annotator is in.
+      ...(this.project?.id != null ? { project: { id: this.project.id } } : {}),
       description: this.instruction,
       interfaces,
       users: dm.store.users.map((u) => u.toJSON()),
@@ -307,9 +311,9 @@ export class LSFWrapper {
       const body = `Task #${taskID}${commentId ? ` with comment #${commentId}` : ""} was not found!`;
 
       if (noData) {
-        Modal.modal({
+        this.datamanager.store.showNotice({
           title: "Can't find task",
-          body,
+          children: body,
         });
         return false;
       }
@@ -352,14 +356,21 @@ export class LSFWrapper {
         return nextTask;
       });
 
+      if (!newTask) return;
+
+      // next_task served this task: make it the newest history entry, so "next" cannot jump
+      // from it to older entries left over from previous sessions (FIT-3847).
+      if (!isDefined(taskID)) this.lsf.moveTaskToHistoryEnd?.(newTask.id);
+
       // Add new data from received task
-      if (newTask) await this.selectTask(newTask, annotationID, fromHistory);
+      await this.selectTask(newTask, annotationID, fromHistory);
     };
 
     if (this.lsf?.commentStore?.hasUnsaved) {
-      Modal.confirm({
+      this.datamanager.store.showConfirm({
         title: "You have unsaved changes",
-        body: "There are comments which are not persisted. Please submit the annotation. Continuing will discard these comments.",
+        children:
+          "There are comments which are not persisted. Please submit the annotation. Continuing will discard these comments.",
         onOk() {
           nextAction();
         },
@@ -421,21 +432,6 @@ export class LSFWrapper {
       // Pure data preparation (no MobX mutations)
       const lsfTask = taskToLSFormat(task);
       const isRejectedQueue = isDefined(task.default_selected_annotation);
-      const taskList = this.datamanager.store.taskStore.list;
-      const taskHistory = taskList
-        .map((task) => this.taskHistory.find((item) => item.taskId === task.id))
-        .filter(Boolean);
-
-      const extracted = taskHistory.find((item) => item.taskId === task.id);
-
-      if (!fromHistory && extracted) {
-        taskHistory.splice(taskHistory.indexOf(extracted), 1);
-        taskHistory.push(extracted);
-      }
-
-      if (!extracted) {
-        taskHistory.push({ taskId: task.id, annotationId: null });
-      }
 
       if (isRejectedQueue && !annotationID) {
         annotationID = task.default_selected_annotation;
@@ -516,7 +512,7 @@ export class LSFWrapper {
               this.datamanager.invoke("toast:dismiss", { id: OVERLAP_TOAST_ID });
               this.handleOverlapNextTask();
             }}
-            className="ml-4"
+            className="ml-base"
             size="small"
             look="outlined"
           >
@@ -811,10 +807,14 @@ export class LSFWrapper {
     }
   };
 
-  /** @private */
-  showOperationToast(status, successMessage, errorAction, result) {
+  /**
+   * @private
+   * `isWork` marks the success toast of work the user submits (annotation saved or updated, task skipped), so the host
+   * can add to it, e.g. a note that the work was made while the user acts as another role.
+   */
+  showOperationToast(status, successMessage, errorAction, result, isWork = false) {
     if (status === 200 || status === 201) {
-      this.datamanager.invoke("toast", { message: successMessage, type: "info" });
+      this.datamanager.invoke("toast", { message: successMessage, type: "info", isWork });
     } else if (status !== undefined) {
       // Skip toast for errors that are handled by global modal handlers via display_context
       // These errors bubble up to ApiProvider which shows appropriate modals
@@ -822,7 +822,8 @@ export class LSFWrapper {
       const displayReason = result?.response?.display_context?.reason;
       const isPausedError = displayReason === "PAUSED";
       const isOverlapError = isFF(FF_FIT_1304_STRICT_OVERLAP) && displayReason === "OVERLAP_REACHED";
-      if (isPausedError || isOverlapError) {
+      const isProjectDoneError = displayReason === "PROJECT_DONE";
+      if (isPausedError || isOverlapError || isProjectDoneError) {
         // Also update local state for overlap reached (only when feature flag is enabled)
         if (isOverlapError) {
           this.overlapReached = true;
@@ -895,7 +896,7 @@ export class LSFWrapper {
     );
     const status = result?.$meta?.status;
 
-    this.showOperationToast(status, "Annotation saved successfully", "Annotation is not saved", result);
+    this.showOperationToast(status, "Annotation saved successfully", "Annotation is not saved", result, true);
 
     // FIT-720: Invalidate caches after successful submit
     if (status < 400) {
@@ -933,7 +934,7 @@ export class LSFWrapper {
     });
     const status = result?.$meta?.status;
 
-    this.showOperationToast(status, "Annotation updated successfully", "Annotation is not updated", result);
+    this.showOperationToast(status, "Annotation updated successfully", "Annotation is not updated", result, true);
 
     this.datamanager.invoke("updateAnnotation", ls, annotation, result);
 
@@ -1175,7 +1176,7 @@ export class LSFWrapper {
     );
     const status = result?.$meta?.status;
 
-    this.showOperationToast(status, "Task skipped successfully", "Task is not skipped", result);
+    this.showOperationToast(status, "Task skipped successfully", "Task is not skipped", result, true);
   };
 
   onUnskipTask = async () => {
