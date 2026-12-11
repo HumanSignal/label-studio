@@ -1128,6 +1128,10 @@ class BaseTaskSerializerBulk(serializers.ListSerializer):
         pass
 
     @staticmethod
+    def on_bulk_annotations_created(db_annotations, user=None):
+        pass
+
+    @staticmethod
     def post_process_tasks(user, db_tasks):
         pass
 

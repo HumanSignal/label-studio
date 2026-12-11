@@ -728,6 +728,7 @@ class ImportStorage(Storage):
         validation_errors = []
 
         tasks_for_webhook = []
+        bulk_created_task_ids = []
         bulk_tasks = connection.features.can_return_rows_from_bulk_insert and flag_set(
             FF_IMPORT_BULK_TASK_STATES, organization=self.project.organization
         )
@@ -754,7 +755,9 @@ class ImportStorage(Storage):
             created = self.add_tasks_bulk(self.project, self, pending_bulk, link_class)
             pending_bulk.clear()
             tasks_created += len(created)
-            tasks_for_webhook.extend(task.id for task in created)
+            created_ids = [task.id for task in created]
+            bulk_created_task_ids.extend(created_ids)
+            tasks_for_webhook.extend(created_ids)
             emit_webhooks_if_full()
 
         for keys_batch in _batched(self.iter_keys(), settings.STORAGE_EXISTED_COUNT_BATCH_SIZE):
@@ -864,7 +867,9 @@ class ImportStorage(Storage):
         if bulk_state_task_ids:
             # Bulk-created states skip the per-task post-transition hooks, so run the bulk-import task
             # post-processing once, as a serializer import does (e.g. LSE review limit recalculation).
-            load_func(settings.TASK_SERIALIZER_BULK).post_process_tasks(self.project.id, list(bulk_state_task_ids))
+            # Pass only ids from add_tasks_bulk (which bypassed Task.save / post_save) so tasks saved
+            # individually via add_task (e.g. tasks carrying predictions) do not emit TASKS_CREATED twice.
+            load_func(settings.TASK_SERIALIZER_BULK).post_process_tasks(self.project.id, bulk_created_task_ids)
             load_func(settings.TASK_SERIALIZER_BULK).post_process_storage_sync(self.project.id)
 
         self.project.update_tasks_states(

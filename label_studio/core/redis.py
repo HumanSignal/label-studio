@@ -142,7 +142,30 @@ def _capture_context() -> dict:
         if key not in ['user', 'request'] and _is_serializable(value):
             context_data[key] = value
 
+    context_data.update(_run_job_context_capture_hooks())
+
     return context_data
+
+
+def _run_job_context_capture_hooks() -> dict:
+    """Collect extra job context from ``settings.JOB_CONTEXT_CAPTURE_HOOKS``.
+
+    Each hook is a dotted path to a no-argument callable returning a dict of serializable values (or None).
+    Its keys land in the job meta like the rest of the captured context and are restored into
+    ``CurrentContext`` by the worker, so state that lives outside ``CurrentContext`` (e.g. a ContextVar)
+    can follow the job across the queue hop. A failing hook is logged and skipped.
+    """
+    extra = {}
+    for hook_path in getattr(settings, 'JOB_CONTEXT_CAPTURE_HOOKS', None) or ():
+        try:
+            values = import_string(hook_path)()
+        except Exception:
+            logger.warning('Job context capture hook %s failed', hook_path, exc_info=True)
+            continue
+        for key, value in (values or {}).items():
+            if _is_serializable(value):
+                extra[key] = value
+    return extra
 
 
 def _canonical_job_func(job) -> str:
