@@ -1231,8 +1231,10 @@ class AnnotationsListAPI(GetParentObjectMixin, generics.ListCreateAPIView):
         annotation = ser.save(**extra_args)
 
         logger.debug(f'Save activity for user={self.request.user.id}')
+        # Only this column: a full-row save on every annotation contended with the row locks that concurrent
+        # annotation inserts take on the user through their foreign key (UTC-1813)
         self.request.user.activity_at = timezone.now()
-        self.request.user.save()
+        self.request.user.save(update_fields=['activity_at'])
 
         # Release task if it has been taken at work (it should be taken by the same user, or it makes sentry error
         logger.debug(f'User={user.id} releases task={task}')
