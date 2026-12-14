@@ -15,9 +15,19 @@ type ImageBox = { left: number; top: number; width: number; height: number };
  * The picture users see is the Konva image node on the stage (the <img> element is hidden), so measure that.
  */
 const withImageBox = (fn: (box: ImageBox) => void) => {
+  const getImage = (win: Window) =>
+    (win as any).Htx.annotationStore.selected.objects.find((o: any) => o.type === "image");
+
   ImageView.waitForImage();
+  // The toolbar appears once the image has loaded and narrows the viewer, which moves a centered or right-aligned
+  // image. Wait for it, and for the image to pick up the new viewer width, before measuring.
+  ImageView.toolBar.should("be.visible");
+  cy.window().should((win) => {
+    const image = getImage(win);
+    expect(image.containerWidth, "viewer width").to.equal(image.containerRef.offsetWidth);
+  });
   cy.window().then((win) => {
-    const image = (win as any).Htx.annotationStore.selected.objects.find((o: any) => o.type === "image");
+    const image = getImage(win);
     const stage = image.stageRef;
     // relative to the stage container, which is the drawing area
     const { x, y, width, height } = stage.find("Image")[0].getClientRect();
