@@ -255,33 +255,53 @@ def _run_job_enqueued_hook(job) -> None:
 
 
 def redis_get(key):
-    if not redis_healthcheck():
+    if not _redis:
         return
-    return _redis.get(key)
+    try:
+        return _redis.get(key)
+    except redis.exceptions.RedisError as exc:
+        logger.error(f'Redis get failed: {exc}', exc_info=True)
+        return
 
 
 def redis_hget(key1, key2):
-    if not redis_healthcheck():
+    if not _redis:
         return
-    return _redis.hget(key1, key2)
+    try:
+        return _redis.hget(key1, key2)
+    except redis.exceptions.RedisError as exc:
+        logger.error(f'Redis hget failed: {exc}', exc_info=True)
+        return
 
 
 def redis_set(key, value, ttl=None):
-    if not redis_healthcheck():
+    if not _redis:
         return
-    return _redis.set(key, value, ex=ttl)
+    try:
+        return _redis.set(key, value, ex=ttl)
+    except redis.exceptions.RedisError as exc:
+        logger.error(f'Redis set failed: {exc}', exc_info=True)
+        return
 
 
 def redis_hset(key1, key2, value):
-    if not redis_healthcheck():
+    if not _redis:
         return
-    return _redis.hset(key1, key2, value)
+    try:
+        return _redis.hset(key1, key2, value)
+    except redis.exceptions.RedisError as exc:
+        logger.error(f'Redis hset failed: {exc}', exc_info=True)
+        return
 
 
 def redis_delete(key):
-    if not redis_healthcheck():
+    if not _redis:
         return
-    return _redis.delete(key)
+    try:
+        return _redis.delete(key)
+    except redis.exceptions.RedisError as exc:
+        logger.error(f'Redis delete failed: {exc}', exc_info=True)
+        return
 
 
 # Keyword arguments reserved by rq.Queue.enqueue; never meant for the job function itself.

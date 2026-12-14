@@ -3,9 +3,11 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
+import redis
 from core.current_request import CurrentContext
 from django.test import override_settings
 
+from label_studio.core import redis as core_redis
 from label_studio.core.redis import (
     _capture_context,
     delete_job_by_id,
@@ -572,3 +574,35 @@ def test_capture_context_merges_configured_hooks_and_skips_failures():
 
     assert context == {'carried': {'chain': [3, 4]}}
     assert plain == {}
+
+
+@pytest.mark.parametrize('allow_sync', [True, False])
+@override_settings(REDIS_ENABLED=True, RQ_FAILED_JOB_TTL=60)
+def test_job_routing_rechecks_redis_after_successful_ping(allow_sync):
+    """An outage immediately after a healthy ping must run the job once or skip it when sync is disabled."""
+    client = redis.Redis()
+    job = MagicMock(__name__='test_job', return_value='done')
+    with (
+        patch.object(core_redis, '_redis', client),
+        patch.object(client, 'ping', side_effect=[True, redis.exceptions.ConnectionError('down')]),
+        patch.object(core_redis.django_rq, 'get_queue') as get_queue,
+    ):
+        assert core_redis.redis_connected()
+        result = start_job_async_or_sync(job, 42, allow_sync=allow_sync)
+
+    get_queue.assert_not_called()
+    if allow_sync:
+        job.assert_called_once_with(42)
+        assert result == 'done'
+    else:
+        job.assert_not_called()
+        assert result is None
+
+
+def test_redis_get_skips_preflight_ping_and_handles_outage():
+    """GET needs one round trip and treats a lost connection as a cache miss."""
+    with patch.object(core_redis, '_redis') as client:
+        client.get.side_effect = [b'value', redis.exceptions.ConnectionError('down')]
+        assert core_redis.redis_get('key') == b'value'
+        assert core_redis.redis_get('key') is None
+        client.ping.assert_not_called()
