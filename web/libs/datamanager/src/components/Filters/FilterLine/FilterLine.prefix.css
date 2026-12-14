@@ -145,8 +145,4 @@
     display: flex;
     align-items: center;
   }
-
-  .datepicker {
-    width: 100%;
-  }
 }

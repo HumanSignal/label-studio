@@ -144,3 +144,18 @@ describe("DataTable header sorting cycle", () => {
     expect(screen.getByTestId("sort-state").textContent).toBe("none");
   });
 });
+
+describe("DataTable plain cells", () => {
+  it("puts the text of a column without a cell in an element, so the cell can truncate it", () => {
+    const columns: ExtendedDataTableColumnDef<Row>[] = [
+      { accessorKey: "name", header: "Name" },
+      { accessorKey: "total", header: "Total" },
+    ];
+    render(<DataTable data={ROWS} columns={columns} />);
+
+    const name = screen.getByText("Wren");
+    expect(name.tagName).toBe("SPAN");
+    expect(name.getAttribute("title")).toBe("Wren");
+    expect(screen.getByText("1200").tagName).toBe("SPAN");
+  });
+});

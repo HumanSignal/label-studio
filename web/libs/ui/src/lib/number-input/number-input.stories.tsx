@@ -44,6 +44,18 @@ export const Sizes: Story = {
   ),
 };
 
+/** The three widths of a number in a form field: narrow for a few characters, the standard one, and wide. */
+export const Widths: Story = {
+  render: () => (
+    <div className="flex flex-col gap-base">
+      <NumberInput label="Narrow" narrow defaultValue={0.5} min={0} max={1} step={0.1} stepper="compact" />
+      <NumberInput label="Narrow, small" narrow size="small" defaultValue={0.333} min={0} max={1} stepper="compact" />
+      <NumberInput label="Standard" defaultValue={10} min={0} />
+      <NumberInput label="Wide" wide placeholder="No limit" min={0} />
+    </div>
+  ),
+};
+
 export const States: Story = {
   render: () => (
     <div className="flex flex-col gap-base" style={{ width: 260 }}>

@@ -664,7 +664,11 @@ def async_convert(converted_format_id, export_type, project, hostname, download_
         export_type, download_resources=download_resources, hostname=hostname, user=user
     )
     if converted_file is None:
-        raise ValidationError('No converted file found, probably there are no annotations in the export snapshot')
+        # The converter wrote nothing: usually the format doesn't apply to the regions this config produces
+        raise ValidationError(
+            f"{export_type} conversion produced no output for this project's labeling configuration "
+            'and the annotations in the export snapshot'
+        )
     md5 = Export.eval_md5(converted_file)
     ext = converted_file.name.split('.')[-1]
 

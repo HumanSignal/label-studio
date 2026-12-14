@@ -83,6 +83,55 @@ describe("Tooltip", () => {
     });
   });
 
+  // FIT-3840: the viewport clamp re-ran on its own correction. Whenever the box does not land exactly inside the
+  // viewport after one shift (wider than the viewport, or a zoomed frame that snaps it to whole pixels), it fed back
+  // until React aborted with "Maximum update depth exceeded" (#185).
+  describe("viewport clamp convergence", () => {
+    let clientWidth: PropertyDescriptor | undefined;
+    let rectSpy: ReturnType<typeof spyOn> | undefined;
+
+    const mountTooltip = (measure: (styleLeft: number) => DOMRect) => {
+      rectSpy = spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+        if (this.dataset.testid === "tooltip") return measure(Number.parseFloat(this.style.left) || 0);
+        return rect(VIEWPORT_WIDTH - 16, 400, 16, 16);
+      });
+      render(
+        <Tooltip title="Settings">
+          <button type="button" aria-label="Settings" />
+        </Tooltip>,
+      );
+      fireEvent.mouseEnter(screen.getByRole("button", { name: "Settings" }));
+      return screen.findByTestId("tooltip");
+    };
+
+    beforeEach(() => {
+      clientWidth = Object.getOwnPropertyDescriptor(document.documentElement, "clientWidth");
+      Object.defineProperty(document.documentElement, "clientWidth", { configurable: true, value: VIEWPORT_WIDTH });
+    });
+
+    afterEach(() => {
+      rectSpy?.mockRestore();
+      if (clientWidth) Object.defineProperty(document.documentElement, "clientWidth", clientWidth);
+      else delete (document.documentElement as { clientWidth?: number }).clientWidth;
+    });
+
+    it("settles when layout snaps the box to whole pixels and a sub-pixel overflow remains", async () => {
+      // Zoomed frames lay out in snapped units: a 0.001px shift of `left` does not move the measured box, so the
+      // same sub-pixel overflow is measured again after every correction.
+      const tooltip = await mountTooltip((left) => rect(Math.round(left) + 0.001, 0, TOOLTIP_WIDTH, TOOLTIP_HEIGHT));
+      await waitFor(() => expect(tooltip.style.left).not.toBe(""));
+      await waitFor(() => expect(tooltip.getBoundingClientRect().right).toBeLessThan(VIEWPORT_WIDTH + 1));
+      expect(screen.getByTestId("tooltip-body").textContent).toBe("Settings");
+    });
+
+    it("keeps the start of a tooltip wider than the viewport visible instead of oscillating", async () => {
+      const wide = VIEWPORT_WIDTH + 100;
+      const tooltip = await mountTooltip((left) => rect(left, 0, wide, TOOLTIP_HEIGHT));
+      await waitFor(() => expect(tooltip.style.left).not.toBe(""));
+      await waitFor(() => expect(tooltip.getBoundingClientRect().left).toBe(0));
+    });
+  });
+
   describe("alignment flipping", () => {
     let alignElementsSpy: ReturnType<typeof spyOn> | undefined;
     let aroundTransitionSpy: ReturnType<typeof spyOn> | undefined;

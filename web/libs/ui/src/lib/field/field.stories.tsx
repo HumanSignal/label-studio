@@ -64,6 +64,11 @@ export const Horizontal: Story = {
   ),
 };
 
+/** A short label and a small control side by side, as wide as they are: a toolbar popover. */
+export const Inline: Story = {
+  render: () => <NumberInput layout="inline" label="Columns" size="small" min={1} max={10} defaultValue={4} />,
+};
+
 export const WithAction: Story = {
   render: () => (
     <Field label="Secret key" action={<a href="#rotate">Rotate</a>}>

@@ -82,4 +82,13 @@ describe("Field", () => {
     );
     expect(container.firstElementChild?.getAttribute("data-layout")).toBe("horizontal");
   });
+
+  it("sets a short label beside its control in inline layout", () => {
+    const { container } = render(
+      <Field label="Columns" layout="inline">
+        <Input />
+      </Field>,
+    );
+    expect(container.firstElementChild?.getAttribute("data-layout")).toBe("inline");
+  });
 });

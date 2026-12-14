@@ -266,7 +266,7 @@ describe("Grid", () => {
         isHydrating={false}
       />,
     );
-    expect(screen.getByText("Waiting to load...")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Waiting to load" })).toBeInTheDocument();
   });
 
   it("VirtualizedAnnotationPanel shows loading when isStub (empty versions.result)", () => {
@@ -287,7 +287,7 @@ describe("Grid", () => {
         isHydrating={false}
       />,
     );
-    expect(screen.getByText("Waiting to load...")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Waiting to load" })).toBeInTheDocument();
   });
 
   it("VirtualizedAnnotationPanel shows Loading annotation when isHydrating", () => {
@@ -308,7 +308,7 @@ describe("Grid", () => {
         isHydrating={true}
       />,
     );
-    expect(screen.getByText("Loading annotation...")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Loading annotation" })).toBeInTheDocument();
   });
 
   it("VirtualizedAnnotationPanel shows Annotation when has data", () => {
@@ -352,7 +352,7 @@ describe("Grid", () => {
         hydratedIdsRef={hydratedIdsRef}
       />,
     );
-    expect(screen.queryByText("Waiting to load...")).not.toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "Waiting to load" })).not.toBeInTheDocument();
     expect(screen.getByTestId("annotation-panel")).toBeInTheDocument();
   });
 

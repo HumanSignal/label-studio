@@ -690,6 +690,19 @@ export default types
     }
 
     /**
+     * Make a task the newest history entry, keeping its annotation id when it is already there.
+     * Used for tasks served by next_task, so "next" cannot jump from them to older entries.
+     * @param {number} taskId
+     */
+    function moveTaskToHistoryEnd(taskId) {
+      const index = self.taskHistory.findIndex((x) => x.taskId === taskId);
+      const entry = index === -1 ? { taskId, annotationId: null } : getSnapshot(self.taskHistory[index]);
+
+      if (index !== -1) self.taskHistory.splice(index, 1);
+      self.taskHistory.push(entry);
+    }
+
+    /**
      *
      * @param {*} taskObject
      * @param {*[]} taskHistory
@@ -1241,6 +1254,7 @@ export default types
       skipTask,
       unskipTask,
       setTaskHistory,
+      moveTaskToHistoryEnd,
       submitDraft,
       waitForDraftSubmission,
       submitAnnotation,

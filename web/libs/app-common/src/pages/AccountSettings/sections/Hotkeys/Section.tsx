@@ -124,7 +124,7 @@ export const HotkeySection = ({
         {subgroups.map((subgroup: string) => (
           <div
             key={subgroup}
-            className={clsx(subgroup !== "default" && "mt-base pt-tight border rounded-md border-border p-3")}
+            className={clsx(subgroup !== "default" && "mt-base pt-tight border rounded-md border-border p-base")}
           >
             {groupedHotkeys[subgroup].map((hotkey: Hotkey) => (
               <HotkeyItem

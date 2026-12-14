@@ -61,6 +61,7 @@
   box-shadow: 0 5px 20px rgb(var(--color-neutral-shadow-raw) / calc(20% * var(--shadow-intensity)));
   will-change: transform, opacity;
   border-radius: var(--corner-radius-small, 4px);
+  border: 1px solid var(--color-neutral-border);
 
   /* Prevent dropdown from causing page overflow */
   max-width: calc(100vw - 20px);

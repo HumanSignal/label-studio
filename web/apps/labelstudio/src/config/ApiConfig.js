@@ -44,7 +44,6 @@ export const API_CONFIG = {
     // Storages
     listStorages: "/storages/:target?",
     storageTypes: "/storages/:target?/types",
-    storageForms: "/storages/:target?/:type/form",
     createStorage: "POST:/storages/:target?/:type",
     deleteStorage: "DELETE:/storages/:target?/:type/:pk",
     updateStorage: "PATCH:/storages/:target?/:type/:pk",

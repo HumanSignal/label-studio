@@ -10,7 +10,7 @@ import {
 } from "react";
 import { cn } from "../../utils/bem";
 import { clamp, isDefined } from "../../utils/helpers";
-import { useValueTracker } from "../Form/Utils";
+import { useValueTracker } from "../../hooks/useValueTracker";
 import { Select } from "@humansignal/ui";
 import "./Pagination.prefix.css";
 import { useUpdateEffect } from "../../utils/hooks";

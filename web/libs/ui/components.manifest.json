@@ -121,7 +121,9 @@
       ],
       "props_rules": [
         "size is a name (smaller, small, medium, large, larger), never a px number or CSS size",
-        "indicator is the top-right dot (presence, something new); badge is the bottom-right status, usually with an icon"
+        "indicator is the top-right dot (presence, something new); badge is the bottom-right status, usually with an icon",
+        "AvatarStack max is a number, or auto to draw the avatars the container width holds; never measure the width yourself",
+        "AvatarStack with a partial users list and a count: pass loadUsers so the list behind +N can show everyone"
       ],
       "replaces": [
         "services/lse/web/apps/labelstudio/src/pages/Organization/Models/@components/RunHistory/RunHistory.tsx"
@@ -349,6 +351,39 @@
       "replaces": [],
       "dir": "lib/collapsible-panel"
     },
+    "ColorSwatchGroup": {
+      "name": "ColorSwatchGroup",
+      "tier": 1,
+      "category": "Inputs",
+      "sizing": "fixed",
+      "exports": [
+        "ColorSwatchGroup",
+        "COLOR_SWATCH_PRESETS"
+      ],
+      "intent": [
+        "Pick a colour for a project, workspace or course"
+      ],
+      "use_when": "Choosing an entity's colour from the preset palette, with an optional custom colour; variant condensed in a menu or a card.",
+      "never_when": [
+        "A raw <input type=\"color\">",
+        "A RadioGroup or hand-drawn circles for colours",
+        "Colours that carry meaning (status, severity): use the semantic tokens instead"
+      ],
+      "props_rules": [
+        "variant default on settings pages and in dialogs; condensed only in a menu, a popover or a card row",
+        "label names the group; without one, pass aria-label",
+        "presets defaults to COLOR_SWATCH_PRESETS (the project palette); pass your own only for another palette",
+        "value is #RRGGBB; a custom colour comes back in upper case"
+      ],
+      "replaces": [
+        "jsx:<input type=\"color\">"
+      ],
+      "retired": [
+        "services/lse/web/apps/labelstudio/src/components/ColorPicker/ColorPicker.jsx"
+      ],
+      "notes": "Inside the form kit, render it through FormControl. The preset palette is data (color-swatch-presets.json): its values are the accent base colours.",
+      "dir": "lib/color-swatch-group"
+    },
     "ColumnBrowser": {
       "name": "ColumnBrowser",
       "tier": 2,
@@ -496,6 +531,33 @@
       "replaces": [],
       "dir": "lib/drop-zone"
     },
+    "EditorToolbar": {
+      "name": "EditorToolbar",
+      "tier": 1,
+      "category": "Layout",
+      "exports": [
+        "EditorToolbar",
+        "EditorToolbarGroup",
+        "EditorToolbarMenu",
+        "EditorToolbarSeparator"
+      ],
+      "intent": [
+        "A single-row canvas or editor header bar with grouped popover menus"
+      ],
+      "use_when": "A canvas, viewer or studio editor needs one compact horizontal header row with leading menus, centered mode tools and trailing overlay/display popovers without stacking collapsible panels.",
+      "never_when": [
+        "Stacked CollapsiblePanels or disclosure rows placed across the top of a viewport",
+        "Page-level navigation tabs (use Tabs)",
+        "A plain list of actions without rich controls inside (use Dropdown)"
+      ],
+      "props_rules": [
+        "Every Button inside EditorToolbar uses size='small' so the header stays on one 32px control rhythm",
+        "Pass scope ref to EditorToolbarMenu when canvas clicks should keep an active tool popover open",
+        "Pass colorScheme to EditorToolbarMenu when rendering inside a separately themed canvas root"
+      ],
+      "replaces": [],
+      "dir": "lib/editor-toolbar"
+    },
     "EmptyState": {
       "name": "EmptyState",
       "tier": 1,
@@ -562,11 +624,14 @@
       ],
       "props_rules": [
         "required shows the Required badge; nothing marks optional fields",
-        "layout horizontal puts the control at the right and the error full width under the label"
+        "layout horizontal puts the control at the right and the error full width under the label",
+        "layout inline sets a short label and a small control side by side, centred, as wide as they are (a toolbar popover)"
       ],
       "replaces": [
+        "services/lse/web/apps/labelstudio/src/components/Form/Elements/Label/Label.tsx"
+      ],
+      "retired": [
         "services/lso/web/apps/labelstudio/src/components/Form/Elements/Label/Label.jsx",
-        "services/lse/web/apps/labelstudio/src/components/Form/Elements/Label/Label.tsx",
         "services/lso/web/libs/datamanager/src/components/Common/Form/Elements/Label/Label.jsx",
         "services/lso/web/libs/editor/src/common/Label/Label.jsx"
       ],
@@ -584,6 +649,28 @@
       "never_when": [],
       "replaces": [],
       "dir": "lib/filter-shell"
+    },
+    "HistoryActionIcon": {
+      "name": "HistoryActionIcon",
+      "tier": 1,
+      "category": "Data display",
+      "exports": [
+        "HistoryActionIcon"
+      ],
+      "intent": [
+        "The outline icon that marks an annotation history action"
+      ],
+      "use_when": "A row of annotation history (submitted, updated, skipped, accepted, rejected, fixed, draft, prediction, imported, review removed, propagated): the classic editor and the Interface editor draw the same icon so the two match.",
+      "never_when": [
+        "A hand-picked icon and colour per history action",
+        "A status that is not an annotation history action (use Badge or Indicator)",
+        "The only way the action is shown: the icon is decorative, render the action label next to it"
+      ],
+      "props_rules": [
+        "action is one of HISTORY_ACTIONS; unknown actions render nothing"
+      ],
+      "replaces": [],
+      "dir": "lib/history-action-icon"
     },
     "Indicator": {
       "name": "Indicator",
@@ -638,7 +725,7 @@
       "retired": [
         "services/lso/web/libs/editor/src/common/Input/Input.jsx"
       ],
-      "notes": "The form-bound copies (LSE and LSO app Form/Elements/Input, Data Manager Common/Form and Common/Input) carry form registration; they move with the Forms epic UTC-1672 (stages 3 and 4), not by an import swap.",
+      "notes": "The form-bound copy (LSE app Form/Elements/Input) carries form registration; it moves with the Forms epic UTC-1672 (stage 3), not by an import swap.",
       "dir": "lib/input"
     },
     "InputFile": {
@@ -775,6 +862,9 @@
       "props_rules": [
         "stepper side by default; compact only where space is tight",
         "unit for %, minutes and the like, never text placed over the field",
+        "wide for a word placeholder (No limit) or to line up with a field that has a unit",
+        "narrow for a number of a few characters (a weight or a threshold between 0 and 1)",
+        "emptyBelowMin where empty means no limit: minus from min empties the field",
         "clampTyped={false} when a typed number out of range must be refused with a message, not changed"
       ],
       "replaces": [
@@ -958,20 +1048,20 @@
       "intent": [
         "Pick one or several values from a flat list"
       ],
-      "use_when": "Choosing from a flat list of options, single or multiple, searchable or not, with read-only display mode. With multiple, add requireApply when picks should only take effect on an Apply click (long lists, or a change that reloads data).",
+      "use_when": "Choosing from a flat list of options, single or multiple, searchable or not. With multiple, add requireApply when picks should only take effect on an Apply click (long lists, or a change that reloads data). With readOnly set to display it is a display: a table cell or summary whose trigger shows the first values (renderSelected with a SummaryLabel) and opens the full list to read (optionRenderer for the row, listMeta for the count). Pass trigger when another element (a +N tile, a count) opens that list in place of the Select button.",
       "never_when": [
         "A raw <select>",
         "Hierarchies (use TreeSelect)",
         "Free text (use Input once it exists)"
       ],
       "replaces": [
-        "services/lso/web/libs/datamanager/src/components/Common/Form/Elements/MultiSelect/MultiSelect.jsx",
-        "services/lso/web/apps/labelstudio/src/components/Form/Elements/Select/Select.jsx",
-        "services/lse/web/apps/labelstudio/src/components/Form/Elements/Select/Select.tsx",
-        "services/lso/web/libs/datamanager/src/components/Common/Form/Elements/Select/Select.jsx"
+        "services/lse/web/apps/labelstudio/src/components/Form/Elements/Select/Select.tsx"
       ],
       "retired": [
-        "services/lse/web/apps/labelstudio/src/components/MultiSelect/MultiSelect.tsx"
+        "services/lse/web/apps/labelstudio/src/components/MultiSelect/MultiSelect.tsx",
+        "services/lso/web/libs/datamanager/src/components/Common/Form/Elements/MultiSelect/MultiSelect.jsx",
+        "services/lso/web/apps/labelstudio/src/components/Form/Elements/Select/Select.jsx",
+        "services/lso/web/libs/datamanager/src/components/Common/Form/Elements/Select/Select.jsx"
       ],
       "dir": "lib/select"
     },
@@ -991,6 +1081,9 @@
         "Grey divs with a pulse class"
       ],
       "replaces": [
+        "css:a local shimmer or pulse @keyframes on grey blocks"
+      ],
+      "retired": [
         "services/lso/web/libs/datamanager/src/components/Common/SkeletonLoader/SkeletonLoader.tsx"
       ],
       "dir": "lib/skeleton"
@@ -1039,24 +1132,58 @@
         "SPINNER_SIZES"
       ],
       "intent": [
-        "An action in progress"
+        "Something is loading and its layout is unknown",
+        "Work running on content already on screen"
       ],
-      "use_when": "Something the user triggered is still running and has no layout to reserve.",
+      "use_when": "We don't know the layout yet (a route whose body depends on the response, a chart of unknown type), or something runs on content already on screen (a refresh, the next page of a list, a value inside a control, a background job).",
       "never_when": [
-        "Loading a layout that will be filled (use Skeleton)",
-        "An app-local spinner or CSS animation"
+        "Content whose layout we know is not on screen yet (use Skeleton)",
+        "The user pressed a button and waits for that request (use Button waiting)",
+        "Inside a Button or a Skeleton",
+        "An app-local spinner, possum or CSS keyframe animation"
       ],
       "props_rules": [
-        "size is a name (smallest, smaller, small, medium, large, larger, largest), never a px number"
+        "size by what the spinner stands in for, not by the box: small (16) a line (text, control, cell, row, list footer, toolbar), medium (32, default) a section (card, tab, panel, dialog or popover body), large (64) the page (the route's whole content area)",
+        "fill when the spinner replaces the parent's whole content (nearly always for medium and large); the parent owns the height, never a centring wrapper",
+        "label names it for screen readers (default Loading); showLabel prints it, only with small, as a status sentence; medium and large show no text"
       ],
       "replaces": [
+        "jsx:an icon or ring with animate-spin",
+        "css:a local @keyframes rotate loader"
+      ],
+      "retired": [
+        "services/lso/web/libs/datamanager/src/components/DataManager/Toolbar/LoadingPossum.jsx",
         "services/lso/web/apps/labelstudio/src/components/Spinner/Spinner.jsx",
         "services/lse/web/apps/labelstudio/src/components/Spinner/Spinner.tsx",
         "services/lse/web/apps/labelstudio/src/components/SpinnerCircle/SpinnerCircle.jsx",
-        "services/lso/web/libs/datamanager/src/components/Common/Spinner.jsx",
         "services/lse/web/apps/labelstudio/src/pages/Interfaces/preview/PreviewSpinner.tsx"
       ],
+      "notes": "The Data Manager keeps components/Common/Spinner.jsx as a thin wrapper that renders this Spinner, because its SDK options spinner and spinnerSize are public embed API. The AudioUltra loaders and MediaLoader draw in a canvas where React can't render and stay as editor internals.",
       "dir": "lib/spinner"
+    },
+    "SplitWorkspace": {
+      "name": "SplitWorkspace",
+      "tier": 1,
+      "category": "Layout",
+      "exports": [
+        "SplitWorkspace",
+        "WorkspacePane",
+        "FloatingShelf"
+      ],
+      "intent": [
+        "A hairline-tiled multi-pane workspace with optional translucent floating tool or inspector shelves"
+      ],
+      "use_when": "A media canvas, timeline, outliner and property inspector share one frame separated by 1px hairline gutters, with optional collapsible corner shelves floating over the viewport.",
+      "never_when": [
+        "Nested Card components wrapping a canvas and its timeline or inspector",
+        "Page-level forms or dashboard tile grids (use Card or Space)"
+      ],
+      "props_rules": [
+        "Set borderless on nested SplitWorkspace regions so adjacent panes share a single 1px hairline divider",
+        "Place FloatingShelf inside a WorkspacePane so it anchors to the viewport corners without shifting layout"
+      ],
+      "replaces": [],
+      "dir": "lib/split-workspace"
     },
     "StateChip": {
       "name": "StateChip",
@@ -1214,7 +1341,10 @@
       "replaces": [
         "jsx:<textarea>"
       ],
-      "notes": "The form-bound copies (LSE and LSO app Form/Elements/TextArea, Data Manager Common/Form) move with the Forms epic UTC-1672; the editor comment forms' common/TextArea moves in UTC-1691.",
+      "retired": [
+        "services/lso/web/libs/editor/src/common/TextArea/TextArea.tsx"
+      ],
+      "notes": "The form-bound copy (LSE app Form/Elements/TextArea) moves with the Forms epic UTC-1672.",
       "dir": "lib/text-area"
     },
     "ThemeToggle": {
@@ -1289,8 +1419,10 @@
         "the toggle sits before its label; align end only in narrow forms, where it stays close to the label"
       ],
       "replaces": [
+        "services/lse/web/apps/labelstudio/src/components/Form/Elements/Toggle/Toggle.jsx"
+      ],
+      "retired": [
         "services/lso/web/apps/labelstudio/src/components/Form/Elements/Toggle/Toggle.jsx",
-        "services/lse/web/apps/labelstudio/src/components/Form/Elements/Toggle/Toggle.jsx",
         "services/lso/web/libs/datamanager/src/components/Common/Form/Elements/Toggle/Toggle.jsx"
       ],
       "dir": "lib/toggle"
@@ -1326,14 +1458,23 @@
       "name": "TreeSelect",
       "tier": 2,
       "category": "Inputs",
-      "sizing": "none",
+      "sizing": "control",
       "exports": [
         "TreeSelect",
         "TreeSelectItem"
       ],
       "intent": [],
-      "use_when": "Choosing from a hierarchy, single or multiple, searchable.",
-      "never_when": [],
+      "use_when": "Choosing from a hierarchy, or showing one: `selection` multiple (checkboxes), single (radios on the leaves) or none (a read-only tree). Drawn in place, or behind a trigger with `display=\"dropdown\"`: search, an \"all\" row, Apply, header, list header and footer slots.",
+      "never_when": [
+        "A flat list (use Select)",
+        "A new MultiTreeSelectDropdown: it is the tree the pickers still use until they move here"
+      ],
+      "props_rules": [
+        "records become nodes with treeNodesFromSchema; its values are the path ids MultiTreeSelect emits",
+        "typed nodes (type workspace or project) draw their own icon; renderNode adds badges, counts and trailing cells",
+        "lazy children: isLeaf false plus onExpand; page them with a node footer, the top level with onListScroll",
+        "a read-only cell passes selection none and a SummaryLabel as selectionTrigger"
+      ],
       "replaces": [],
       "dir": "lib/tree-select"
     },
@@ -1369,8 +1510,10 @@
       ],
       "use_when": "The wrapper that registers any control with a form and renders its Label, description and validation error.",
       "replaces": [
+        "services/lse/web/apps/labelstudio/src/components/Form/Form.tsx"
+      ],
+      "retired": [
         "services/lso/web/apps/labelstudio/src/components/Form/Form.jsx",
-        "services/lse/web/apps/labelstudio/src/components/Form/Form.tsx",
         "services/lso/web/libs/datamanager/src/components/Common/Form/Form.jsx"
       ]
     }
@@ -1384,6 +1527,7 @@
   },
   "nonComponents": [
     "AVATAR_SIZES",
+    "HISTORY_ACTIONS",
     "SIZES",
     "CONTEXT_MENU_KEYS",
     "TAXONOMY_TREE_SCHEMA",

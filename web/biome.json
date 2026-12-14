@@ -4,7 +4,8 @@
     "./tools/biome/plugins/cn-to-classname.grit",
     "./tools/biome/plugins/ds-raw-control.grit",
     "./tools/biome/plugins/ds-inline-style.grit",
-    "./tools/biome/plugins/ds-props.grit"
+    "./tools/biome/plugins/ds-props.grit",
+    "./tools/biome/plugins/ds-spinner-in-button.grit"
   ],
   "assist": {
     "actions": {

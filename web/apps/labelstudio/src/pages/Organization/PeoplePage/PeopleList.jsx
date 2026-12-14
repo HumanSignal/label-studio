@@ -1,7 +1,7 @@
 import { formatDistance } from "date-fns";
 import { useCallback, useEffect, useState } from "react";
-import { Avatar } from "@humansignal/ui";
-import { Pagination, Spinner } from "../../../components";
+import { Avatar, Spinner } from "@humansignal/ui";
+import { Pagination } from "../../../components";
 import { usePage, usePageSize } from "../../../components/Pagination/Pagination";
 import { useAPI } from "../../../providers/ApiProvider";
 import { cn } from "../../../utils/bem";
@@ -96,7 +96,7 @@ export const PeopleList = ({ onSelect, selectedUser, defaultSelected }) => {
             </div>
           ) : (
             <div className={cn("people-list").elem("loading").toClassName()}>
-              <Spinner size={36} />
+              <Spinner />
             </div>
           )}
         </div>

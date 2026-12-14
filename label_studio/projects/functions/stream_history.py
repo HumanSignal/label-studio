@@ -8,19 +8,26 @@ ANNOTATION_ID_KEY = 'annotationId'
 
 
 def add_stream_history(next_task, user, project):
-    if next_task is not None:
-        with transaction.atomic():
-            history, created = LabelStreamHistory.objects.get_or_create(user=user, project=project)
-            new_history_data = {TASK_ID_KEY: next_task.id, ANNOTATION_ID_KEY: None}
-            if created:
-                history.data = [new_history_data]
+    """Record ``next_task`` as the newest entry of the user's label stream history.
+
+    A task that is already in the history moves to the end (keeping its annotation id), so
+    the task next_task just served is always the last entry and the editor's "next" arrow
+    cannot jump from it to older entries from previous sessions.
+    """
+    if next_task is None:
+        return
+    with transaction.atomic():
+        history, _ = LabelStreamHistory.objects.get_or_create(user=user, project=project)
+        entry = {TASK_ID_KEY: next_task.id, ANNOTATION_ID_KEY: None}
+        data = []
+        for item in history.data or []:
+            if item[TASK_ID_KEY] == next_task.id:
+                entry = item
             else:
-                task_ids = set([h[TASK_ID_KEY] for h in history.data])
-                if next_task.id not in task_ids:
-                    history.data.append(new_history_data)
-                if len(task_ids) + 1 > settings.LABEL_STREAM_HISTORY_LIMIT:
-                    history.data = history.data[-settings.LABEL_STREAM_HISTORY_LIMIT :]
-            history.save()
+                data.append(item)
+        data.append(entry)
+        history.data = data[-settings.LABEL_STREAM_HISTORY_LIMIT :]
+        history.save()
 
 
 def fill_history_annotation(user, task, annotation):

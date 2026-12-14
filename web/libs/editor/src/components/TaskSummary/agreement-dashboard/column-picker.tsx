@@ -174,10 +174,10 @@ export const ColumnPicker = ({
         {/* {hasNonCategoricalDimensions && (
           <Tooltip title="Show only categorical dimensions (editable in ground truth mode)">
             <div
-              className="rounded-4 text-neutral-content-subtle overflow-hidden p-1 outline-none cursor-pointer"
+              className="rounded-4 text-neutral-content-subtle overflow-hidden p-tighter outline-none cursor-pointer"
               onClick={handleCategoricalsOnlyToggle}
             >
-              <div className="flex gap-2 w-full pl-2 pr-4 py-1 hover:bg-primary-emphasis-subtle rounded-4 duration-150 ease-out">
+              <div className="flex gap-tight w-full pl-tight pr-base py-tighter hover:bg-primary-emphasis-subtle rounded-4 duration-150 ease-out">
                 <Checkbox tabIndex={-1} checked={categoricalsOnlyActive} readOnly />
                 <div className="w-full min-w-0 truncate">Supported types only</div>
               </div>
@@ -190,10 +190,10 @@ export const ColumnPicker = ({
         {/* {conflictingDimensionIds.length > 0 && (
           <Tooltip title="Show only columns where annotators disagree">
             <div
-              className="rounded-4 text-neutral-content-subtle overflow-hidden p-1 outline-none cursor-pointer"
+              className="rounded-4 text-neutral-content-subtle overflow-hidden p-tighter outline-none cursor-pointer"
               onClick={handleConflictsOnlyToggle}
             >
-              <div className="flex gap-2 w-full pl-2 pr-4 py-1 hover:bg-primary-emphasis-subtle rounded-4 duration-150 ease-out">
+              <div className="flex gap-tight w-full pl-tight pr-base py-tighter hover:bg-primary-emphasis-subtle rounded-4 duration-150 ease-out">
                 <Checkbox tabIndex={-1} checked={conflictsOnlyActive} readOnly />
                 <div className="w-full min-w-0 truncate">Conflicts Only</div>
               </div>

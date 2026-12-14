@@ -142,7 +142,30 @@ def _capture_context() -> dict:
         if key not in ['user', 'request'] and _is_serializable(value):
             context_data[key] = value
 
+    context_data.update(_run_job_context_capture_hooks())
+
     return context_data
+
+
+def _run_job_context_capture_hooks() -> dict:
+    """Collect extra job context from ``settings.JOB_CONTEXT_CAPTURE_HOOKS``.
+
+    Each hook is a dotted path to a no-argument callable returning a dict of serializable values (or None).
+    Its keys land in the job meta like the rest of the captured context and are restored into
+    ``CurrentContext`` by the worker, so state that lives outside ``CurrentContext`` (e.g. a ContextVar)
+    can follow the job across the queue hop. A failing hook is logged and skipped.
+    """
+    extra = {}
+    for hook_path in getattr(settings, 'JOB_CONTEXT_CAPTURE_HOOKS', None) or ():
+        try:
+            values = import_string(hook_path)()
+        except Exception:
+            logger.warning('Job context capture hook %s failed', hook_path, exc_info=True)
+            continue
+        for key, value in (values or {}).items():
+            if _is_serializable(value):
+                extra[key] = value
+    return extra
 
 
 def _canonical_job_func(job) -> str:
@@ -232,33 +255,53 @@ def _run_job_enqueued_hook(job) -> None:
 
 
 def redis_get(key):
-    if not redis_healthcheck():
+    if not _redis:
         return
-    return _redis.get(key)
+    try:
+        return _redis.get(key)
+    except redis.exceptions.RedisError as exc:
+        logger.error(f'Redis get failed: {exc}', exc_info=True)
+        return
 
 
 def redis_hget(key1, key2):
-    if not redis_healthcheck():
+    if not _redis:
         return
-    return _redis.hget(key1, key2)
+    try:
+        return _redis.hget(key1, key2)
+    except redis.exceptions.RedisError as exc:
+        logger.error(f'Redis hget failed: {exc}', exc_info=True)
+        return
 
 
 def redis_set(key, value, ttl=None):
-    if not redis_healthcheck():
+    if not _redis:
         return
-    return _redis.set(key, value, ex=ttl)
+    try:
+        return _redis.set(key, value, ex=ttl)
+    except redis.exceptions.RedisError as exc:
+        logger.error(f'Redis set failed: {exc}', exc_info=True)
+        return
 
 
 def redis_hset(key1, key2, value):
-    if not redis_healthcheck():
+    if not _redis:
         return
-    return _redis.hset(key1, key2, value)
+    try:
+        return _redis.hset(key1, key2, value)
+    except redis.exceptions.RedisError as exc:
+        logger.error(f'Redis hset failed: {exc}', exc_info=True)
+        return
 
 
 def redis_delete(key):
-    if not redis_healthcheck():
+    if not _redis:
         return
-    return _redis.delete(key)
+    try:
+        return _redis.delete(key)
+    except redis.exceptions.RedisError as exc:
+        logger.error(f'Redis delete failed: {exc}', exc_info=True)
+        return
 
 
 # Keyword arguments reserved by rq.Queue.enqueue; never meant for the job function itself.

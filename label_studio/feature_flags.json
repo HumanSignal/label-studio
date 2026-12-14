@@ -1108,6 +1108,33 @@
       "version": 3,
       "deleted": false
     },
+    "fflag_feat_all_fit_workflows_automation": {
+      "key": "fflag_feat_all_fit_workflows_automation",
+      "on": false,
+      "prerequisites": [],
+      "targets": [],
+      "contextTargets": [],
+      "rules": [],
+      "fallthrough": {
+        "variation": 0
+      },
+      "offVariation": 1,
+      "variations": [
+        true,
+        false
+      ],
+      "clientSideAvailability": {
+        "usingMobileKey": false,
+        "usingEnvironmentId": false
+      },
+      "clientSide": false,
+      "salt": "d42600c8f8ec4753a4d1bb8969fdd86b",
+      "trackEvents": false,
+      "trackEventsFallthrough": false,
+      "debugEventsUntilDate": null,
+      "version": 2,
+      "deleted": false
+    },
     "fflag_feat_all_leap_1081_reviewer_flow_updates": {
       "key": "fflag_feat_all_leap_1081_reviewer_flow_updates",
       "on": true,
@@ -2339,7 +2366,7 @@
     },
     "fflag_feat_fit_3628_interface_agent_sessions": {
       "key": "fflag_feat_fit_3628_interface_agent_sessions",
-      "on": false,
+      "on": true,
       "prerequisites": [],
       "targets": [],
       "contextTargets": [],
@@ -2361,7 +2388,7 @@
       "trackEvents": false,
       "trackEventsFallthrough": false,
       "debugEventsUntilDate": null,
-      "version": 2,
+      "version": 3,
       "deleted": false
     },
     "fflag_feat_fit_449_datamanager_filter_members_short": {
@@ -4254,6 +4281,33 @@
       "version": 2,
       "deleted": false
     },
+    "fflag_fix_back_fit_3875_summary_increment_after_commit_09122026_short": {
+      "key": "fflag_fix_back_fit_3875_summary_increment_after_commit_09122026_short",
+      "on": false,
+      "prerequisites": [],
+      "targets": [],
+      "contextTargets": [],
+      "rules": [],
+      "fallthrough": {
+        "variation": 0
+      },
+      "offVariation": 1,
+      "variations": [
+        true,
+        false
+      ],
+      "clientSideAvailability": {
+        "usingMobileKey": false,
+        "usingEnvironmentId": false
+      },
+      "clientSide": false,
+      "salt": "eb8d9c52bb2643c09ea8c349450447c1",
+      "trackEvents": false,
+      "trackEventsFallthrough": false,
+      "debugEventsUntilDate": null,
+      "version": 2,
+      "deleted": false
+    },
     "fflag_fix_back_lsdv_4523_show_overlap_first_order_27022023_short": {
       "key": "fflag_fix_back_lsdv_4523_show_overlap_first_order_27022023_short",
       "on": false,
@@ -4497,8 +4551,8 @@
       "version": 3,
       "deleted": false
     },
-    "fflag_fix_fit_3554_enforce_org_license_expiry": {
-      "key": "fflag_fix_fit_3554_enforce_org_license_expiry",
+    "fflag_fix_fit_3565_enforce_trial_license_expiry": {
+      "key": "fflag_fix_fit_3565_enforce_trial_license_expiry",
       "on": false,
       "prerequisites": [],
       "targets": [],
@@ -4517,7 +4571,7 @@
         "usingEnvironmentId": false
       },
       "clientSide": false,
-      "salt": "623192b4ee3d43c0b6896df43a3bb2ef",
+      "salt": "6ae30b44bb7c41c39f1004c969a01157",
       "trackEvents": false,
       "trackEventsFallthrough": false,
       "debugEventsUntilDate": null,
@@ -4977,6 +5031,33 @@
       },
       "clientSide": false,
       "salt": "898472ab76144690979ae30d021862db",
+      "trackEvents": false,
+      "trackEventsFallthrough": false,
+      "debugEventsUntilDate": null,
+      "version": 2,
+      "deleted": false
+    },
+    "fflag_perf_utc_1788_project_counts_cache_short": {
+      "key": "fflag_perf_utc_1788_project_counts_cache_short",
+      "on": false,
+      "prerequisites": [],
+      "targets": [],
+      "contextTargets": [],
+      "rules": [],
+      "fallthrough": {
+        "variation": 0
+      },
+      "offVariation": 1,
+      "variations": [
+        true,
+        false
+      ],
+      "clientSideAvailability": {
+        "usingMobileKey": false,
+        "usingEnvironmentId": false
+      },
+      "clientSide": false,
+      "salt": "5eca8ff60304429e93f7b5186eded322",
       "trackEvents": false,
       "trackEventsFallthrough": false,
       "debugEventsUntilDate": null,

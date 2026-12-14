@@ -24,7 +24,7 @@ import {
   useWatch,
 } from "react-hook-form";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
-import { useAPI } from "@humansignal/core";
+import { ApiContext, type ApiContextType } from "@humansignal/core";
 import { ToastContext } from "@humansignal/ui";
 import { isFailure, isRequestError, readServerErrors } from "./server-errors";
 
@@ -100,6 +100,8 @@ export type AppForm<TIn extends FormValues, TOut = TIn> = {
   getValues: () => TIn;
   setValue: <N extends FieldName<TIn>>(name: N, value: FieldValue<TIn, N>) => void;
   setError: (name: FieldName<TIn>, message: string) => void;
+  /** Removes the error shown on a field, such as one set with `setError` that a change made out of date. */
+  clearError: (name: FieldName<TIn>) => void;
   /** Something differs from the starting values. */
   isDirty: boolean;
   /** A valid submit is waiting for its request. */
@@ -135,11 +137,17 @@ const withoutEmpty = (params: Record<string, unknown> = {}) =>
 const withoutUndefined = (data: unknown) =>
   Object.fromEntries(Object.entries(data as Record<string, unknown>).filter(([, value]) => value !== undefined));
 
+const requireApi = (api: ApiContextType | null): ApiContextType => {
+  if (!api) throw new Error("A form with an action must be used within an ApiProvider");
+  return api;
+};
+
 export function useAppForm<TIn extends FormValues, TOut = TIn>(options: AppFormOptions<TIn, TOut>): AppForm<TIn, TOut> {
   const { schema, values, defaultValues } = options;
   const leaveGuard = Boolean(options.leaveGuard);
   const autosaveDelay = options.autosave ? (options.autosave === true ? AUTOSAVE_DELAY : options.autosave) : 0;
-  const api = useAPI();
+  // A form with its own onSubmit needs no API context: it can render outside an ApiProvider (the Data Manager).
+  const api = useContext(ApiContext);
   // Read from the context, not through useToast: a form may render where there is no toast host.
   const toast = useContext(ToastContext);
   const latest = useRef(options);
@@ -224,7 +232,7 @@ export function useAppForm<TIn extends FormValues, TOut = TIn>(options: AppFormO
               .then(() =>
                 onSubmit
                   ? onSubmit(data)
-                  : api.callApi(action ?? "", {
+                  : requireApi(api).callApi(action ?? "", {
                       params: withoutEmpty(params),
                       body: withoutUndefined(prepareData ? prepareData(data) : data),
                       errorFilter: isRequestError,
@@ -332,6 +340,7 @@ export function useAppForm<TIn extends FormValues, TOut = TIn>(options: AppFormO
     [form],
   );
 
+  const clearError = useCallback((name: FieldName<TIn>) => form.clearErrors(name), [form]);
   const setError = useCallback(
     (name: FieldName<TIn>, message: string) => form.setError(name, { type: "manual", message }),
     [form],
@@ -360,13 +369,14 @@ export function useAppForm<TIn extends FormValues, TOut = TIn>(options: AppFormO
       getValues: form.getValues,
       setValue,
       setError,
+      clearError,
       isDirty,
       isSubmitting,
       status,
       formError,
       _kit: kit,
     }),
-    [submit, reset, form.getValues, setValue, setError, isDirty, isSubmitting, status, formError, kit],
+    [submit, reset, form.getValues, setValue, setError, clearError, isDirty, isSubmitting, status, formError, kit],
   );
 }
 

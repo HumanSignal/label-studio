@@ -16,10 +16,11 @@ export default defineManifest({
   props_rules: [
     "required shows the Required badge; nothing marks optional fields",
     "layout horizontal puts the control at the right and the error full width under the label",
+    "layout inline sets a short label and a small control side by side, centred, as wide as they are (a toolbar popover)",
   ],
-  replaces: [
+  replaces: ["services/lse/web/apps/labelstudio/src/components/Form/Elements/Label/Label.tsx"],
+  retired: [
     "services/lso/web/apps/labelstudio/src/components/Form/Elements/Label/Label.jsx",
-    "services/lse/web/apps/labelstudio/src/components/Form/Elements/Label/Label.tsx",
     "services/lso/web/libs/datamanager/src/components/Common/Form/Elements/Label/Label.jsx",
     "services/lso/web/libs/editor/src/common/Label/Label.jsx",
   ],

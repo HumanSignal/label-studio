@@ -141,7 +141,9 @@ class PredictionSerializer(ImmutableOnUpdateMixin, ModelSerializer):
 
         if not flag_set('fflag_feat_utc_210_prediction_validation_15082025', user=ff_user):
             # Skip validation if feature flag is not set
-            logger.info(f'Skipping prediction validation in PredictionSerializer for user {ff_user}')
+            logger.info(
+                f'Skipping prediction validation in PredictionSerializer for user {getattr(ff_user, "id", ff_user)}'
+            )
             return super().validate(data)
 
         # Custom Interface projects normally keep the default <View></View>
@@ -1126,6 +1128,10 @@ class BaseTaskSerializerBulk(serializers.ListSerializer):
         pass
 
     @staticmethod
+    def on_bulk_annotations_created(db_annotations, user=None):
+        pass
+
+    @staticmethod
     def post_process_tasks(user, db_tasks):
         pass
 
@@ -1135,6 +1141,11 @@ class BaseTaskSerializerBulk(serializers.ListSerializer):
 
     @staticmethod
     def post_process_custom_callback(project_id, user):
+        pass
+
+    @staticmethod
+    def post_process_storage_sync(project_id):
+        """Runs once after a storage sync created tasks (not per batch); a hook for subclasses."""
         pass
 
     class Meta:

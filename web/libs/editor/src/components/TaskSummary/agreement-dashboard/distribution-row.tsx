@@ -150,7 +150,7 @@ export const DistributionRow = ({
     <tr ref={rowRef}>
       <td
         className={cnm(
-          "px-base py-2.5 align-top text-label-small bg-neutral-background border-r border-t border-neutral-border-bold sticky left-0 z-10",
+          "px-base py-tight align-top text-label-small bg-neutral-background border-r border-t border-neutral-border-bold sticky left-0 z-10",
         )}
         style={{ minWidth: getColSize?.("annotator") ?? 160 }}
       >
@@ -175,7 +175,7 @@ export const DistributionRow = ({
       {dimensions.map((dim) => (
         <td
           key={dim.dimensionId}
-          className="px-base py-2.5 align-top overflow-hidden bg-neutral-background border-t border-neutral-border-bold"
+          className="px-base py-tight align-top overflow-hidden bg-neutral-background border-t border-neutral-border-bold"
           style={{ minWidth: getColSize?.(`dim-${dim.dimensionId}`) }}
         >
           <DistributionCell

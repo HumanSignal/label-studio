@@ -114,3 +114,13 @@
 [data-layout] .field.wide {
   width: calc(5 * var(--spacing-wider));
 }
+
+/* A number of a few characters: room for it and the arrows, no more. Asked for by name, so it holds outside a form field too. */
+.field.field.narrow {
+  width: calc(3 * var(--spacing-wider));
+
+  /* The medium field has wider insets: it gets them back, so the number has the same room at every size. */
+  &[data-size="medium"] {
+    width: calc(3 * var(--spacing-wider) + var(--spacing-base));
+  }
+}

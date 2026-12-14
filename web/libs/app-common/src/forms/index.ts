@@ -30,10 +30,13 @@ export {
 export { registerLeaveGuard, type LeaveGuardComponent } from "./leave-guard";
 export {
   ServerFields,
+  isServerFieldVisible,
+  serverFieldList,
   serverFieldNames,
   type ServerField,
   type ServerFieldGroup,
   type ServerFieldsProps,
+  visibleServerValues,
 } from "./server-fields";
 export { SETTINGS_SAVED_MESSAGE, settingsSaved } from "./settings";
 export { normalizeOrigin, origin, requiredText, secret, serverFieldsSchema, url } from "./schemas";

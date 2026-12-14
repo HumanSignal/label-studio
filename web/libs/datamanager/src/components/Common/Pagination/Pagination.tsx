@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { Form, FormSelect, useAppForm } from "@humansignal/app-common/forms";
 import {
   type CSSProperties,
   type FC,
@@ -10,10 +12,9 @@ import {
 } from "react";
 import { cn } from "../../../utils/bem";
 import { clamp, isDefined } from "../../../utils/helpers";
-import { useValueTracker } from "../Form/Utils";
+import { useValueTracker } from "../../../hooks/useValueTracker";
 import "./Pagination.prefix.css";
 import { useUpdateEffect } from "../../../hooks/useUpdateEffect";
-import { Select } from "../Form/Elements";
 
 interface PaginationProps {
   name?: string | (() => string);
@@ -295,20 +296,13 @@ export const Pagination: FC<PaginationProps> = forwardRef<any, PaginationProps>(
 
         {pageSizeOptions?.length > 0 && showPageSize && (
           <div className={cn("pagination-dm").elem("page-size").toClassName()}>
-            <Select
-              // Data Manager's "small" row is 24px = Select `smaller`. Medium is Select's default,
-              // so only override when the denser step is required.
+            <PageSizeForm
               size={size === "small" ? "smaller" : undefined}
-              value={pageSize}
-              options={pageSizeOptions.map((v) => ({ label: `${v} per page`, value: v }))}
-              onChange={(val: any) => {
-                const newPageSize = Number.parseInt(val);
-
+              pageSize={pageSize}
+              options={pageSizeOptions}
+              onChange={(newPageSize) => {
                 setPageSize(newPageSize);
-
-                if (finalName) {
-                  setStoredPageSize(finalName, newPageSize);
-                }
+                if (finalName) setStoredPageSize(finalName, newPageSize);
               }}
             />
           </div>
@@ -317,6 +311,37 @@ export const Pagination: FC<PaginationProps> = forwardRef<any, PaginationProps>(
     ) : null;
   },
 );
+
+const pageSizeSchema = z.object({ pageSize: z.coerce.number().int().positive() });
+
+/** The page size, saved as soon as it is picked. */
+const PageSizeForm: FC<{
+  size?: "smaller";
+  pageSize: number;
+  options: number[];
+  onChange: (pageSize: number) => void;
+}> = ({ size, pageSize, options, onChange }) => {
+  const form = useAppForm({
+    schema: pageSizeSchema,
+    values: { pageSize },
+    autosave: 1,
+    onSubmit: async (values) => onChange(values.pageSize),
+  });
+
+  return (
+    <Form form={form}>
+      <FormSelect
+        form={form}
+        name="pageSize"
+        // Data Manager's "small" row is 24px = Select `smaller`. Medium is Select's default,
+        // so only override when the denser step is required.
+        size={size}
+        triggerProps={{ "aria-label": "Page size" }}
+        options={options.map((value) => ({ label: `${value} per page`, value }))}
+      />
+    </Form>
+  );
+};
 
 const NavigationButton: FC<{
   onClick: (e: React.MouseEvent<HTMLDivElement>) => void;

@@ -5,6 +5,7 @@ export * from "./lib/input/input";
 export { Field, type FieldChromeProps, type FieldLayout, type FieldProps } from "./lib/field/field";
 export * from "./lib/number-input/number-input";
 export * from "./lib/radio-group/radio-group";
+export * from "./lib/color-swatch-group/color-swatch-group";
 export * from "./lib/summary-label";
 export * from "./lib/segmented-control/segmented-control";
 export * from "./lib/choice-chip/choice-chip";
@@ -61,6 +62,7 @@ export {
 export * from "./lib/taxonomy-multi-tree-select";
 export * from "./lib/taxonomy-selection-list";
 export * from "./lib/skeleton/skeleton";
+export * from "./lib/history-action-icon";
 export * from "./lib/state-chip/state-chip";
 export * from "./lib/stepper";
 export * from "./lib/timeline";
@@ -93,3 +95,5 @@ export * from "./hooks/useTokenColor";
 export { cn } from "./utils/utils";
 
 export * from "./lib/property-table";
+export * from "./lib/editor-toolbar";
+export * from "./lib/split-workspace";

@@ -912,7 +912,11 @@ export const AppStore = types
           // Keep the dialog open and let it render the specific message(s) instead of a
           // transient toast, so the user can correct their input without re-entering it.
           view?.unlock?.();
-          return { error: true, errorMessages: normalizeColumnActionErrors(result) };
+          return {
+            error: true,
+            errorMessages: normalizeColumnActionErrors(result),
+            validationErrors: result?.response?.validation_errors,
+          };
         }
 
         if (result.manual_refresh_required) {

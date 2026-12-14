@@ -72,7 +72,7 @@ not compile.
 | `useFormValues(form)` | Every value, for a form whose fields depend on rules over several others. Re-renders on every change. |
 | `useFormRows(form, name)` | The rows of a list field, with `add` and `remove`. Bind a row's field as `` `headers.${row.index}.key` ``. |
 | `ServerFields` | Renders fields the API describes (`select`, `counter`, `number`, `toggle`, `checkbox`, `message`, or an input type). |
-| `form.submit`, `reset`, `getValues`, `setValue`, `setError`, `isDirty`, `isSubmitting`, `status`, `formError` | The form object. It is the kit's own API, not the form library's. |
+| `form.submit`, `reset`, `getValues`, `setValue`, `setError`, `clearError`, `isDirty`, `isSubmitting`, `status`, `formError` | The form object. It is the kit's own API, not the form library's. |
 
 ## Options of `useAppForm`
 

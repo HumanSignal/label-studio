@@ -179,8 +179,8 @@ export const HomePage: Page = () => {
             }
           >
             {isFetching ? (
-              <div className="h-64 flex justify-center items-center">
-                <Spinner />
+              <div className="h-64">
+                <Spinner fill />
               </div>
             ) : isError ? (
               <div className="h-64 flex justify-center items-center">can't load projects</div>
@@ -263,7 +263,7 @@ function ProjectSimpleCard({ project }: { project: APIProject }) {
       data-external
     >
       <div
-        className="grid grid-cols-[minmax(0,1fr)_150px] p-tight py-3 items-center border-l-[3px]"
+        className="grid grid-cols-[minmax(0,1fr)_150px] p-tight py-base items-center border-l-[3px]"
         style={{ borderLeftColor: color }}
       >
         <div className="flex flex-col gap-tighter">

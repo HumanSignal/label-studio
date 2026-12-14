@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type ServerFieldGroup, serverFieldList } from "./server-fields";
+import { isServerFieldVisible, type ServerFieldGroup, serverFieldList } from "./server-fields";
 
 /** Text that must be filled in. Surrounding spaces are dropped. */
 export const requiredText = (message = "This field is required") => z.string().trim().min(1, message);
@@ -38,7 +38,8 @@ export const secret = () =>
     .optional()
     .transform((value) => value || undefined);
 
-const isEmpty = (value: unknown) => value === undefined || value === null || value === "";
+const isEmpty = (value: unknown) =>
+  value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
 
 /**
  * The schema of a form the API describes: a described field marked `required` must be filled in, and a
@@ -47,6 +48,8 @@ const isEmpty = (value: unknown) => value === undefined || value === null || val
 export const serverFieldsSchema = (groups: ServerFieldGroup[]) =>
   z.looseObject({}).superRefine((data, ctx) => {
     for (const field of serverFieldList(groups)) {
+      // A hidden field is not part of the request, so it is not checked either.
+      if (!isServerFieldVisible(field, data as Record<string, unknown>)) continue;
       const value = (data as Record<string, unknown>)[field.name];
       const label = typeof field.label === "string" ? field.label : "This field";
       if (isEmpty(value)) {

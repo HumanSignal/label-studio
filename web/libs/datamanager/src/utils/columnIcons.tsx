@@ -1,13 +1,13 @@
 import type { SVGProps } from "react";
 import {
-  IconAnnotation,
-  IconBanSquare,
-  IconCommentCheck,
-  IconCommentRed,
-  IconSparkSquare,
-  IconStarSquare,
-  IconThumbsDown,
-  IconThumbsUp,
+  AnnotationPredictionIcon,
+  AnnotationSubmittedIcon,
+  ChatCircleTextIcon,
+  ChatCircleWarningIcon,
+  ProhibitIcon,
+  StarIcon,
+  ThumbsDownIcon,
+  ThumbsUpIcon,
 } from "@humansignal/icons";
 
 type ColumnIconProps = Pick<SVGProps<SVGSVGElement>, "width" | "height" | "className"> & {
@@ -17,27 +17,30 @@ type ColumnIconProps = Pick<SVGProps<SVGSVGElement>, "width" | "height" | "class
 /**
  * Icons shown in Data Manager column headers for a small set of task metrics.
  * Same mapping as `TabColumn.icon` — keep Settings and the live grid in sync.
+ * Outline icons with no square behind them, the same ones the History panel uses (FIT-3911).
  */
 export function getColumnIconByAlias(alias: string | null | undefined, props: ColumnIconProps = {}) {
   const { size, width = size ?? 20, height = size ?? 20, className } = props;
 
   switch (alias) {
     case "total_annotations":
-      return <IconAnnotation width={width} height={height} className={className ?? "text-primary-icon"} />;
+      return <AnnotationSubmittedIcon width={width} height={height} className={className ?? "text-primary-icon"} />;
     case "cancelled_annotations":
-      return <IconBanSquare width={width} height={height} className={className ?? "text-negative-icon"} />;
+      return <ProhibitIcon width={width} height={height} className={className ?? "text-negative-icon"} />;
     case "total_predictions":
-      return <IconSparkSquare width={width} height={height} className={className ?? "text-accent-plum-bold"} />;
+      return (
+        <AnnotationPredictionIcon width={width} height={height} className={className ?? "text-accent-plum-bold"} />
+      );
     case "reviews_accepted":
-      return <IconThumbsUp width={width} height={height} className={className ?? "text-positive-icon"} />;
+      return <ThumbsUpIcon width={width} height={height} className={className ?? "text-positive-icon"} />;
     case "reviews_rejected":
-      return <IconThumbsDown width={width} height={height} className={className ?? "text-negative-icon"} />;
+      return <ThumbsDownIcon width={width} height={height} className={className ?? "text-negative-icon"} />;
     case "ground_truth":
-      return <IconStarSquare width={width} height={height} className={className ?? "text-warning-icon"} />;
+      return <StarIcon width={width} height={height} className={className ?? "text-warning-icon"} />;
     case "comment_count":
-      return <IconCommentCheck width={width} height={height} className={className ?? "text-warning-icon"} />;
+      return <ChatCircleTextIcon width={width} height={height} className={className ?? "text-warning-icon"} />;
     case "unresolved_comment_count":
-      return <IconCommentRed width={width} height={height} className={className ?? "text-warning-icon"} />;
+      return <ChatCircleWarningIcon width={width} height={height} className={className ?? "text-warning-icon"} />;
     default:
       return null;
   }

@@ -376,7 +376,7 @@ export const InteractiveStageOverlay = observer(({ control, binding, labelSource
             zIndex: 52,
           }}
         >
-          <Spinner size="smaller" />
+          <Spinner size="small" />
           <span>{controller.isTracking ? "Tracking…" : "Processing…"}</span>
         </div>
       )}

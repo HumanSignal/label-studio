@@ -1,0 +1,12 @@
+[
+  { "value": "#FFFFFF", "name": "Neutral" },
+  { "value": "#FF7557", "name": "Persimmon" },
+  { "value": "#FFA663", "name": "Canteloupe" },
+  { "value": "#FABA4C", "name": "Mango" },
+  { "value": "#78B757", "name": "Kiwi" },
+  { "value": "#57B7AB", "name": "Kale" },
+  { "value": "#539EEE", "name": "Blueberry" },
+  { "value": "#6D87F1", "name": "Grape" },
+  { "value": "#AC79D2", "name": "Fig" },
+  { "value": "#E37BD3", "name": "Plum" }
+]

@@ -1,14 +1,13 @@
 import { SampleDatasetSelect } from "@humansignal/app-common/blocks/SampleDatasetSelect/SampleDatasetSelect";
 import { ff, formatFileSize } from "@humansignal/core";
-import { IconErrorAlt, IconFileUpload, IconInfoOutline, IconTrash, IconUpload } from "@humansignal/icons";
+import { FileArrowUpIcon, InfoIcon, TrashIcon, UploadSimpleIcon, WarningCircleIcon } from "@humansignal/icons";
 import { cn as scn, Card } from "@humansignal/ui";
-import Input from "libs/datamanager/src/components/Common/Input/Input";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { useAPI } from "../../../providers/ApiProvider";
 import { cn } from "../../../utils/bem";
 import { unique } from "../../../utils/helpers";
 import "./Import.prefix.css";
-import { Badge, Button, Tooltip, Typography } from "@humansignal/ui";
+import { Badge, Button, Input, Radio, RadioGroup, Tooltip, Typography } from "@humansignal/ui";
 import truncate from "truncate-middle";
 import samples from "./samples.json";
 import { importFiles } from "./utils";
@@ -129,7 +128,7 @@ const ErrorMessage = ({ error }) => {
 
   return (
     <div className={importClass.elem("error").toClassName()}>
-      <IconErrorAlt width="24" height="24" />
+      <WarningCircleIcon size={24} aria-hidden />
       {error.id && `[${error.id}] `}
       {error.detail || error.message}
       {extra && ` (${extra})`}
@@ -350,24 +349,24 @@ export const ImportPage = ({
   if (!project) return null;
   if (!show) return null;
 
-  const csvProps = {
-    name: "csv",
-    type: "radio",
-    onChange: (e) => setCsvHandling(e.target.value),
-  };
-
   return (
     <div className={importClass}>
       {highlightCsvHandling && <div className={importClass.elem("csv-splash").toClassName()} />}
-      <input id="file-input" type="file" name="file" multiple onChange={onUpload} style={{ display: "none" }} />
+      <input id="file-input" type="file" name="file" multiple onChange={onUpload} className="hidden" />
 
       <header className="flex gap-base">
         <form
-          className={`${importClass.elem("url-form")} inline-flex items-stretch`}
+          className={`${importClass.elem("url-form")} inline-flex items-center gap-tight`}
           method="POST"
           onSubmit={onLoadURL}
         >
-          <Input placeholder="Dataset URL" name="url" ref={urlRef} rawClassName="h-[40px]" />
+          <Input
+            placeholder="Dataset URL"
+            name="url"
+            ref={urlRef}
+            aria-label="Dataset URL"
+            wrapperClassName={importClass.elem("url-input").toClassName()}
+          />
           <Button variant="primary" look="outlined" type="submit" aria-label="Add URL">
             Add URL
           </Button>
@@ -378,7 +377,7 @@ export const ImportPage = ({
           look="outlined"
           type="button"
           onClick={() => document.getElementById("file-input").click()}
-          leading={<IconUpload />}
+          leading={<UploadSimpleIcon size={18} weight="bold" />}
           aria-label="Upload file"
         >
           Upload {files.uploaded.length ? "More " : ""}Files
@@ -392,13 +391,16 @@ export const ImportPage = ({
             .mod({ highlighted: highlightCsvHandling, hidden: !csvHandling })
             .toClassName()}
         >
-          <span>Treat CSV/TSV as</span>
-          <label>
-            <input {...csvProps} value="tasks" checked={csvHandling === "tasks"} /> List of tasks
-          </label>
-          <label>
-            <input {...csvProps} value="ts" checked={csvHandling === "ts"} /> Time Series or Whole Text File
-          </label>
+          <RadioGroup
+            name="csv"
+            label="Treat CSV/TSV as"
+            orientation="horizontal"
+            value={csvHandling === "tasks" || csvHandling === "ts" ? csvHandling : undefined}
+            onValueChange={setCsvHandling}
+          >
+            <Radio value="tasks" label="List of tasks" />
+            <Radio value="ts" label="Time Series or Whole Text File" />
+          </RadioGroup>
         </div>
         <div className={importClass.elem("status").toClassName()}>
           {files.uploaded.length ? `${files.uploaded.length} files uploaded` : ""}
@@ -418,7 +420,7 @@ export const ImportPage = ({
               <div className="flex gap-base justify-center items-start w-full h-full">
                 <label htmlFor="file-input" className="w-full h-full">
                   <div className={`${dropzoneClass.elem("content")} w-full`}>
-                    <IconFileUpload height="64" className={dropzoneClass.elem("icon").toClassName()} />
+                    <FileArrowUpIcon size={64} className={dropzoneClass.elem("icon").toClassName()} />
                     <header>
                       Drag & drop files here
                       <br />
@@ -441,7 +443,11 @@ export const ImportPage = ({
                               className="inline-flex items-center"
                               aria-label="Learn more about video format support (opens in a new tab)"
                             >
-                              <IconInfoOutline className="w-4 h-4 text-primary-content hover:text-primary-content-hover" />
+                              <InfoIcon
+                                size={16}
+                                weight="bold"
+                                className="text-primary-content hover:text-primary-content-hover"
+                              />
                             </a>
                           </Tooltip>
                         </div>
@@ -527,7 +533,7 @@ export const ImportPage = ({
                           <td>{sample.description}</td>
                           <td>
                             <Button size="smaller" variant="negative" onClick={() => onSampleDatasetSelect(undefined)}>
-                              <IconTrash className="w-4 h-4" />
+                              <TrashIcon size={16} weight="bold" />
                             </Button>
                           </td>
                         </tr>
