@@ -291,6 +291,12 @@ MIDDLEWARE = [
 ADDITIONAL_NOINDEX_URL_PATTERNS = ()
 ADDITIONAL_CONTEXTLOG_SECURED_VIEWS = ()
 
+# FIT-2968: dotted-path hook a downstream app (LSE) can point at a per-request resolver, without
+# OSS importing an enterprise-only module directly. None (the default) preserves today's behavior
+# exactly: SetSessionUIDMiddleware keys off the global SESSION_COOKIE_NAME. LSE wires this to
+# lse_organizations.domains.cookies.session_cookie_name (htx/settings/base.py).
+SESSION_COOKIE_NAME_RESOLVER = None
+
 REST_FRAMEWORK = {
     'DEFAULT_FILTER_BACKENDS': ['django_filters.rest_framework.DjangoFilterBackend'],
     'DEFAULT_AUTHENTICATION_CLASSES': (

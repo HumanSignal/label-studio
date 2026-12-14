@@ -7,6 +7,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 import ujson as json
+from core.utils.common import load_func
 from core.utils.contextlog import ContextLog
 from csp.middleware import CSPMiddleware
 from django.conf import settings
@@ -20,6 +21,21 @@ from django.utils.http import escape_leading_slashes
 from rest_framework.permissions import SAFE_METHODS
 
 logger = logging.getLogger(__name__)
+
+
+def _session_cookie_name_for_request(request) -> str:
+    """The session cookie name to look for on ``request`` (FIT-2968).
+
+    ``settings.SESSION_COOKIE_NAME_RESOLVER`` is a dotted-path extension point a
+    downstream app (LSE) can point at a per-request resolver -- see
+    ``lse_organizations.domains.cookies.session_cookie_name`` -- so this stays a
+    plain constant lookup (today's behavior) for OSS LSO, which has no concept of
+    per-host cookie names.
+    """
+    resolver_path = getattr(settings, 'SESSION_COOKIE_NAME_RESOLVER', None)
+    if not resolver_path:
+        return settings.SESSION_COOKIE_NAME
+    return load_func(resolver_path)(request)
 
 
 def enforce_csrf_checks(func):
@@ -113,7 +129,9 @@ class SetSessionUIDMiddleware(CommonMiddleware):
         # Only tag requests that already carry a session cookie. Cookie-less callers (API
         # token clients, health probes, crawlers) never send it back, so writing here would
         # persist a fresh session per request for the whole SESSION_COOKIE_AGE.
-        if settings.SESSION_COOKIE_NAME not in request.COOKIES:
+        # FIT-2968: the cookie name is per-request on LSE (org hosts use __Host-sessionid) --
+        # see _session_cookie_name_for_request / SESSION_COOKIE_NAME_RESOLVER above.
+        if _session_cookie_name_for_request(request) not in request.COOKIES:
             return
         if 'uid' not in request.session:
             request.session['uid'] = str(uuid4())
