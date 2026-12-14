@@ -13,7 +13,6 @@ from urllib.parse import urljoin
 
 import ujson as json
 from core.current_request import CurrentContext, get_current_request
-from core.feature_flags import flag_set
 from core.label_config import SINGLE_VALUED_TAGS
 from core.utils.common import (
     find_first_one_to_one_related_field_by_prefix,
@@ -425,10 +424,7 @@ class Task(TaskMixin, FsmHistoryStateModel):
         num_locks = self.num_locks
         if num_locks < self.overlap:
             lock_ttl = settings.TASK_LOCK_TTL
-            if (
-                flag_set('fflag_feat_all_leap_1534_custom_task_lock_timeout_short', user=user)
-                and self.project.custom_task_lock_ttl
-            ):
+            if self.project.custom_task_lock_ttl:
                 lock_ttl = self.project.custom_task_lock_ttl
             expire_at = now() + datetime.timedelta(seconds=lock_ttl)
             try:
