@@ -72,9 +72,18 @@ const DrawingTool = types
           return false;
         }
         if (self.group !== "segmentation") return true;
-        if (ev.offsetX > self.obj.canvasSize.width) return false;
-        if (ev.offsetY > self.obj.canvasSize.height) return false;
-        return true;
+        // offsetX/Y are relative to the stage, which fills the container. The image inside it is moved by
+        // alignment, zoom, pan and rotation, so compare the pointer in image coordinates instead, where the
+        // image spans [0, stageWidth] x [0, stageHeight].
+        const stage = self.obj.stageRef;
+        if (!stage) return true;
+        const pointerInImage = stage.getAbsoluteTransform().copy().invert().point({ x: ev.offsetX, y: ev.offsetY });
+        return (
+          pointerInImage.x >= 0 &&
+          pointerInImage.y >= 0 &&
+          pointerInImage.x <= self.obj.stageWidth &&
+          pointerInImage.y <= self.obj.stageHeight
+        );
       },
     };
   })
