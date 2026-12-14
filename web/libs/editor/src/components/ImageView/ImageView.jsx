@@ -1080,6 +1080,24 @@ export default observer(
         styles[`image_position__${item.horizontalalignment}`],
       ];
 
+      // The stage draws the picture and its regions at alignmentOffset, so place the image frame, and the
+      // Magic Wand preview overlay in it, there too. Use left/top rather than the alignment classes: their
+      // centering transform would make the frame a stacking context and trap the overlay under the stage.
+      // Until the image size is known (canvasSize is 1x1), leave the frame unpositioned so the download
+      // progress bar still spans the container.
+      const imageSizeKnown = item.canvasSize.width !== 1 && item.canvasSize.height !== 1;
+      const imageFrameProps = imageSizeKnown
+        ? {
+            style: {
+              position: "absolute",
+              left: item.alignmentOffset.x,
+              top: item.alignmentOffset.y,
+              width: item.canvasSize.width,
+              height: item.canvasSize.height,
+            },
+          }
+        : {};
+
       const wrapperClasses = [styles.wrapperComponent, item.images.length > 1 ? styles.withGallery : styles.wrapper];
 
       if (paginationEnabled) wrapperClasses.push(styles.withPagination);
@@ -1130,18 +1148,20 @@ export default observer(
               style={{ width: "100%", marginTop: item.fillerHeight }}
             />
 
-            <Image
-              ref={(ref) => {
-                item.setImageRef(ref);
-                this.imageRef.current = ref;
-              }}
-              usedValue={item.usedValue}
-              imageEntity={item.currentImageEntity}
-              imageTransform={item.imageTransform}
-              updateImageSize={item.updateImageSize}
-              size={item.canvasSize}
-              overlay={<CanvasOverlay item={item} />}
-            />
+            <div {...imageFrameProps}>
+              <Image
+                ref={(ref) => {
+                  item.setImageRef(ref);
+                  this.imageRef.current = ref;
+                }}
+                usedValue={item.usedValue}
+                imageEntity={item.currentImageEntity}
+                imageTransform={item.imageTransform}
+                updateImageSize={item.updateImageSize}
+                size={item.canvasSize}
+                overlay={<CanvasOverlay item={item} />}
+              />
+            </div>
             {/* @todo this is dirty hack; rewrite to proper async waiting for data to load */}
             {stageLoading || !toolsReady ? (
               <div className={styles.loading}>
