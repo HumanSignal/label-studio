@@ -58,7 +58,7 @@ dependencies = [
     "redis (>=5.2.1,<5.3.0)",
     "sentry-sdk (>=2.77.0,<3.0.0)",
     "launchdarkly-server-sdk (>=9.21.1,<10.0.0)",
-    "python-json-logger (==2.0.4)",
+    "python-json-logger (>=3.3.0,<4.0.0)",
     "google-cloud-storage (>=3.8.0,<4.0.0)",
     "google-cloud-logging (>=3.10.0,<4.0.0)",
     "django-csp (==3.7)",
