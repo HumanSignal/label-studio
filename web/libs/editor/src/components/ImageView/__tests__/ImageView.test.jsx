@@ -446,6 +446,58 @@ describe("ImageView", () => {
     expect(styleEl.getAttribute("style")).toMatch(/image-rendering|pixelated/);
   });
 
+  it("places the image in an image-sized frame where the stage draws the picture", () => {
+    const store = createStore();
+    const item = createItem({
+      horizontalalignment: "right",
+      verticalalignment: "bottom",
+      containerWidth: 1000,
+      containerHeight: 600,
+      alignmentOffset: { x: 600, y: 300 },
+    });
+    item.store = store;
+    render(<ImageView item={item} store={store} />);
+
+    const frame = screen.getByTestId("image").parentElement;
+    expect(frame.style.position).toBe("absolute");
+    expect(frame.style.left).toBe("600px");
+    expect(frame.style.top).toBe("300px");
+    expect(frame.style.width).toBe("400px");
+    expect(frame.style.height).toBe("300px");
+  });
+
+  it("keeps the centered image frame free of transforms, so the Magic Wand preview stays above the stage", () => {
+    // A transform (like the centering classes use) makes the frame a stacking context, which would trap the
+    // preview overlay's z-index inside it and leave it under the stage that comes later in the DOM.
+    const store = createStore();
+    const item = createItem({
+      horizontalalignment: "center",
+      verticalalignment: "center",
+      containerWidth: 1000,
+      containerHeight: 600,
+      alignmentOffset: { x: 300, y: 150 },
+    });
+    item.store = store;
+    render(<ImageView item={item} store={store} />);
+
+    const frame = screen.getByTestId("image").parentElement;
+    expect(frame.className).toBe("");
+    expect(frame.style.transform).toBe("");
+    expect(frame.style.left).toBe("300px");
+    expect(frame.style.top).toBe("150px");
+  });
+
+  it("leaves the image frame unpositioned until the image size is known", () => {
+    const store = createStore();
+    const item = createItem({ canvasSize: { width: 1, height: 1 } });
+    item.store = store;
+    render(<ImageView item={item} store={store} />);
+
+    const frame = screen.getByTestId("image").parentElement;
+    expect(frame.className).toBe("");
+    expect(frame.getAttribute("style")).toBeNull();
+  });
+
   it("calls item.event on stage click when handler runs", () => {
     const store = createStore();
     const item = createItem();
