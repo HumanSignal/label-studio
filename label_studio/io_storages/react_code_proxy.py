@@ -20,6 +20,7 @@ from rest_framework.views import APIView
 from users.functions import can_read_avatar
 
 from label_studio.io_storages.proxy_api import ResolveStorageUriAPIMixin
+from label_studio.io_storages.utils import DOCUMENT_SANDBOX_CSP, is_sandboxed_document_type
 
 logger = logging.getLogger(__name__)
 
@@ -27,14 +28,6 @@ REACT_CODE_TOKEN_AUDIENCE = 'react-code-resolve'
 REACT_CODE_TOKEN_TTL_DEFAULT = 3600
 REACT_CODE_TOKEN_TTL_MIN = 60
 REACT_CODE_TOKEN_TTL_MAX = 86400
-
-# Media types a browser renders as a document that can run scripts. This endpoint serves from the
-# application origin, so such a response gets an empty sandbox (opaque origin, no scripts), the
-# same policy the upload download endpoint applies. Any `+xml` type is included too.
-DOCUMENT_CONTENT_TYPES = frozenset(
-    ['text/html', 'application/xhtml+xml', 'image/svg+xml', 'text/xml', 'application/xml']
-)
-DOCUMENT_SANDBOX_CSP = 'sandbox'
 
 
 class ReactCodeTokenSerializer(serializers.Serializer):
@@ -85,14 +78,13 @@ def _decode_fileuri(raw: str) -> str:
         return unquote(raw)
 
 
-def _is_document_type(content_type) -> bool:
-    media_type = (content_type or '').split(';', 1)[0].strip().lower()
-    return media_type in DOCUMENT_CONTENT_TYPES or media_type.endswith('+xml')
-
-
 def _sandbox_document(response: HttpResponse) -> HttpResponse:
-    """Serve markup with an opaque origin so its scripts cannot act with the viewer's session."""
-    if _is_document_type(response.get('Content-Type')):
+    """Serve markup with an opaque origin so its scripts cannot act with the viewer's session.
+
+    This endpoint serves from the application origin, so it applies the shared fail-closed rule of the
+    storage resolve endpoints (``is_sandboxed_document_type``).
+    """
+    if is_sandboxed_document_type(response.get('Content-Type')):
         response['Content-Security-Policy'] = DOCUMENT_SANDBOX_CSP
     return response
 

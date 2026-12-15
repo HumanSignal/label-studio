@@ -116,6 +116,10 @@ def test_uploaded_media_keeps_its_headers(business_client, project, filename, co
         ('text/html; charset=utf-8', 'sandbox'),
         ('image/svg+xml', 'sandbox'),
         ('application/rss+xml', 'sandbox'),
+        ('text/plain, text/html', 'sandbox'),
+        ('text/plain; a=1, image/svg+xml', 'sandbox'),
+        ('text/html,', 'sandbox'),
+        ('text/xsl', 'sandbox'),
         ('image/png', None),
     ],
 )
