@@ -198,6 +198,13 @@ class AnnotationSerializer(ImmutableOnUpdateMixin, FlexFieldsModelSerializer):
         allow_null=True,
         help_text='Names of the dimensions the annotator was asked, for a partial annotation. Null for a full annotation',
     )
+    locked_answers = serializers.ListField(
+        child=serializers.DictField(),
+        read_only=True,
+        allow_null=True,
+        help_text='For a partial annotation, the answers it was given pre-selected and locked, as result items. '
+        'Never part of the result. Null when none',
+    )
     created_username = serializers.SerializerMethodField(default='', read_only=True, help_text='Username string')
     created_ago = serializers.CharField(default='', read_only=True, help_text='Time delta from creation time')
     completed_by = AnonymizedUserPrimaryKeyRelatedField(required=False, queryset=User.objects.all())
@@ -264,15 +271,23 @@ class AnnotationSerializer(ImmutableOnUpdateMixin, FlexFieldsModelSerializer):
             # against the contributor's uploads.
             if self.instance is not None:
                 user = getattr(self.instance, 'completed_by', None) or user
-            # A partial annotation is checked against the questions it was asked: the submitted ones, or on an
-            # edit the ones saved with the annotation.
+            # A partial annotation is checked against the questions it was asked and the answers it was given
+            # locked: the submitted ones, or on an edit the ones saved with the annotation.
             asked = (
                 data['asked_dimensions']
                 if 'asked_dimensions' in data
                 else getattr(self.instance, 'asked_dimensions', None)
             )
+            locked = (
+                data['locked_answers'] if 'locked_answers' in data else getattr(self.instance, 'locked_answers', None)
+            )
             validation_errors = custom_interface_validator(
-                project, data.get('result', []), task=task, user=user, asked_dimensions=asked
+                project,
+                data.get('result', []),
+                task=task,
+                user=user,
+                asked_dimensions=asked,
+                locked_answers=locked,
             )
             if validation_errors:
                 raise ValidationError(f'Error validating annotation: {validation_errors}')
@@ -344,6 +359,13 @@ class AnnotationStubSerializer(FlexFieldsModelSerializer):
         allow_null=True,
         help_text='Names of the dimensions the annotator was asked, for a partial annotation. Null for a full annotation',
     )
+    locked_answers = serializers.ListField(
+        child=serializers.DictField(),
+        read_only=True,
+        allow_null=True,
+        help_text='For a partial annotation, the answers it was given pre-selected and locked, as result items. '
+        'Never part of the result. Null when none',
+    )
 
     def get_created_username(self, annotation) -> str:
         user = annotation.completed_by
@@ -384,6 +406,7 @@ class AnnotationStubSerializer(FlexFieldsModelSerializer):
             'was_cancelled',
             'is_stub',
             'asked_dimensions',
+            'locked_answers',
         ]
 
 
