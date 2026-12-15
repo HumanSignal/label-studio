@@ -714,6 +714,13 @@ class Annotation(AnnotationMixin, FsmHistoryStateModel):
         help_text='Names of the dimensions the annotator was asked, for a partial annotation. '
         'Null for a full annotation',
     )
+    locked_answers = JSONField(
+        _('locked answers'),
+        null=True,
+        default=None,
+        help_text='For a partial annotation, the answers it was given pre-selected and locked, as result items. '
+        'Never part of the result. Null when none',
+    )
 
     task = models.ForeignKey(
         'tasks.Task',
