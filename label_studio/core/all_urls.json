@@ -156,6 +156,12 @@
         "decorators": ""
     },
     {
+        "url": "/api/projects/<int:pk>/label-stream-counts/",
+        "module": "projects.api.LabelStreamCountsAPI",
+        "name": "projects:api:label-stream-counts",
+        "decorators": ""
+    },
+    {
         "url": "/api/projects/validate/",
         "module": "projects.api.LabelConfigValidateAPI",
         "name": "projects:api:label-config-validate",

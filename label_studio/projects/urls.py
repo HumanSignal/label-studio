@@ -23,6 +23,7 @@ _api_urlpatterns = [
     path('<int:pk>/next/', api.ProjectNextTaskAPI.as_view(), name='project-next'),
     # Label stream history
     path('<int:pk>/label-stream-history/', api.LabelStreamHistoryAPI.as_view(), name='label-stream-history'),
+    path('<int:pk>/label-stream-counts/', api.LabelStreamCountsAPI.as_view(), name='label-stream-counts'),
     # Validate label config in general
     path('validate/', api.LabelConfigValidateAPI.as_view(), name='label-config-validate'),
     # Validate label config for project

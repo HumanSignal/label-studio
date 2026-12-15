@@ -426,3 +426,65 @@ describe("AppStore invokeAction telemetry (FIT-3264)", () => {
     expect(emitSpy).not.toHaveBeenCalledWith(mockView, "dm_action_invoked", expect.anything());
   });
 });
+
+describe("AppStore label stream scope (FIT-3976)", () => {
+  let mockView;
+  const filters = [{ filter: "filter:tasks:id", operator: "greater", type: "Number", value: 10 }];
+
+  const TestAppStore = AppStore.views(() => ({
+    get currentView() {
+      return mockView;
+    },
+  }));
+
+  const createStore = () => {
+    const store = TestAppStore.create({ toolbar: "" });
+    store._sdk = {
+      getAction: () => undefined,
+      invoke: mock(() => {}),
+      api: { invokeAction: mock(() => Promise.resolve({ id: 1 })), project: mock(() => Promise.resolve({})) },
+    };
+    return store;
+  };
+
+  beforeEach(() => {
+    mockView = {
+      id: 7,
+      ordering: ["-tasks:id"],
+      serializedFilters: filters,
+      conjunction: "and",
+      selected: { snapshot: { all: false, included: [] } },
+      reload: mock(() => Promise.resolve()),
+      clearSelection: mock(() => {}),
+      unlock: mock(() => {}),
+      lock: mock(() => {}),
+    };
+  });
+
+  afterEach(() => {
+    localStorage.removeItem("dm:labelstream:mode");
+  });
+
+  it("reads the history of a Label Tasks As Displayed stream with the same filters as next_task", async () => {
+    localStorage.setItem("dm:labelstream:mode", "filtered");
+    const store = createStore();
+
+    await store.invokeAction("next_task");
+
+    const [, request] = store._sdk.api.invokeAction.mock.calls[0];
+    const scope = { ordering: ["-tasks:id"], filters: { conjunction: "and", items: filters } };
+    expect(request.body).toEqual(scope);
+    expect(JSON.parse(store.labelStreamHistoryParams.query)).toEqual(scope);
+  });
+
+  it("reads the whole history for a Label All Tasks stream with nothing selected", async () => {
+    localStorage.setItem("dm:labelstream:mode", "all");
+    const store = createStore();
+
+    await store.invokeAction("next_task");
+
+    const [, request] = store._sdk.api.invokeAction.mock.calls[0];
+    expect(request.body).toEqual({});
+    expect(store.labelStreamHistoryParams).toEqual({});
+  });
+});

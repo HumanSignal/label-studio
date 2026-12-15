@@ -29,7 +29,12 @@ from label_studio_sdk.label_interface.interface import LabelInterface
 from ml.serializers import MLBackendSerializer
 from projects.functions.next_task import get_next_task
 from projects.functions.search import search_projects
-from projects.functions.stream_history import get_label_stream_history
+from projects.functions.stream_history import (
+    get_label_stream_history,
+    label_stream_counts,
+    label_stream_scope_tasks,
+    scope_label_stream_history,
+)
 from projects.functions.utils import recalculate_created_annotations_and_labels_from_scratch
 from projects.import_health import ensure_import_job_statuses, health_check_import_job
 from projects.models import Project, ProjectImport, ProjectManager, ProjectReimport, ProjectSummary
@@ -490,8 +495,24 @@ class LabelStreamHistoryAPI(generics.RetrieveAPIView):
         project = self.get_object()
 
         history = get_label_stream_history(request.user, project)
+        history = scope_label_stream_history(request, project, history)
 
         return Response(history)
+
+
+@extend_schema(exclude=True)
+class LabelStreamCountsAPI(generics.RetrieveAPIView):
+    """The "M of N" counter of a Data Manager label stream, over the tasks its ``query`` covers (FIT-3976)."""
+
+    permission_required = all_permissions.tasks_view
+    queryset = Project.objects.all()
+
+    def stream_tasks(self, request, project):
+        return label_stream_scope_tasks(request, project)
+
+    def get(self, request, *args, **kwargs):
+        project = self.get_object()
+        return Response(label_stream_counts(self.stream_tasks(request, project), request.user, project))
 
 
 @method_decorator(
