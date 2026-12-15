@@ -104,3 +104,11 @@ To add a custom model, enter the following:
     - Endpoint: `https://router.huggingface.co/together/v1`
     - API key: `<your-hf-api-key>`
     - Auth token: empty
+
+#### Example with Nodecode Cyber v1
+1. Create a Nodecode API key at [https://nodecode.ai/account/keys](https://nodecode.ai/account/keys). [Nodecode Cyber v1](https://nodecode.ai/cyber) is an OpenAI-compatible API (abliterated DeepSeek V4.1 Flash, 1M context, zero data retention).
+2. In `API Keys`, add to `Custom` provider:
+    - Name: `nodecode-cyber-v1`
+    - Endpoint: `https://api.nodecode.ai/v1`
+    - API key: `<your-nodecode-api-key>`
+    - Auth token: empty
