@@ -28,6 +28,14 @@ REACT_CODE_TOKEN_TTL_DEFAULT = 3600
 REACT_CODE_TOKEN_TTL_MIN = 60
 REACT_CODE_TOKEN_TTL_MAX = 86400
 
+# Media types a browser renders as a document that can run scripts. This endpoint serves from the
+# application origin, so such a response gets an empty sandbox (opaque origin, no scripts), the
+# same policy the upload download endpoint applies. Any `+xml` type is included too.
+DOCUMENT_CONTENT_TYPES = frozenset(
+    ['text/html', 'application/xhtml+xml', 'image/svg+xml', 'text/xml', 'application/xml']
+)
+DOCUMENT_SANDBOX_CSP = 'sandbox'
+
 
 class ReactCodeTokenSerializer(serializers.Serializer):
     project_id = serializers.IntegerField(required=True)
@@ -75,6 +83,18 @@ def _decode_fileuri(raw: str) -> str:
         return base64.urlsafe_b64decode(raw.encode()).decode()
     except Exception:
         return unquote(raw)
+
+
+def _is_document_type(content_type) -> bool:
+    media_type = (content_type or '').split(';', 1)[0].strip().lower()
+    return media_type in DOCUMENT_CONTENT_TYPES or media_type.endswith('+xml')
+
+
+def _sandbox_document(response: HttpResponse) -> HttpResponse:
+    """Serve markup with an opaque origin so its scripts cannot act with the viewer's session."""
+    if _is_document_type(response.get('Content-Type')):
+        response['Content-Security-Policy'] = DOCUMENT_SANDBOX_CSP
+    return response
 
 
 def _add_cors_headers(response: HttpResponse) -> HttpResponse:
@@ -134,6 +154,11 @@ class ReactCodeResolveView(ResolveStorageUriAPIMixin, APIView):
         return _add_cors_headers(response)
 
     def get(self, request, *args, **kwargs):
+        # Every branch below (local uploads, avatars, storage resolve) returns bytes from the
+        # application origin, so a document type is sandboxed whichever branch served it.
+        return _sandbox_document(self._get(request, *args, **kwargs))
+
+    def _get(self, request, *args, **kwargs):
         token = kwargs.get('token')
         fileuri = request.GET.get('fileuri')
 
