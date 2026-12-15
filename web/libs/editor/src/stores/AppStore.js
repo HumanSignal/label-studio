@@ -788,6 +788,17 @@ export default types
       self.queuePosition = clamp(self.queuePosition + number, 1, self.queueTotal);
     }
 
+    /**
+     * Set the counter of a Data Manager stream (FIT-3976): its filtered or selected tasks, not the whole project.
+     * Submit and skip move the position from there.
+     * @param {number} total
+     * @param {number} done
+     */
+    function setQueueCounts(total, done) {
+      self.queueTotal = total;
+      self.queuePosition = total > 0 ? Math.min(done + 1, total) : done + 1;
+    }
+
     function submitAnnotation() {
       if (self.isSubmitting || self.isLoading) return;
 
@@ -1281,6 +1292,7 @@ export default types
       prevTask,
       postponeTask,
       incrementQueuePosition,
+      setQueueCounts,
       beforeDestroy() {
         ToolsManager.removeAllTools();
       },

@@ -419,6 +419,19 @@ describe("AppStore", () => {
       expect(store.queuePosition).toBe(1);
     });
 
+    it("setQueueCounts shows a Data Manager stream's own counts, then submit/skip move the position", () => {
+      // FIT-3976: "Label Tasks As Displayed" counts the filtered tasks (5), not the project (20)
+      const store = createStore({ queueTotal: 20, queuePosition: 1 });
+      store.setQueueCounts(5, 2);
+      expect([store.queuePosition, store.queueTotal]).toEqual([3, 5]);
+
+      store.incrementQueuePosition();
+      expect([store.queuePosition, store.queueTotal]).toEqual([4, 5]);
+
+      store.setQueueCounts(5, 5);
+      expect(store.queuePosition).toBe(5);
+    });
+
     it("addAnnotationToTaskHistory updates current task entry", () => {
       const store = createStore();
       store.initializeStore({});

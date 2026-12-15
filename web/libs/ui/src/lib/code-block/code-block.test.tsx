@@ -16,4 +16,12 @@ describe("CodeBlock", () => {
     fireEvent.click(copy);
     expect(onSubmit).not.toHaveBeenCalled();
   });
+
+  it("keeps the text clear of the Copy button", () => {
+    const { container, rerender } = render(<CodeBlock code="line" allowCopy />);
+    expect(container.querySelector("pre")?.className).toContain("pr-widest");
+
+    rerender(<CodeBlock code="line" />);
+    expect(container.querySelector("pre")?.className).not.toContain("pr-widest");
+  });
 });

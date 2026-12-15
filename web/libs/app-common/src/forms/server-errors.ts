@@ -64,6 +64,17 @@ export function readServerErrors(result: unknown, isOnScreen: (name: string) => 
   return { fields, message: typeof detail === "string" && detail ? detail : "Could not save. Try again." };
 }
 
+/** The reason a save failed, as one sentence for a toast: the server's messages without field names, or null. */
+export function failureText(result: unknown): string | null {
+  if (result instanceof Error) return result.message || null;
+  const messages = Object.values(flatten(getValidationErrors(result) ?? {})).flat();
+  if (messages.length > 0) return messages.join(" ");
+  const failure = (result ?? {}) as Failure;
+  const response = isRecord(failure.response) ? failure.response : {};
+  const detail = response.detail ?? failure.error;
+  return typeof detail === "string" && detail ? detail : null;
+}
+
 /**
  * A result the form must not report as saved. The API provider hands back a bare `Response` when the request
  * itself failed (offline); a result from the provider carries `$meta`, and only `ok: true` is a save.

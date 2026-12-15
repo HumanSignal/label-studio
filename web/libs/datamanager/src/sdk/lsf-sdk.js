@@ -744,6 +744,27 @@ export class LSFWrapper {
     this.lsf.userLabels.init(controls);
   }
 
+  /**
+   * Read the "M of N" counter of a Data Manager stream once, without holding up its first task. The total does
+   * not change as the user submits, and the editor moves the position itself, so tasks submitted or skipped while
+   * the request was out are added on top (FIT-3976). On failure the project counter stays.
+   * @private
+   */
+  loadLabelStreamCounts(streamScope) {
+    const startPosition = this.lsf.queuePosition;
+
+    return this.datamanager.store
+      .apiCall("labelStreamCounts", { projectId: this.datamanager.store.project.id, ...streamScope }, undefined, {
+        errorHandler: () => true,
+      })
+      .then((counts) => {
+        if (!this.lsf || !counts || counts.error || !isDefined(counts.queue_total)) return;
+        const movedMeanwhile = Math.max(0, (this.lsf.queuePosition ?? startPosition) - startPosition);
+        this.lsf.setQueueCounts?.(counts.queue_total, counts.queue_done + movedMeanwhile);
+      })
+      .catch(() => {});
+  }
+
   onLabelStudioLoad = async (ls) => {
     this.datamanager.invoke("labelStudioLoad", ls);
     this.lsf = ls;
@@ -755,8 +776,14 @@ export class LSFWrapper {
 
     if (!this.lsf.task) this.setLoading(true);
 
+    // A Data Manager stream ("Label Tasks As Displayed", selected tasks) covers only its filtered or selected
+    // tasks: its history keeps only those, and its counter counts only those (FIT-3976)
+    const streamScope = this.labelStream ? this.datamanager.store.labelStreamHistoryParams : {};
+    if (streamScope.query) this.loadLabelStreamCounts(streamScope);
+
     const _taskHistory = await this.datamanager.store.taskStore.loadTaskHistory({
       projectId: this.datamanager.store.project.id,
+      ...streamScope,
     });
 
     this.lsf.setTaskHistory(_taskHistory);

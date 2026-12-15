@@ -83,6 +83,21 @@ describe("Field", () => {
     expect(container.firstElementChild?.getAttribute("data-layout")).toBe("horizontal");
   });
 
+  it("gives a wide control a fixed column in horizontal layout only", () => {
+    const { container, rerender } = render(
+      <Field label="Key" layout="horizontal" controlSize="wide">
+        <Input />
+      </Field>,
+    );
+    expect(container.firstElementChild?.getAttribute("data-control-size")).toBe("wide");
+    rerender(
+      <Field label="Key" controlSize="wide">
+        <Input />
+      </Field>,
+    );
+    expect(container.firstElementChild?.hasAttribute("data-control-size")).toBe(false);
+  });
+
   it("sets a short label beside its control in inline layout", () => {
     const { container } = render(
       <Field label="Columns" layout="inline">

@@ -162,9 +162,13 @@ type TreeSelectBranchProps = Omit<
 /** The icon sits further from the control than from its label, so it reads with the label. */
 const NODE_ICON_SPACING = "ml-tight -mr-tighter";
 
-function NodeIcon({ node }: { node: TreeSelectNode }) {
-  if (node.icon != null)
-    return <span className={cn("flex shrink-0 items-center", NODE_ICON_SPACING)}>{node.icon}</span>;
+/** A node's icon, in its row and in the tag that shows it picked. */
+/** Whether NodeIcon draws anything for this node. */
+export const hasNodeIcon = (node: TreeSelectNode) =>
+  node.icon != null || node.type === "workspace" || node.type === "project";
+
+export function NodeIcon({ node, spacing = NODE_ICON_SPACING }: { node: TreeSelectNode; spacing?: string }) {
+  if (node.icon != null) return <span className={cn("flex shrink-0 items-center", spacing)}>{node.icon}</span>;
   // The product's own workspace folder and project book, kept as custom icons: tinted fill, 1.5 stroke.
   if (node.type === "workspace" || node.type === "project") {
     const Icon = node.type === "workspace" ? IconEmptyFolder : IconClosedBook;
@@ -178,7 +182,7 @@ function NodeIcon({ node }: { node: TreeSelectNode }) {
         color={node.color ?? "var(--color-accent-sand-subtlest)"}
         stroke={color}
         fillOpacity={0.3}
-        className={cn("shrink-0 [&_path]:[stroke-width:1.5]", NODE_ICON_SPACING)}
+        className={cn("shrink-0 [&_path]:[stroke-width:1.5]", spacing)}
       />
     );
   }

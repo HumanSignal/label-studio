@@ -34,12 +34,13 @@ export function CodeBlock({
         className,
       )}
     >
-      <pre className="whitespace-pre-wrap">{code.trim()}</pre>
+      <pre className={cnm("whitespace-pre-wrap", allowCopy && "pr-widest")}>{code.trim()}</pre>
       {allowCopy && (
         <Button
           type="button"
           size="small"
           look="ghost"
+          variant="neutral"
           className="absolute top-1 right-2"
           onClick={() => copyCode(code)}
           aria-label="Copy"

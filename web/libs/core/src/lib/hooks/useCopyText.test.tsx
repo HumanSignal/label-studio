@@ -82,7 +82,16 @@ describe("useCopyText", () => {
     warnSpy.mockRestore();
   });
 
-  it("does not throw when navigator.clipboard.writeText is missing entirely", async () => {
+  function withExecCommand(execCommand: ((command: string) => boolean) | undefined, run: () => Promise<void>) {
+    const original = Object.getOwnPropertyDescriptor(document, "execCommand");
+    Object.defineProperty(document, "execCommand", { value: execCommand, configurable: true, writable: true });
+    return run().finally(() => {
+      if (original) Object.defineProperty(document, "execCommand", original);
+      else delete (document as unknown as Record<string, unknown>).execCommand;
+    });
+  }
+
+  it("does not throw when there is no clipboard API and no copy command", async () => {
     Object.defineProperty(navigator, "clipboard", {
       value: undefined,
       configurable: true,
@@ -90,14 +99,75 @@ describe("useCopyText", () => {
     });
     const warnSpy = spyOn(console, "warn").mockImplementation(() => {});
 
-    const { result } = renderHook(() => useCopyText({ defaultText: "abc", timeout: 50 }));
-    await act(async () => {
-      result.current[0]();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+    await withExecCommand(undefined, async () => {
+      const { result } = renderHook(() => useCopyText({ defaultText: "abc", timeout: 50 }));
+      await act(async () => {
+        result.current[0]();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+
+      expect(result.current[1]).toBe(false);
+      expect(warnSpy).toHaveBeenCalled();
+    });
+    warnSpy.mockRestore();
+  });
+
+  it("copies with the copy command on a page with no clipboard API (plain http)", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+    let copiedText = "";
+    const execCommand = mock((command: string) => {
+      copiedText = (document.activeElement as HTMLTextAreaElement | null)?.value ?? "";
+      return command === "copy";
     });
 
-    expect(result.current[1]).toBe(false);
-    expect(warnSpy).toHaveBeenCalled();
-    warnSpy.mockRestore();
+    await withExecCommand(execCommand, async () => {
+      const { result } = renderHook(() => useCopyText({ defaultText: "abc", timeout: 50 }));
+      await act(async () => {
+        result.current[0]();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+
+      expect(execCommand).toHaveBeenCalledWith("copy");
+      expect(copiedText).toBe("abc");
+      expect(result.current[1]).toBe(true);
+      expect(document.querySelector("textarea")).toBeNull();
+    });
+  });
+
+  it("puts its helper field next to the focused element, so a dialog holding it keeps the focus inside", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+    const dialog = document.createElement("div");
+    const copyButton = document.createElement("button");
+    dialog.appendChild(copyButton);
+    document.body.appendChild(dialog);
+    copyButton.focus();
+    let helperInsideDialog = false;
+    const execCommand = mock(() => {
+      helperInsideDialog = dialog.contains(document.activeElement);
+      return true;
+    });
+
+    try {
+      await withExecCommand(execCommand, async () => {
+        const { result } = renderHook(() => useCopyText({ defaultText: "abc", timeout: 50 }));
+        await act(async () => {
+          result.current[0]();
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+
+        expect(helperInsideDialog).toBe(true);
+        expect(document.activeElement).toBe(copyButton);
+      });
+    } finally {
+      dialog.remove();
+    }
   });
 });

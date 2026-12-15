@@ -10,13 +10,11 @@ import { PeopleList } from "./PeopleList";
 import "./PeoplePage.prefix.css";
 import { TokenSettingsModal } from "@humansignal/app-common/blocks/TokenSettingsModal";
 import { IconPlus } from "@humansignal/icons";
-import { useToast } from "@humansignal/ui";
 import { InviteLink } from "./InviteLink";
 import { SelectedUser } from "./SelectedUser";
 
 export const PeoplePage = () => {
   const [tokenSettingsOpen, setTokenSettingsOpen] = useState(false);
-  const toast = useToast();
   const [selectedUser, setSelectedUser] = useState(null);
   const [invitationOpen, setInvitationOpen] = useState(false);
 
@@ -90,12 +88,7 @@ export const PeoplePage = () => {
         dataTestId="api-token-settings-modal"
       >
         {tokenSettingsOpen && (
-          <TokenSettingsModal
-            onSaved={() => {
-              toast.show({ message: "API Token settings saved" });
-              setTokenSettingsOpen(false);
-            }}
-          />
+          <TokenSettingsModal savedMessage="API Token settings saved" onSaved={() => setTokenSettingsOpen(false)} />
         )}
       </ModalWindow>
     </div>

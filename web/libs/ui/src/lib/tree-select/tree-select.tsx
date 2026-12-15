@@ -18,7 +18,14 @@ import { Button } from "../button/button";
 import { Dropdown, type DropdownRef } from "../dropdown/dropdown";
 import { Input } from "../input/input";
 import { Spinner } from "../spinner/spinner";
-import { TreeRows, type TreeRowsProps, type TreeSelectCheckState, type TreeSelectNode } from "./tree-rows";
+import {
+  hasNodeIcon,
+  NodeIcon,
+  TreeRows,
+  type TreeRowsProps,
+  type TreeSelectCheckState,
+  type TreeSelectNode,
+} from "./tree-rows";
 import {
   deriveCheckStates,
   filterTree,
@@ -84,6 +91,8 @@ export type TreeSelectProps = EngineProps & {
   size?: ControlSize;
   placeholder?: string;
   disabled?: boolean;
+  /** Draws the trigger in its error state, as an invalid Select. */
+  invalid?: boolean;
   /** Replaces the selected values in the trigger, e.g. with a SummaryLabel. */
   selectionTrigger?: ReactNode | ((selection: { values: string[]; nodes: TreeSelectNode[] }) => ReactNode);
   triggerClassName?: string;
@@ -158,6 +167,7 @@ export const TreeSelect = ({
   size,
   placeholder,
   disabled = false,
+  invalid = false,
   selectionTrigger,
   triggerClassName,
   triggerProps,
@@ -253,16 +263,23 @@ export const TreeSelect = ({
   }, [baseNodes, query, searchFilter, searchResults, searching, single]);
 
   // Open the matches once per query: a new nodes array for the same query keeps what the user collapsed.
+  // When the search ends, what it opened stays open, so the match is still in view.
   const expandedForQuery = useRef<string>();
+  const searchExpandedRef = useRef(searchExpanded);
+  searchExpandedRef.current = searchExpanded;
   useEffect(() => {
     if (!narrowed) {
+      if (expandedForQuery.current !== undefined && expandedKeys === undefined) {
+        const opened = searchExpandedRef.current;
+        setInnerExpanded((keys) => Array.from(new Set([...keys, ...opened])));
+      }
       expandedForQuery.current = undefined;
       return;
     }
     if (expandedForQuery.current === query) return;
     expandedForQuery.current = query;
     setSearchExpanded(narrowed.expandedKeys);
-  }, [narrowed, query]);
+  }, [expandedKeys, narrowed, query]);
 
   const hasAll = !!allLabel && selection === "multiple";
   const allValues = useMemo(() => (hasAll ? selectableValues(baseNodes) : []), [baseNodes, hasAll]);
@@ -582,7 +599,12 @@ export const TreeSelect = ({
           </Badge>
         ) : (
           committedNodes.map((node) => (
-            <Badge key={node.key} size={size === "smaller" ? "small" : undefined} data-testid="tree-select-tag">
+            <Badge
+              key={node.key}
+              size={size === "smaller" ? "small" : undefined}
+              icon={hasNodeIcon(node) ? <NodeIcon node={node} spacing="" /> : undefined}
+              data-testid="tree-select-tag"
+            >
               {textOfNode(node)}
             </Badge>
           ))
@@ -618,8 +640,9 @@ export const TreeSelect = ({
           aria-expanded={open}
           aria-haspopup="tree"
           aria-disabled={disabled || undefined}
+          aria-invalid={invalid || undefined}
           className={cnm(
-            root.elem("input").mod({ growable: growableTrigger }).toClassName(),
+            root.elem("input").mod({ growable: growableTrigger, invalid }).toClassName(),
             disabled && "cursor-not-allowed opacity-50",
             triggerClassName,
             triggerProps?.className,

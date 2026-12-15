@@ -2,6 +2,7 @@ import {
   cloneElement,
   type CSSProperties,
   forwardRef,
+  type KeyboardEvent,
   type MouseEvent,
   useCallback,
   useContext,
@@ -253,12 +254,22 @@ const DropdownComponent = forwardRef<DropdownRef, DropdownProps>(
       [animated, props.enabled],
     );
 
+    // The browser anchors a menu only to a trigger earlier in the page. A menu that mounted with its dialog can sit
+    // before the dialog in <body>, so it opens off-screen: move it after the trigger first.
+    const keepAfterTrigger = useCallback(() => {
+      const menu = dropdown.current;
+      const trigger = triggerRef?.current as Node | null | undefined;
+      if (props.inline === true || !menu || !trigger || menu.parentNode !== document.body) return;
+      if (menu.compareDocumentPosition(trigger) & Node.DOCUMENT_POSITION_FOLLOWING) document.body.appendChild(menu);
+    }, [props.inline, triggerRef]);
+
     const toggle = useCallback(
       async (updatedState?: boolean, disableAnimation?: boolean) => {
         const newState = updatedState ?? !requestedVisible.current;
         if (requestedVisible.current === newState) return;
 
         requestedVisible.current = newState;
+        if (newState) keepAfterTrigger();
         props.onToggle?.(newState);
         await performAnimation(newState, disableAnimation);
         if (requestedVisible.current !== newState) return;
@@ -266,7 +277,7 @@ const DropdownComponent = forwardRef<DropdownRef, DropdownProps>(
         setVisible(newState);
         props.onVisibilityChanged?.(newState);
       },
-      [performAnimation, props],
+      [performAnimation, props, keepAfterTrigger],
     );
 
     const close = useCallback(
@@ -470,6 +481,8 @@ const DropdownComponent = forwardRef<DropdownRef, DropdownProps>(
       <div
         ref={dropdown as any}
         data-testid={props.dataTestId}
+        data-ds-dropdown=""
+        data-open={visibility !== null || undefined}
         {...(props.dataAttributes || {})}
         className={rootName
           .mod({
@@ -480,6 +493,12 @@ const DropdownComponent = forwardRef<DropdownRef, DropdownProps>(
           .toClassName()}
         style={compositeStyles}
         onClick={(e: MouseEvent) => e.stopPropagation()}
+        // A dialog leaves an Escape pressed in an open dropdown to the dropdown: close it and give the focus back.
+        onKeyDown={(e: KeyboardEvent) => {
+          if (e.key !== "Escape" || visibility === null) return;
+          close();
+          (triggerRef?.current as HTMLElement | null | undefined)?.focus?.();
+        }}
       >
         {shouldRenderContent ? content : null}
       </div>

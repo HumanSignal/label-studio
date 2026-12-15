@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ApiContext } from "@humansignal/core";
+import { ToastContext } from "@humansignal/ui";
 import { recordRequests } from "../../forms/testing";
 
 globalThis.location ??= window.location;
@@ -159,5 +160,60 @@ describe("Token settings form", () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ["api-settings"] });
     recorder.restore();
+  });
+
+  it("confirms the save with the one settings toast", async () => {
+    const show = mock(() => "toast");
+    const recorder = recordRequests({});
+    const view = render(
+      <ToastContext.Provider value={{ show, dismiss: mock() }}>
+        <Provider store={store}>
+          <ApiContext.Provider value={{ callApi: recorder.callApi } as any}>
+            <TokenSettingsModalView settings={stored} showTTL />
+          </ApiContext.Provider>
+        </Provider>
+      </ToastContext.Provider>,
+    );
+    fireEvent.click(screen.getByLabelText(/^Legacy Tokens/));
+    fireEvent.submit(view.container.querySelector("form") as HTMLFormElement);
+    await waitFor(() => expect(show).toHaveBeenCalledTimes(1));
+    expect(show).toHaveBeenCalledWith({ message: "Settings saved successfully" });
+    recorder.restore();
+  });
+});
+
+describe("Token settings with an identity check", () => {
+  const challenged = {
+    $meta: { ok: false, status: 403 },
+    response: {
+      detail: "Confirm your identity to continue.",
+      display_context: { step_up: { method: "password", reauthenticate_url: "/user/login/" } },
+    },
+  };
+
+  it("shows no error and keeps Save enabled when the user cancels the check", async () => {
+    const { StepUpProvider } = await import("../../components/step-up/step-up-provider");
+    const callApi = mock(async () => challenged);
+    const onSaved = mock();
+    const view = render(
+      <Provider store={store}>
+        <ApiContext.Provider value={{ callApi } as any}>
+          <StepUpProvider>
+            <TokenSettingsModalView settings={stored} showTTL onSaved={onSaved} />
+          </StepUpProvider>
+        </ApiContext.Provider>
+      </Provider>,
+    );
+    fireEvent.click(screen.getByLabelText(/^Legacy Tokens/));
+    fireEvent.submit(view.container.querySelector("form") as HTMLFormElement);
+
+    fireEvent.click(await screen.findByTestId("step-up-cancel"));
+
+    await waitFor(() => expect(screen.queryByTestId("step-up-cancel")).toBeNull());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save Changes" })).toBeEnabled());
+    expect(screen.queryByTestId("form-message")).toBeNull();
+    expect(screen.queryByText("Confirm your identity to continue.")).toBeNull();
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(callApi).toHaveBeenCalledTimes(1);
   });
 });

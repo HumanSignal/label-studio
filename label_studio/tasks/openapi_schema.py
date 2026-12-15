@@ -88,6 +88,8 @@ annotation_response_example = {
     'lead_time': 10,
     # A partial annotation; null for a full one
     'asked_dimensions': ['bboxes'],
+    # Answers it was given pre-selected; null when none
+    'locked_answers': None,
 }
 
 prediction_response_example = {

@@ -31,6 +31,8 @@ export interface UseTagAutocompleteReturn<T> {
   setHighlightedOptionIndex: (index: number) => void;
   handleKeyDown: (e: React.KeyboardEvent) => void;
   handlePaste: (e: React.ClipboardEvent) => void;
+  /** Adds the tags in a text, split on the separators. */
+  commitText: (text: string) => void;
   focusInput: () => void;
 
   // Validation
@@ -52,7 +54,16 @@ export function useTagAutocomplete<T = string>(
     onClose,
     minSearchLength = 2,
     createTagCallbackRef,
+    separators: separatorList,
   } = props;
+  // Read as one key, so a separators array written inline does not rebuild everything on each render.
+  const separatorKey = (separatorList ?? [","]).join("");
+  const separators = useMemo(() => [...separatorKey], [separatorKey]);
+  const splitter = useMemo(
+    () =>
+      new RegExp(`[${separators.map((sep) => (sep === " " ? "\\s" : sep.replace(/[\\\]^-]/g, "\\$&"))).join("")}]+`),
+    [separators],
+  );
 
   // Refs
   const inputRef = useRef<HTMLInputElement>(null);
@@ -218,26 +229,14 @@ export function useTagAutocomplete<T = string>(
 
   // Paste handler: only supported when allowCreate=true (no server-side search).
   // When allowCreate=false the user must search and select tags individually.
-  const handlePaste = useCallback(
-    (e: React.ClipboardEvent) => {
-      const text = e.clipboardData.getData("text");
-      if (!text.includes(",")) return;
-
-      e.preventDefault();
-
-      if (!props.allowCreate) {
-        setError("Pasting multiple values is not supported here. Please search and select tags individually.");
-        return;
-      }
-
-      setError(null);
+  /** Adds the tags in a text, split on the separators, skipping ones already chosen. */
+  const commitText = useCallback(
+    (text: string) => {
       const parts = text
-        .split(",")
+        .split(splitter)
         .map((s) => s.trim())
         .filter(Boolean);
-
-      // Build all new values at once to avoid stale-closure issues with selectOption
-      const newParts = (parts as T[]).filter((p) => !selectedValues.includes(p));
+      const newParts = [...new Set(parts as T[])].filter((p) => !selectedValues.includes(p));
       if (newParts.length > 0) {
         const newValues = [...selectedValues, ...newParts];
         if (controlledValue === undefined) {
@@ -247,7 +246,25 @@ export function useTagAutocomplete<T = string>(
       }
       setQueryState("");
     },
-    [props.allowCreate, selectedValues, controlledValue, onChange],
+    [splitter, selectedValues, controlledValue, onChange],
+  );
+
+  const handlePaste = useCallback(
+    (e: React.ClipboardEvent) => {
+      const text = e.clipboardData.getData("text");
+      if (!splitter.test(text)) return;
+
+      e.preventDefault();
+
+      if (!props.allowCreate) {
+        setError("Pasting multiple values is not supported here. Please search and select tags individually.");
+        return;
+      }
+
+      setError(null);
+      commitText(text);
+    },
+    [props.allowCreate, splitter, commitText],
   );
 
   // Keyboard handler
@@ -326,8 +343,8 @@ export function useTagAutocomplete<T = string>(
           // CMDK will handle selection via onSelect callback
           break;
 
-        // Comma - simulate Enter keypress
-        case ",": {
+        // A separator (a comma unless set) - simulate Enter keypress
+        case separators.includes(e.key) ? e.key : "\u0000": {
           e.preventDefault();
           e.stopPropagation();
 
@@ -423,6 +440,7 @@ export function useTagAutocomplete<T = string>(
       setIsOpen,
       minSearchLength,
       createTagCallbackRef,
+      separators,
     ],
   );
 
@@ -454,6 +472,7 @@ export function useTagAutocomplete<T = string>(
     setHighlightedOptionIndex,
     handleKeyDown,
     handlePaste,
+    commitText,
     focusInput,
 
     // Validation

@@ -17,6 +17,7 @@ import { User } from "./Users";
 import { ActivityObserver } from "../utils/ActivityObserver";
 import { normalizeColumnActionErrors } from "../utils/column-action-errors";
 import { parseDmQueryParam } from "../utils/helpers";
+import { labelStreamScopeParams } from "./labelStreamScope";
 
 /**
  * @type {ActivityObserver | null}
@@ -24,6 +25,16 @@ import { parseDmQueryParam } from "../utils/helpers";
 let networkActivity = null;
 
 const PROJECTS_FETCH_PERIOD = 20 * 1000; // interaction timer for 20 sec fetch period for project api
+
+/** The tab's ordering, selection and filters, as Data Manager actions receive them. */
+const viewActionParams = (view) => ({
+  ordering: view.ordering,
+  selectedItems: view.selected?.snapshot ?? { all: false, included: [] },
+  filters: {
+    conjunction: view.conjunction ?? "and",
+    items: view.serializedFilters ?? [],
+  },
+});
 
 export const AppStore = types
   .model("AppStore", {
@@ -85,6 +96,17 @@ export const AppStore = types
 
     get currentView() {
       return self.viewsStore.selected;
+    },
+
+    /**
+     * Query params for the label stream history: the same filters, ordering and selection as next_task, so the
+     * history keeps only tasks this stream covers (FIT-3976). Empty for a whole-project stream.
+     */
+    get labelStreamHistoryParams() {
+      const view = self.currentView;
+      if (!view) return {};
+      const scope = labelStreamScopeParams(viewActionParams(view), localStorage.getItem("dm:labelstream:mode"));
+      return Object.keys(scope).length ? { query: JSON.stringify(scope) } : {};
     },
 
     get dataStore() {
@@ -819,7 +841,6 @@ export const AppStore = types
 
       const needsLock = self.availableActions.findIndex((a) => a.id === actionId) >= 0;
 
-      const { selected } = view;
       const actionCallback = self.SDK.getAction(actionId);
 
       if (view && needsLock && !actionCallback) view.lock();
@@ -827,34 +848,12 @@ export const AppStore = types
       const labelStreamMode = localStorage.getItem("dm:labelstream:mode");
 
       // @todo this is dirty way to sync across nested apps
-      // don't apply filters for "all" on "next_task"
-      const actionParams = {
-        ordering: view.ordering,
-        selectedItems: selected?.snapshot ?? { all: false, included: [] },
-        filters: {
-          conjunction: view.conjunction ?? "and",
-          items: view.serializedFilters ?? [],
-        },
-      };
+      const viewParams = viewActionParams(view);
+      // next_task sends only the params of the stream's mode (don't apply filters for "all")
+      const actionParams = actionId === "next_task" ? labelStreamScopeParams(viewParams, labelStreamMode) : viewParams;
 
       if (actionId === "add_data_field") {
         actionParams.visibleTaskIds = view.dataStore?.list?.map((task) => task.id) ?? [];
-      }
-
-      if (actionId === "next_task") {
-        const isSelectAll = actionParams.selectedItems.all === true;
-        const isAllLabelStreamMode = labelStreamMode === "all";
-        const isFilteredLabelStreamMode = labelStreamMode === "filtered";
-        if (isAllLabelStreamMode && !isSelectAll) {
-          delete actionParams.filters;
-
-          if (actionParams.selectedItems.all === false && actionParams.selectedItems.included.length === 0) {
-            delete actionParams.selectedItems;
-            delete actionParams.ordering;
-          }
-        } else if (isFilteredLabelStreamMode) {
-          delete actionParams.selectedItems;
-        }
       }
 
       if (actionCallback instanceof Function) {

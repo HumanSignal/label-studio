@@ -221,6 +221,16 @@ describe("TreeSelect search expansion", () => {
     fireEvent.click(checkbox("Survey analysis"));
     expect(row("Operations")).toHaveAttribute("aria-expanded", "false");
   });
+
+  it("keeps the matches open when the search is cleared", () => {
+    render(<TreeSelect nodes={makeNodes()} ariaLabel="Projects" searchable />);
+    const search = screen.getByRole("textbox");
+    fireEvent.change(search, { target: { value: "vendor" } });
+    expect(row("Operations")).toHaveAttribute("aria-expanded", "true");
+    fireEvent.change(search, { target: { value: "" } });
+    expect(row("Operations")).toHaveAttribute("aria-expanded", "true");
+    expect(row("Research")).toHaveAttribute("aria-expanded", "false");
+  });
 });
 
 describe("TreeSelect tab stop", () => {
@@ -367,5 +377,56 @@ describe("TreeSelect review fixes", () => {
       />,
     );
     expect(screen.getAllByTestId("tree-select-tag").map((tag) => tag.textContent)).toEqual(["Research", "Operations"]);
+  });
+});
+
+describe("TreeSelect dropdown placement", () => {
+  it("moves its menu after the trigger when the menu mounted before it, so the anchor holds", async () => {
+    render(
+      <TreeSelect
+        nodes={makeNodes()}
+        display="dropdown"
+        placeholder="Pick"
+        triggerProps={{ "data-testid": "trigger" }}
+      />,
+    );
+    const trigger = screen.getByTestId("trigger");
+    const menu = Array.from(document.body.querySelectorAll("[data-ds-dropdown]")).pop() as HTMLElement;
+    document.body.insertBefore(menu, document.body.firstChild);
+
+    fireEvent.click(trigger);
+    await screen.findByRole("tree");
+
+    expect(trigger.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe("TreeSelect trigger", () => {
+  const typed = (): TreeSelectNode[] => [
+    {
+      key: "1",
+      value: "1",
+      label: "Research",
+      type: "workspace",
+      color: "#336699",
+      children: [{ key: "1-2", value: "1-2", label: "Survey analysis", type: "project" }],
+    },
+  ];
+
+  it("shows the node icon in each tag", () => {
+    render(<TreeSelect nodes={typed()} display="dropdown" selectedValues={["1", "1-2"]} preventAutoChildSelection />);
+    const [workspace, project] = screen.getAllByTestId("tree-select-tag");
+    expect(workspace.querySelector('[data-testid="tree-select-workspace-icon"]')).not.toBeNull();
+    expect(project.querySelector('[data-testid="tree-select-project-icon"]')).not.toBeNull();
+  });
+
+  it("marks the trigger invalid", () => {
+    const { rerender } = render(
+      <TreeSelect nodes={typed()} display="dropdown" invalid triggerProps={{ "data-testid": "trigger" }} />,
+    );
+    expect(screen.getByTestId("trigger")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByTestId("trigger").className).toContain("multi-tree-select__input_invalid");
+    rerender(<TreeSelect nodes={typed()} display="dropdown" triggerProps={{ "data-testid": "trigger" }} />);
+    expect(screen.getByTestId("trigger")).not.toHaveAttribute("aria-invalid");
   });
 });

@@ -44,6 +44,30 @@ describe("ModalWindow", () => {
     expect(screen.getByTestId("modal-window-body")).toHaveTextContent("Body");
   });
 
+  it("leaves an Escape pressed inside an open dropdown to the dropdown", async () => {
+    const onOpenChangeSpy = mock<(open: boolean) => void>();
+    render(
+      <ControlledModal title="With a menu" animate={false} onOpenChangeSpy={onOpenChangeSpy}>
+        <div data-ds-dropdown="" data-open="true">
+          <input aria-label="Search the menu" />
+        </div>
+      </ControlledModal>,
+    );
+
+    fireEvent.click(screen.getByTestId("open-btn"));
+    await screen.findByRole("dialog");
+    fireEvent.keyDown(screen.getByLabelText("Search the menu"), { key: "Escape", code: "Escape", bubbles: true });
+
+    expect(onOpenChangeSpy).not.toHaveBeenCalledWith(false);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    await waitFor(() => {
+      const surface = screen.queryByRole("dialog");
+      if (surface) fireEvent.keyDown(surface, { key: "Escape", code: "Escape", bubbles: true, cancelable: true });
+      expect(onOpenChangeSpy).toHaveBeenCalledWith(false);
+    });
+  });
+
   it("closes on Escape", async () => {
     const onOpenChangeSpy = mock<(open: boolean) => void>();
     // `animate={false}` avoids Radix Presence waiting on exit keyframes in JSDOM.

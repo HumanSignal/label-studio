@@ -8,8 +8,18 @@ from botocore.handlers import validate_bucket_name
 from core.utils.io import validate_url_for_ssrf
 from django.conf import settings
 from io_storages.s3.models import S3ExportStorage, S3ImportStorage
-from io_storages.s3.utils import S3StorageError, custom_endpoint_needs_own_keys
-from io_storages.serializers import ExportStorageSerializer, ImportStorageSerializer, StorageTypeField
+from io_storages.s3.utils import (
+    OWN_KEYS_REQUIRED_MESSAGE,
+    S3StorageError,
+    custom_endpoint_needs_own_keys,
+    storage_needs_own_keys,
+)
+from io_storages.serializers import (
+    ExportStorageSerializer,
+    ImportStorageSerializer,
+    StorageTypeField,
+    get_stored_storage,
+)
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
@@ -25,6 +35,8 @@ def _strip_optional_credential(value):
 
 class S3StorageSerializerMixin:
     secure_fields = ['aws_access_key_id', 'aws_secret_access_key', 'aws_session_token']
+    # storages that authenticate another way (IAM role) turn this off
+    requires_own_keys = True
 
     def to_representation(self, instance):
         result = super().to_representation(instance)
@@ -57,8 +69,24 @@ class S3StorageSerializerMixin:
             raise ValidationError(exc.kwargs['report']) from exc
         return value
 
+    def _fill_stored_keys(self, data):
+        # responses never return the keys, so a request that names a saved storage by `id` comes without them
+        storage = get_stored_storage(self) if self.instance is None else None
+        if storage is not None:
+            for attr in self.secure_fields:
+                data[attr] = data.get(attr) or getattr(storage, attr)
+
+    def _check_own_keys(self, data):
+        """Check the key the storage will be saved with: the one in `data`, or the stored one if an update omits it."""
+        if not self.requires_own_keys or not storage_needs_own_keys():
+            return
+        if not data.get('aws_access_key_id', getattr(self.instance, 'aws_access_key_id', None)):
+            raise ValidationError({'aws_access_key_id': [OWN_KEYS_REQUIRED_MESSAGE]})
+
     def validate(self, data):
         data = super().validate(data)
+        self._fill_stored_keys(data)
+        self._check_own_keys(data)
         if not data.get('bucket', None):
             return data
 
@@ -67,10 +95,6 @@ class S3StorageSerializerMixin:
             for key, value in data.items():
                 setattr(storage, key, value)
         else:
-            if 'id' in self.initial_data:
-                storage_object = self.Meta.model.objects.get(id=self.initial_data['id'])
-                for attr in self.secure_fields:
-                    data[attr] = data.get(attr) or getattr(storage_object, attr)
             storage = self.Meta.model(**data)
         if storage.s3_endpoint and not storage.aws_access_key_id and custom_endpoint_needs_own_keys():
             raise ValidationError(

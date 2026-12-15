@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { Field } from "../field/field";
 import { Select } from "./select";
 
 // Mock ResizeObserver which is used by cmdk
@@ -897,6 +898,24 @@ describe("Select Component", () => {
       );
       expect(screen.getByText("Choose one")).toBeInTheDocument();
       expect(screen.getByText("Optional helper text")).toBeInTheDocument();
+    });
+
+    it("is named and described by the Field around it", () => {
+      render(
+        <Field label="Organization role" error="Pick a role">
+          <Select options={["A", "B"] as any} placeholder="Pick" />
+        </Field>,
+      );
+      const trigger = screen.getByLabelText("Organization role");
+      expect(trigger.tagName).toBe("BUTTON");
+      expect(trigger.getAttribute("aria-describedby")).toBe(`${trigger.id}-message`);
+      expect(document.getElementById(`${trigger.id}-message`)?.textContent).toContain("Pick a role");
+    });
+
+    it("keeps the trigger id of triggerProps over the plain id", () => {
+      render(<Select id="plain" triggerProps={{ id: "from-trigger" }} options={["A"] as any} placeholder="Pick" />);
+      expect(document.getElementById("from-trigger")?.tagName).toBe("BUTTON");
+      expect(document.getElementById("plain")).toBeNull();
     });
   });
 

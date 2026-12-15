@@ -53,6 +53,12 @@ export interface TagAutocompleteProps<T = string> {
    */
   allowCreate?: boolean;
 
+  /** Keys that end a typed tag, like a comma; pasted text is split on them too. Defaults to a comma. */
+  separators?: string[];
+
+  /** With allowCreate: text still typed in the field becomes tags when the field loses focus. */
+  commitOnBlur?: boolean;
+
   /** Enable virtual list for large option sets */
   isVirtualList?: boolean;
 

@@ -53,6 +53,17 @@ const todayFormValues = formatDateByNumbers({
 
 const dateInputIds = ["#start-input", "#end-input"];
 
+const toTimestamp = (date: DateOrDateTimeByNumbers, useTime: boolean) => {
+  const hour = useTime && "hour" in date ? (date.hour ?? 0) : 0;
+  const minute = useTime && "minute" in date ? (date.minute ?? 0) : 0;
+  return new Date(date.year, date.month, date.day, hour, minute).getTime();
+};
+
+const isStartAfterEnd = (range: Selected | undefined, useTime: boolean) => {
+  if (!range?.start || !range?.end) return false;
+  return toTimestamp(range.start, useTime) > toTimestamp(range.end, useTime);
+};
+
 let canApply = {
   [Side.start]: { [Field.date]: true, [Field.time]: true },
   [Side.end]: { [Field.date]: true, [Field.time]: true },
@@ -90,6 +101,11 @@ type DateRangePickerProps = {
    * @param key - The key of the selected preset (e.g., "lastSeven", "allTime"), or undefined if custom dates are selected
    */
   setFloatingNowRange?: (key: string | undefined) => void;
+  /**
+   * Optional callback invoked after a range is applied, with the preset it came from (undefined for custom dates)
+   * and whether time was included.
+   */
+  onApply?: (selected: DateOrDateTimeRange, details: { preset: string | undefined; timeMode: boolean }) => void;
   /**
    * Optional key of the currently active floating range preset.
    * When provided, the corresponding preset button in the sidebar will be highlighted.
@@ -131,6 +147,7 @@ export const DateRangePicker = ({
   creationDate,
   initialDates,
   setAppliedDates,
+  onApply,
   setFloatingNowRange,
   floatingRangeKey: initialFloatingRangeKey,
   standalone = false,
@@ -152,6 +169,7 @@ export const DateRangePicker = ({
   const timeModeChanged = hasInitialTime !== timeMode;
   const dateChanged = JSON.stringify(initialFormDates) !== JSON.stringify(formValuesDate);
   const validDates = Object.values(canApply).every((side) => Object.values(side).every((field) => field));
+  const validOrder = !isStartAfterEnd(selectedDates, timeMode);
   const [resetTime, setTimeReset] = useState<boolean>(false);
   const [startOrEnd, setStartOrEnd] = useState<0 | 1 | undefined>();
   const [floatingRangeKey, setFloatingRangeKey] = useState<string | undefined>(initialFloatingRangeKey);
@@ -227,7 +245,7 @@ export const DateRangePicker = ({
       dropdown?.close();
       return;
     }
-    if (!selectedDates || !validDates) return;
+    if (!selectedDates || !validDates || !validOrder) return;
     if (modeChanged) nullMode?.onChange(false);
     const { start: startDate, end: endDate } = selectedDates;
     const fromString = formatDateString({ date: startDate, useTime: timeMode, showMeridian: true });
@@ -236,6 +254,7 @@ export const DateRangePicker = ({
 
     setAppliedDates(selectedModeAdjusted, { fromString, toString });
     setFloatingNowRange && setFloatingNowRange(floatingRangeKey);
+    onApply?.(selectedModeAdjusted, { preset: floatingRangeKey, timeMode });
     dropdown?.close();
   };
 
@@ -262,7 +281,7 @@ export const DateRangePicker = ({
   const { value: numberOfDaysValue, text: numberOfDaysText } = getNumberOfDaysBetweenDatesToDisplay(selectedDates);
   // With nothing applied (`hasSelection` false) the prefilled range is only a suggestion, so it can be applied as is.
   const applyEnabled = rangePending
-    ? (dateChanged || timeModeChanged || modeChanged || !hasSelection) && validDates
+    ? (dateChanged || timeModeChanged || modeChanged || !hasSelection) && validDates && validOrder
     : modeChanged;
 
   return (

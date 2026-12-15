@@ -137,6 +137,10 @@ const sizeToMaxWidthClass: Record<Exclude<ModalWindowSize, "fullscreen">, string
  * The ModalWindow close button. Use it inside a custom `header` (with `showCloseButton={false}`) so the dialog
  * closes through ModalWindow instead of a Radix primitive imported by the screen.
  */
+/** An Escape pressed inside an open DS dropdown closes that dropdown, not the dialog it opened from. */
+const escapeBelongsToDropdown = (event: KeyboardEvent) =>
+  event.target instanceof Element && event.target.closest("[data-ds-dropdown][data-open]") !== null;
+
 export function ModalWindowCloseButton({ className }: { className?: string }) {
   return (
     <DialogPrimitive.Close asChild>
@@ -275,7 +279,10 @@ export function ModalWindow({
           onInteractOutside={blockDismissFromOutside ? (e) => e.preventDefault() : undefined}
           onFocusOutside={closeOnFocusOutside && !stack.covered ? undefined : (e) => e.preventDefault()}
           onOpenAutoFocus={onOpenAutoFocus}
-          onEscapeKeyDown={onEscapeKeyDown}
+          onEscapeKeyDown={(event) => {
+            if (escapeBelongsToDropdown(event)) event.preventDefault();
+            else onEscapeKeyDown?.(event);
+          }}
           onCloseAutoFocus={onCloseAutoFocus}
         >
           {showHeaderChrome ? (
