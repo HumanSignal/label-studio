@@ -33,6 +33,6 @@ stages:
     url: '{django_live_url}/trigger500'
   response:
     json:
-      detail: test
+      detail: Internal server error. Share the error ID with your administrator or support team.
       exc_info: ~
     status_code: 500

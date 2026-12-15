@@ -362,6 +362,7 @@ class TaskAPI(generics.RetrieveUpdateDestroyAPIView):
                 'task_id',
                 'last_action',
                 'asked_dimensions',
+                'locked_answers',
             )
             if ordering == ANNOTATION_ORDERING_ID_DESC:
                 annotations_qs = order_annotations(annotations_qs)

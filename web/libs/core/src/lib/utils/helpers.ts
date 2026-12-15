@@ -36,8 +36,35 @@ export const userDisplayName = (user: Record<string, string> = {}) => {
     : username || email || "";
 };
 
+const copyWithSelection = (text: string): boolean => {
+  if (typeof document === "undefined" || typeof document.execCommand !== "function") {
+    console.warn("[copyText] No clipboard API and no copy command available");
+    return false;
+  }
+  const active = document.activeElement as HTMLElement | null;
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  // Next to the focused element, so a dialog holding it does not take the focus move for a click outside.
+  (active?.parentElement ?? document.body).appendChild(area);
+  area.focus();
+  area.select();
+  try {
+    return document.execCommand("copy");
+  } catch (err) {
+    console.warn("[copyText] Copy command failed:", err);
+    return false;
+  } finally {
+    area.remove();
+    active?.focus();
+  }
+};
+
 /**
- * Copy a string to the clipboard. Resolves to `true` on success and `false` if
+ * Copy a string to the clipboard, with the copy command where the page has no clipboard API (plain http).
+ * Resolves to `true` on success and `false` if
  * the clipboard write was rejected (no permission, opaque-origin sandboxed
  * iframe without the `copyToClipboard` RPC capability, etc.).
  *
@@ -49,10 +76,7 @@ export const userDisplayName = (user: Record<string, string> = {}) => {
  */
 export const copyText = async (text: string): Promise<boolean> => {
   try {
-    if (!navigator?.clipboard?.writeText) {
-      console.warn("[copyText] navigator.clipboard.writeText is not available");
-      return false;
-    }
+    if (!navigator?.clipboard?.writeText) return copyWithSelection(text);
     await navigator.clipboard.writeText(text);
     return true;
   } catch (err) {

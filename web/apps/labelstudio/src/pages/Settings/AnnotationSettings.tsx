@@ -106,14 +106,13 @@ export const AnnotationSettings = () => {
         <Card.Content>
           <Form form={form}>
             <FormSection
-              nested
               title="Labeling Instructions"
               description="Write instructions to help users complete labeling tasks. The instruction field supports HTML markup and it allows use of images, iframes (pdf)."
             >
               <FormToggle form={form} name="show_instruction" label="Show before labeling" />
               <FormTextArea form={form} name="expert_instruction" aria-label="Labeling instructions" rows={5} />
             </FormSection>
-            <FormSection nested title="Prelabeling">
+            <FormSection title="Prelabeling">
               <FormToggle
                 form={form}
                 name="show_collab_predictions"

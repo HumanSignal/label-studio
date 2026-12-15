@@ -23,6 +23,11 @@
     }
   }
 
+  /* A wide control: a fixed column for text, so the text fields of a form line up, and the control fills it. */
+  &[data-layout="horizontal"][data-control-size="wide"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 25rem);
+  }
+
   /* Inline: a short label and a small control side by side, as wide as they are (a toolbar popover). */
   &[data-layout="inline"] {
     grid-template-columns: auto auto;

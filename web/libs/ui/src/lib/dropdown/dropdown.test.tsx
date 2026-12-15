@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useRef, useEffect } from "react";
 import { Dropdown, type DropdownRef } from "./dropdown";
 import { DropdownContext, type DropdownContextValue } from "./dropdown-context";
@@ -703,6 +703,45 @@ describe("Dropdown - Cursor Position Support", () => {
 
       // aroundTransition should not be called when animation is disabled
       expect(transitionUtils.aroundTransition).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("Escape", () => {
+    it("closes the open dropdown and gives the focus back to its trigger", async () => {
+      const trigger = document.createElement("button");
+      document.body.appendChild(trigger);
+      const TestComponent = () => {
+        const dropdownRef = useRef<DropdownRef>(null);
+        const triggerRef = useRef<HTMLElement>(trigger);
+        const contextValue: DropdownContextValue = {
+          triggerRef,
+          dropdown: dropdownRef,
+          minIndex: 1000,
+          hasTarget: () => false,
+          addChild: () => {},
+          removeChild: () => {},
+          open: () => {},
+          close: () => {},
+        };
+        return (
+          <DropdownContext.Provider value={contextValue}>
+            <Dropdown ref={dropdownRef} visible={true} animated={false} dataTestId="dropdown">
+              <input aria-label="Search" />
+            </Dropdown>
+          </DropdownContext.Provider>
+        );
+      };
+
+      render(<TestComponent />);
+      await waitFor(() => expect(screen.getByTestId("dropdown")).toHaveAttribute("data-open"));
+
+      act(() => {
+        fireEvent.keyDown(screen.getByLabelText("Search"), { key: "Escape" });
+      });
+
+      await waitFor(() => expect(screen.getByTestId("dropdown")).not.toHaveAttribute("data-open"));
+      expect(document.activeElement).toBe(trigger);
+      trigger.remove();
     });
   });
 });

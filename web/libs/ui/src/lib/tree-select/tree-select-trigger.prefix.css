@@ -131,6 +131,22 @@
     }
   }
 
+  /* The error state of Select: negative border and fill, a bolder border on hover. */
+  &__input_invalid,
+  &__input_invalid:hover {
+    border-color: var(--color-negative-border);
+    background: var(--color-negative-background);
+  }
+
+  &__input_invalid:hover:not([aria-disabled="true"]),
+  &__input_invalid:focus-visible {
+    border-color: var(--color-negative-border-bold);
+  }
+
+  &__input_invalid &__icon {
+    background: var(--color-negative-background);
+  }
+
   &__input_growable {
     height: auto;
     min-height: var(--multi-tree-trigger-height, var(--spacing-1000));

@@ -15,7 +15,7 @@ import { Typography } from "../lib/typography/typography";
 import { CONTROL_SIZE_NAMES, CONTROL_SIZES, type ControlSize } from "./control-sizes";
 
 const meta: Meta = {
-  title: "Design/Control sizes",
+  title: "Forms/Forms",
   parameters: {
     layout: "padded",
     docs: {
@@ -75,7 +75,7 @@ const Row = ({ size }: { size: ControlSize }) => (
 );
 
 /** Every control at each size, on one row. Checkbox and Toggle have one size and centre in any row. */
-export const AllControls: Story = {
+export const ControlSizes: Story = {
   render: () => (
     <div className="flex flex-col gap-wide">
       <Typography variant="body" size="small">

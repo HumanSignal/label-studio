@@ -382,3 +382,43 @@ def test_next_task_as_displayed_skips_task_locked_by_another_user(business_clien
     assert response.status_code == 200
     assert response.json()['id'] == task_ids[1]
     assert 'Data manager queue' in response.json()['queue']
+
+
+@pytest.mark.django_db
+def test_next_task_as_displayed_stays_in_filter_with_own_lock_outside(business_client, project_id):
+    """FIT-3976: "Label Tasks As Displayed" serves only tasks in the filter, even when the user holds a lock on
+    a task outside it, and ends when the filtered tasks are done."""
+    from tasks.models import Task
+
+    user = business_client.admin
+    project = Project.objects.get(pk=project_id)
+    project.maximum_annotations = 1
+    project.save(update_fields=['maximum_annotations'])
+    task_ids = [make_task({'data': {'text': f'task {i}'}}, project).id for i in range(6)]
+    # opened earlier in a Label All stream: still locked to the same user, outside the filter
+    Task.objects.get(pk=task_ids[0]).set_lock(user)
+    # labeled by the user, inside the filter
+    make_annotation({'result': [], 'completed_by': user}, task_ids[3])
+    body = {
+        'filters': {
+            'conjunction': 'and',
+            'items': [{'filter': 'filter:tasks:id', 'operator': 'greater', 'type': 'Number', 'value': task_ids[2]}],
+        },
+        'ordering': [],
+    }
+
+    served = []
+    for _ in range(4):
+        response = business_client.post(
+            f'/api/dm/actions?project={project_id}&id=next_task',
+            data=json.dumps(body),
+            content_type='application/json',
+        )
+        if response.status_code == 404:
+            break
+        assert response.status_code == 200, response.content
+        data = response.json()
+        served.append(data['id'])
+        make_annotation({'result': [], 'completed_by': user}, data['id'])
+
+    assert served == task_ids[4:]

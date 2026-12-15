@@ -1,6 +1,15 @@
-import { createContext, type FormHTMLAttributes, type ReactNode, useContext, useEffect, useRef } from "react";
+import {
+  createContext,
+  type FormHTMLAttributes,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { ClipboardTextIcon, InfoIcon, WarningIcon } from "@humansignal/icons";
-import { Button, Message, Tooltip, Typography } from "@humansignal/ui";
+import { Button, Message, ModalWindow, type ModalWindowProps, Tooltip, Typography } from "@humansignal/ui";
 import sanitizeHtml from "sanitize-html";
 import styles from "./form.module.css";
 import { LeaveGuard } from "./leave-guard";
@@ -9,6 +18,8 @@ import type { AppForm, FormValues } from "./use-app-form";
 // The parts of a form that read it from context are not generic, so the context holds it untyped.
 type AnyForm = AppForm<FormValues, unknown>;
 const FormContext = createContext<AnyForm | null>(null);
+// The id of the form element, for actions rendered outside it (a modal's footer).
+const FormIdContext = createContext<string | null>(null);
 
 function useFormContext(part: string): AnyForm {
   const form = useContext(FormContext);
@@ -96,6 +107,10 @@ export type FormActionsProps = {
   disabled?: boolean;
   className?: string;
   "data-testid"?: string;
+  /** `negative` for a Save that destroys or removes something (Reset, Remove Seats). */
+  tone?: "primary" | "negative";
+  /** An accessible name for Save that differs from its label (a locator test automation reads). */
+  "aria-label"?: string;
 };
 
 /**
@@ -110,10 +125,23 @@ export function FormActions({
   disabled = false,
   className,
   "data-testid": testId,
+  "aria-label": ariaLabel,
+  tone = "primary",
 }: FormActionsProps) {
   const form = useFormContext("FormActions");
+  const formId = useContext(FormIdContext);
   const { status } = form;
   const nothingToSave = !allowUnchanged && !form.isDirty && status === "idle";
+  // Outside the form element Save names the form, and submits it itself where `form=` is not followed.
+  const outside = formId
+    ? {
+        form: formId,
+        onClick: (event: { preventDefault: () => void }) => {
+          event.preventDefault();
+          void form.submit();
+        },
+      }
+    : {};
 
   return (
     <div className={`flex items-center justify-between gap-base ${className ?? ""}`}>
@@ -123,17 +151,81 @@ export function FormActions({
         <Button
           type="submit"
           className="min-w-[120px]"
-          variant={status === "saved" ? "positive" : "primary"}
+          variant={status === "saved" ? "positive" : tone}
           waiting={status === "saving"}
           waitingClickable={false}
           disabled={disabled || nothingToSave || status === "saving"}
           data-testid={testId}
+          aria-label={ariaLabel}
+          {...outside}
         >
           {status === "saving" ? "Saving..." : status === "saved" ? "Saved" : saveLabel}
         </Button>
       </div>
     </div>
   );
+}
+
+export type FormModalProps<TIn extends FormValues, TOut> = Omit<
+  ModalWindowProps,
+  "children" | "footer" | "footerMeta"
+> & {
+  form: AppForm<TIn, TOut>;
+  children: ReactNode;
+  /** The modal's footer: `FormActions`, with Cancel and other buttons as its children. */
+  actions: ReactNode;
+  gap?: FormGap;
+  formClassName?: string;
+  /** Body content above the form, outside the form element: its buttons never submit the form. */
+  before?: ReactNode;
+};
+
+/** A form in a `ModalWindow`: the fields in the body, `actions` in the footer, Save still submits and carries the state. */
+export function FormModal<TIn extends FormValues, TOut>({
+  form,
+  children,
+  actions,
+  gap,
+  formClassName,
+  before,
+  ...modal
+}: FormModalProps<TIn, TOut>) {
+  const id = useId();
+  const body = (
+    <Form form={form} id={id} gap={gap} className={formClassName}>
+      {children}
+    </Form>
+  );
+  return (
+    <FormContext.Provider value={form as unknown as AnyForm}>
+      <FormIdContext.Provider value={id}>
+        <ModalWindow {...modal} footer={actions}>
+          {before == null ? (
+            body
+          ) : (
+            <div className="flex flex-col gap-widest">
+              {before}
+              {body}
+            </div>
+          )}
+        </ModalWindow>
+      </FormIdContext.Provider>
+    </FormContext.Provider>
+  );
+}
+
+/**
+ * How many times a dialog has opened, 0 before the first. As the `key` of the component that owns the form, it gives
+ * each opening a fresh form while the closing one stays mounted for its animation.
+ */
+export function useOpenCount(open: boolean) {
+  const [count, setCount] = useState(open ? 1 : 0);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setCount(count + 1);
+  }
+  return count;
 }
 
 export type FormSectionProps = {
@@ -145,14 +237,18 @@ export type FormSectionProps = {
   summary?: ReactNode;
   /** More help, behind an info icon after the title, like a field's `info`. */
   info?: ReactNode;
-  /** A group of dependent settings inside another section: a smaller header. */
+  /** A group inside another section: a smaller header. */
   nested?: boolean;
   children: ReactNode;
   id?: string;
   className?: string;
 };
 
-/** A titled group of fields. Layout only: it works inside a Form or around one. */
+/**
+ * A titled group of fields inside a form. A form has no title of its own: the page, the card or the modal that
+ * holds it gives the title, and a section's title is always smaller than that one. Layout only: it works inside a
+ * Form or around one.
+ */
 export function FormSection({
   title,
   description,
@@ -168,7 +264,7 @@ export function FormSection({
     <section id={id} className={`${styles.section} ${nested ? styles.nested : styles.stack} ${className ?? ""}`}>
       <div className="flex items-start justify-between gap-base">
         <div className="flex min-w-0 flex-1 flex-col gap-tighter">
-          <Typography variant={nested ? "title" : "headline"} size={nested ? "medium" : "small"}>
+          <Typography variant="title" size={nested ? "small" : "medium"}>
             {title}
             {info && (
               <Tooltip title={info}>

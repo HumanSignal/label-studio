@@ -162,7 +162,7 @@ const WebhookDetail = ({ webhook, webhooksInfo, fetchWebhooks, onBack, onSelectA
               </div>
             </div>
 
-            <FormSection nested title="Headers">
+            <FormSection title="Headers">
               {headers.rows.length === 0 && (
                 <EmptyState
                   size="small"
@@ -200,7 +200,7 @@ const WebhookDetail = ({ webhook, webhooksInfo, fetchWebhooks, onBack, onSelectA
               {headers.rows.length > 0 && <div>{addHeaderButton}</div>}
             </FormSection>
 
-            <FormSection nested title="Payload">
+            <FormSection title="Payload">
               <FormToggle form={form} name="send_payload" label="Send payload" />
               <FormToggle form={form} name="send_for_all_actions" label="Send for all actions" />
             </FormSection>

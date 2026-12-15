@@ -625,6 +625,7 @@
       "props_rules": [
         "required shows the Required badge; nothing marks optional fields",
         "layout horizontal puts the control at the right and the error full width under the label",
+        "controlSize wide (horizontal layout only) gives text controls one fixed column, so a domain list, a key and a snippet line up; the default auto keeps the control as wide as it draws itself",
         "layout inline sets a short label and a small control side by side, centred, as wide as they are (a toolbar popover)"
       ],
       "replaces": [
@@ -1332,11 +1333,12 @@
       "never_when": [
         "A raw <textarea>, or a local wrapper around one",
         "A single line of text (Input)",
-        "Code or JSON (CodeEditor)"
+        "Code or JSON to read and edit (CodeEditor); a pasted key file the API never returns is TextArea storedSecret"
       ],
       "props_rules": [
         "invalid together with an error message next to the field",
-        "aria-label when there is no visible label"
+        "aria-label when there is no visible label",
+        "storedSecret for a multi-line secret the API never sends back (a key file, a certificate)"
       ],
       "replaces": [
         "jsx:<textarea>"

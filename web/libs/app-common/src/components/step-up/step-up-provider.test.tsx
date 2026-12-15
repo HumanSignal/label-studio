@@ -130,6 +130,52 @@ describe("StepUpProvider", () => {
     expect(request).toHaveBeenCalledTimes(2);
   });
 
+  it("stays open when focus moves outside it, as a password manager's popup does", async () => {
+    const request = sequence(challenged(), apiResult(201));
+    render(
+      <StepUpProvider>
+        <Screen action="Create an access token" request={request} />
+      </StepUpProvider>,
+    );
+    fireEvent.click(screen.getByTestId("run"));
+    await screen.findByText("Confirm it's you");
+
+    const outside = document.createElement("input");
+    document.body.appendChild(outside);
+    await act(async () => {
+      outside.focus();
+      fireEvent.focusIn(outside);
+    });
+
+    expect(screen.getByText("Confirm it's you")).toBeInTheDocument();
+    expect(screen.getByTestId("run-outcome")).toHaveTextContent("waiting");
+    outside.remove();
+  });
+
+  it("stays open on a click outside it, as on a password manager's icon over the field", async () => {
+    const request = sequence(challenged(), apiResult(201));
+    render(
+      <StepUpProvider>
+        <Screen action="Create an access token" request={request} />
+      </StepUpProvider>,
+    );
+    fireEvent.click(screen.getByTestId("run"));
+    await screen.findByText("Confirm it's you");
+
+    const overlay = document.createElement("div");
+    document.body.appendChild(overlay);
+    await act(async () => {
+      fireEvent.pointerDown(overlay);
+      fireEvent.mouseDown(overlay);
+      fireEvent.pointerUp(overlay);
+      fireEvent.click(overlay);
+    });
+
+    expect(screen.getByText("Confirm it's you")).toBeInTheDocument();
+    expect(screen.getByTestId("run-outcome")).toHaveTextContent("waiting");
+    overlay.remove();
+  });
+
   it("hands the challenged result back on Cancel, without retrying or verifying", async () => {
     const request = sequence(challenged(), apiResult(201));
     render(
@@ -195,7 +241,10 @@ describe("StepUpProvider", () => {
       typePassword("nope");
       fireEvent.click(screen.getByTestId("step-up-confirm"));
 
-      expect((await screen.findByTestId("step-up-error")).textContent).toBe(message);
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      // A reason about the password shows on the field; any other reason below it.
+      if (status === 429) expect(screen.getByTestId("step-up-error")).toHaveTextContent(message);
+      else expect(screen.queryByTestId("step-up-error")).toBeNull();
       expect(request).toHaveBeenCalledTimes(1);
       expect(screen.getByTestId("run-outcome")).toHaveTextContent("waiting");
 
@@ -240,7 +289,7 @@ describe("StepUpProvider", () => {
       await screen.findByText("Confirm it's you");
 
       expect(screen.queryByTestId("step-up-password")).toBeNull();
-      expect(screen.getByTestId("step-up-confirm")).toHaveTextContent("Sign in again");
+      expect(screen.getByTestId("step-up-confirm")).toHaveTextContent("Sign In Again");
       expect(screen.getByTestId("step-up-confirm")).not.toBeDisabled();
       fireEvent.click(screen.getByTestId("step-up-confirm"));
 

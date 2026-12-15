@@ -151,8 +151,12 @@
   & svg {
     width: var(--field-icon-size);
     height: var(--field-icon-size);
-    color: var(--color-neutral-icon);
   }
+}
+
+/* Neutral by default, at no specificity: an icon with a tone of its own (a validated check) keeps it. */
+:where(.affix svg) {
+  color: var(--color-neutral-icon);
 }
 
 /*

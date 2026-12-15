@@ -117,3 +117,74 @@ describe("LSFWrapper label stream history", () => {
     expect(calls).toEqual([["select", 38]]);
   });
 });
+
+describe("LSFWrapper Data Manager stream (FIT-3976)", () => {
+  afterEach(() => {
+    mock.restore();
+  });
+
+  const query = JSON.stringify({ filters: { conjunction: "and", items: [] }, ordering: [] });
+
+  const setup = ({ scope = { query }, counts = Promise.resolve({ queue_total: 5, queue_done: 2 }) } = {}) => {
+    const taskStore = { loadTaskHistory: mock(() => Promise.resolve([])) };
+    const wrapper = createWrapper({ queue_total: 20, queue_done: 0 }, taskStore);
+    wrapper.labelStream = true;
+    wrapper.datamanager.store.labelStreamHistoryParams = scope;
+    wrapper.datamanager.store.apiCall = mock(() => counts);
+    wrapper.datamanager.invoke = mock();
+    wrapper.loadUserLabels = mock(() => Promise.resolve());
+    wrapper.loadTask = mock(() => Promise.resolve());
+    wrapper.setLoading = mock();
+    const lsf = { setHydrated: mock(), setTaskHistory: mock(), setQueueCounts: mock(), queuePosition: 1, task: null };
+    return { wrapper, taskStore, lsf };
+  };
+
+  it("reads the history and the counter with the stream's filters", async () => {
+    const { wrapper, taskStore, lsf } = setup();
+
+    await wrapper.onLabelStudioLoad(lsf);
+    await Promise.resolve();
+
+    expect(taskStore.loadTaskHistory).toHaveBeenCalledWith({ projectId: 2, query });
+    expect(wrapper.datamanager.store.apiCall.mock.calls[0].slice(0, 2)).toEqual([
+      "labelStreamCounts",
+      { projectId: 2, query },
+    ]);
+    expect(lsf.setQueueCounts).toHaveBeenCalledWith(5, 2);
+  });
+
+  it("adds tasks submitted while the counter was loading", async () => {
+    let resolveCounts;
+    const counts = new Promise((resolve) => {
+      resolveCounts = resolve;
+    });
+    const { wrapper, lsf } = setup({ counts });
+
+    await wrapper.onLabelStudioLoad(lsf);
+    lsf.queuePosition = 3; // two submits before the counter arrived
+    resolveCounts({ queue_total: 5, queue_done: 1 });
+    await counts;
+    await Promise.resolve();
+
+    expect(lsf.setQueueCounts).toHaveBeenCalledWith(5, 3);
+  });
+
+  it("keeps the project counter for a whole-project stream", async () => {
+    const { wrapper, taskStore, lsf } = setup({ scope: {} });
+
+    await wrapper.onLabelStudioLoad(lsf);
+
+    expect(taskStore.loadTaskHistory).toHaveBeenCalledWith({ projectId: 2 });
+    expect(wrapper.datamanager.store.apiCall).not.toHaveBeenCalled();
+    expect(lsf.setQueueCounts).not.toHaveBeenCalled();
+  });
+
+  it("keeps the project counter when the counter request fails", async () => {
+    const { wrapper, lsf } = setup({ counts: Promise.resolve({ error: "boom" }) });
+
+    await wrapper.onLabelStudioLoad(lsf);
+    await Promise.resolve();
+
+    expect(lsf.setQueueCounts).not.toHaveBeenCalled();
+  });
+});

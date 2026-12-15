@@ -21,6 +21,7 @@ from label_studio.io_storages.functions import (
     resolve_import_storage_for_request,
     resolve_own_collection_export_storage,
 )
+from label_studio.io_storages.s3.utils import storage_needs_own_keys
 from label_studio.io_storages.utils import parse_range
 
 logger = logging.getLogger(__name__)
@@ -157,17 +158,20 @@ class ResolveStorageUriAPIMixin:
         bucket, key = split_streamer_uri(fileuri)
         content_type = mimetypes.guess_type(fileuri)[0] or 'application/octet-stream'
 
-        response = JsonResponse(
-            {
-                'action': 'proxy',
-                'storage_type': streamer_type,
-                'storage_id': storage.id,
-                'uri': fileuri,
-                'bucket': bucket,
-                'key': key,
-                'content_type': content_type,
-            }
-        )
+        payload = {
+            'action': 'proxy',
+            'storage_type': streamer_type,
+            'storage_id': storage.id,
+            'uri': fileuri,
+            'bucket': bucket,
+            'key': key,
+            'content_type': content_type,
+        }
+        if streamer_type == 's3' and not storage_needs_own_keys():
+            # The streamer can't tell cloud from self-hosted; without this field it refuses a storage with no keys.
+            payload['allow_ambient_credentials'] = True
+
+        response = JsonResponse(payload)
         response['X-Streamer-Action'] = 'delegate'
         return response
 

@@ -319,9 +319,11 @@ const SelectBase = forwardRef(
   ) => {
     const ref = _ref ?? useRef<HTMLSelectElement>();
     const triggerRef = useRef<HTMLDivElement>(null);
-    // The label points at the trigger button.
+    // The label points at the trigger button. A Field around the Select passes the id and the described-by
+    // as plain props, so they land on the trigger too.
     const ownTriggerId = useId();
-    const triggerId = triggerProps?.id ?? ownTriggerId;
+    const givenTriggerId = triggerProps?.id ?? props.id;
+    const triggerId = givenTriggerId ?? ownTriggerId;
     const [query, setQuery] = useState<string>(defaultSearchValue);
     const valueRef = useRef<any>();
     let initialValue = defaultValue?.value ?? defaultValue ?? externalValue?.value ?? externalValue;
@@ -865,13 +867,18 @@ const SelectBase = forwardRef(
               aria-invalid={invalid || error || undefined}
               onBlur={onBlur}
               {...triggerProps}
-              id={label ? triggerId : triggerProps?.id}
+              id={label ? triggerId : givenTriggerId}
               aria-describedby={
-                triggerProps?.["aria-describedby"] ?? (label && description ? `${triggerId}-description` : undefined)
+                triggerProps?.["aria-describedby"] ??
+                props["aria-describedby"] ??
+                (label && description ? `${triggerId}-description` : undefined)
               }
             >
               <span
-                className="flex flex-1 text-left gap-2 max-w-full overflow-hidden"
+                className={cnm(
+                  "flex flex-1 text-left gap-2 max-w-full overflow-hidden",
+                  selectedOptions?.length && styles.value,
+                )}
                 data-testid="select-display-value"
               >
                 {renderSelected ? renderSelected?.(selectedOptions, props?.placeholder) : displayValue}
@@ -891,7 +898,7 @@ const SelectBase = forwardRef(
           {...contentProps}
           align={align}
           data-testid="select-popup"
-          className={cnm("min-w-full rounded-small", contentClassName)}
+          className={cnm("min-w-full rounded-small", styles.content, contentClassName)}
         >
           {isLoading ? (
             <span className={styles.selectLoading} tabIndex={-1}>

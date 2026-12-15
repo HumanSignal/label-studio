@@ -25,8 +25,8 @@ import {
 } from "react-hook-form";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { ApiContext, type ApiContextType } from "@humansignal/core";
-import { ToastContext } from "@humansignal/ui";
-import { isFailure, isRequestError, readServerErrors } from "./server-errors";
+import { ToastContext, ToastType } from "@humansignal/ui";
+import { failureText, isFailure, isRequestError, readServerErrors } from "./server-errors";
 
 /** Any Standard Schema validator (zod, Valibot, ArkType). The kit never imports a schema library. */
 export type FormSchema<TIn, TOut> = {
@@ -65,6 +65,11 @@ export type AppFormOptions<TIn extends FormValues, TOut> = {
   failureMessage?: (response: unknown) => string | null | undefined;
   /** A toast shown after each successful save. */
   savedMessage?: string;
+  /**
+   * For a form whose failed saves show in an error toast instead of on the fields and in FormMessage: the message
+   * when the server gives no reason. Values the schema refuses still show on their fields.
+   */
+  errorToast?: string;
   /**
    * Saves on change instead of on a Save button: `true`, or the wait in milliseconds after the last change.
    * One request at a time; a change made during a save is saved next. Fields stay enabled.
@@ -205,14 +210,23 @@ export function useAppForm<TIn extends FormValues, TOut = TIn>(options: AppFormO
   const element = useRef<HTMLFormElement | null>(null);
 
   const showServerErrors = useCallback(
-    (result: unknown) => {
+    (result: unknown, reported?: string) => {
+      const fallback = latest.current.errorToast;
+      if (fallback !== undefined) {
+        toast?.show({ message: reported || failureText(result) || fallback, type: ToastType.error });
+        return;
+      }
+      if (reported) {
+        setFormError(reported);
+        return;
+      }
       const { fields, message } = readServerErrors(result, (name) => onScreen.has(name));
       Object.entries(fields).forEach(([name, text], index) => {
         form.setError(name as FieldPath<TIn>, { type: "server", message: text }, { shouldFocus: index === 0 });
       });
       setFormError(message);
     },
-    [form, onScreen],
+    [form, onScreen, toast],
   );
 
   const submit = useMemo(
@@ -253,7 +267,7 @@ export function useAppForm<TIn extends FormValues, TOut = TIn>(options: AppFormO
             }
             const reported = latest.current.failureMessage?.(result);
             if (reported) {
-              setFormError(reported);
+              showServerErrors(result, reported);
               onError?.(result);
               return;
             }

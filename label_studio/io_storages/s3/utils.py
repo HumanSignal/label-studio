@@ -15,7 +15,7 @@ from botocore.awsrequest import (
     AWSHTTPSConnectionPool,
 )
 from botocore.exceptions import ClientError
-from core.utils.exceptions import SsrfBlockedUrlError
+from core.utils.exceptions import StorageKeysRequiredError
 from core.utils.io import _SsrfGuardedConnectionMixin, validate_url_for_ssrf
 from core.utils.params import get_env
 from django.conf import settings
@@ -24,24 +24,26 @@ from tldextract import TLDExtract
 logger = logging.getLogger(__name__)
 
 
-def custom_endpoint_needs_own_keys():
+OWN_KEYS_REQUIRED_MESSAGE = 'An S3 storage requires its own access key ID and secret access key.'
+
+
+def storage_needs_own_keys():
     # On a cloud instance the app's credentials (AWS_* env, instance role, IRSA) belong to the platform, not to the
-    # user, so they must never be sent to a user-supplied endpoint. Self-hosted operators own both, and may keep
-    # S3-compatible keys in env with blank storage fields.
-    return settings.SSRF_PROTECTION_ENABLED and getattr(settings, 'CLOUD_INSTANCE', False)
+    # user, so a user's storage must never run with them. Self-hosted operators own both, and may keep the keys in env
+    # or use an instance role with blank storage fields.
+    return getattr(settings, 'CLOUD_INSTANCE', False)
 
 
-def check_custom_endpoint_has_own_keys(s3_endpoint, aws_access_key_id):
-    """Refuse a user-supplied s3_endpoint without its own access key, so the app's credentials are never sent there."""
-    if s3_endpoint and not aws_access_key_id and custom_endpoint_needs_own_keys():
-        raise SsrfBlockedUrlError('A custom S3 endpoint requires an access key ID and secret access key.')
+def custom_endpoint_needs_own_keys():
+    return settings.SSRF_PROTECTION_ENABLED and storage_needs_own_keys()
 
 
 def get_client_and_resource(
     aws_access_key_id=None, aws_secret_access_key=None, aws_session_token=None, region_name=None, s3_endpoint=None
 ):
-    check_custom_endpoint_has_own_keys(s3_endpoint, aws_access_key_id)
     if not aws_access_key_id:
+        if storage_needs_own_keys():
+            raise StorageKeysRequiredError(OWN_KEYS_REQUIRED_MESSAGE)
         # A session token is issued for one key, so the app's env token goes only with the app's env key, never with
         # the storage's own key (that breaks auth and would send a platform credential to a custom endpoint).
         aws_access_key_id = get_env('AWS_ACCESS_KEY_ID')
@@ -260,6 +262,9 @@ def catch_and_reraise_from_none(func):
     def wrapper(self, *args, **kwargs):
         try:
             return func(self, *args, **kwargs)
+        except StorageKeysRequiredError:
+            # our own refusal, raised before any request: it says nothing about the endpoint
+            raise
         except Exception as e:
             if self.s3_endpoint and (
                 domain := extractor.extract_urllib(urlparse(self.s3_endpoint)).registered_domain.lower()

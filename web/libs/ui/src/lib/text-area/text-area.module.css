@@ -137,3 +137,21 @@
     cursor: not-allowed;
   }
 }
+
+/* A saved secret is not a text field: one row of the same discs as a password, with only its Change button. */
+.savedSecret {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+  -webkit-text-security: disc;
+}
+
+/* Change and Cancel sit on the first row, the same distance from the edge as in Input. */
+.textAction {
+  flex: none;
+  align-self: flex-start;
+  margin-block-start: calc((var(--textarea-row-height) - 2px - var(--spacing-600)) / 2);
+  margin-inline-end: var(--spacing-tight);
+}
