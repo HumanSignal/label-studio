@@ -13,6 +13,7 @@ from core.utils.common import paginator, paginator_help, temporary_disconnect_al
 from core.utils.exceptions import LabelStudioDatabaseException, ProjectExistException
 from core.utils.filterset_to_openapi_params import filterset_to_openapi_params
 from core.utils.io import find_dir, find_file, read_yaml
+from core.utils.org_urls import get_org_origin
 from core.utils.serializer_to_openapi_params import serializer_to_openapi_params
 from data_manager.functions import filters_ordering_selected_items_exist, get_prepared_queryset
 from django.conf import settings
@@ -1036,6 +1037,9 @@ class ProjectTaskListAPI(GetParentObjectMixin, generics.ListCreateAPIView, gener
 def read_templates_and_groups():
     annotation_templates_dir = find_dir('annotation_templates')
     configs = []
+    # FIT-2966: keep thumbnail paths relative in the process-wide cache. Absolute
+    # hosts are applied per-request in TemplateListAPI.list from the request org
+    # so flag-on orgs don't keep a stale HOSTNAME baked in at import time.
     for config_file in pathlib.Path(annotation_templates_dir).glob('**/*.yml'):
         config = read_yaml(config_file)
         # Stable template identity ("<category>/<name>", the template's folder) so clients can
@@ -1046,9 +1050,6 @@ def read_templates_and_groups():
             if config.get('group', '').lower() == 'community contributions':
                 continue
 
-        if config.get('image', '').startswith('/static') and settings.HOSTNAME:
-            # if hostname set manually, create full image urls
-            config['image'] = settings.HOSTNAME + config['image']
         configs.append(config)
     template_groups_file = find_file(os.path.join('annotation_templates', 'groups.txt'))
     with open(template_groups_file, encoding='utf-8') as f:
@@ -1065,11 +1066,20 @@ def read_templates_and_groups():
 class TemplateListAPI(generics.ListAPIView):
     parser_classes = (JSONParser, FormParser, MultiPartParser)
     permission_required = all_permissions.projects_view
-    # load this once in memory for performance
+    # load this once in memory for performance (relative image paths only)
     templates_and_groups = read_templates_and_groups()
 
     def list(self, request, *args, **kwargs):
-        return Response(self.templates_and_groups)
+        organization = getattr(request, 'organization', None) or getattr(request.user, 'active_organization', None)
+        org_origin = get_org_origin(organization)
+        templates = []
+        for config in self.templates_and_groups['templates']:
+            image = config.get('image', '')
+            if image.startswith('/static') and org_origin:
+                templates.append({**config, 'image': org_origin + image})
+            else:
+                templates.append(config)
+        return Response({'templates': templates, 'groups': self.templates_and_groups['groups']})
 
 
 @extend_schema(exclude=True)

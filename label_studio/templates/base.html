@@ -47,7 +47,7 @@
 
   {% block page_labeling %}
     <title>Label Studio</title>
-    <link href="{{settings.HOSTNAME}}{% static 'images/favicon.ico' %}" rel="shortcut icon"/>
+    <link href="{{org_origin}}{% static 'images/favicon.ico' %}" rel="shortcut icon"/>
   {% endblock %}
 
   {% block head %}
@@ -116,7 +116,7 @@
     lookupHotkey: function () { return null; },
     debug: {{settings.DEBUG|yesno:"true,false"}},
     polling: {% if feature_flags.fflag_dev_disable_polling_killswitch_short %}false{% else %}true{% endif %},
-    hostname: "{{settings.HOSTNAME}}",
+    hostname: "{{org_origin}}",
     version: {{ versions|json_dumps_ensure_ascii|safe }},
     sentry_dsn: {% if settings.FRONTEND_SENTRY_DSN %}"{{ settings.FRONTEND_SENTRY_DSN }}"{% else %}null{% endif %},
     sentry_rate: "{{ settings.FRONTEND_SENTRY_RATE }}",
@@ -162,7 +162,7 @@
 {% endblock %}
 
 {% block bottomjs %}
-  <script nonce="{{ request.csp_nonce }}" src="{{settings.HOSTNAME}}{% static 'js/jquery.min.js' %}"></script>
+  <script nonce="{{ request.csp_nonce }}" src="{{org_origin}}{% static 'js/jquery.min.js' %}"></script>
   <script nonce="{{request.csp_nonce}}">
 
     // CSRF

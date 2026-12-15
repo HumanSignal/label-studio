@@ -9,7 +9,6 @@ import random
 import traceback
 import uuid
 from typing import Any, Mapping, Optional, Union, cast
-from urllib.parse import urljoin
 
 import ujson as json
 from core.current_request import CurrentContext, get_current_request
@@ -21,6 +20,7 @@ from core.utils.common import (
     temporary_disconnect_list_signal,
 )
 from core.utils.db import batch_delete, fast_first
+from core.utils.org_urls import build_org_url
 from core.utils.params import get_env
 from data_import.models import FileUpload
 from data_manager.managers import PreparedTaskManager, TaskManager
@@ -503,7 +503,9 @@ class Task(TaskMixin, FsmHistoryStateModel):
                         + '&sig='
                         + sign_file_proxy_url(project.pk, value)
                     )
-                    value = urljoin(settings.HOSTNAME, path)
+                    # FIT-2966: org primary domain when host enforcement is enabled for this
+                    # project's org; otherwise byte-for-byte today's HOSTNAME-based value.
+                    value = build_org_url(path, project.organization)
                 protected_data[key] = value
             return protected_data
 
@@ -515,7 +517,7 @@ class Task(TaskMixin, FsmHistoryStateModel):
             if settings.CLOUD_FILE_STORAGE_ENABLED and self.is_upload_file(prepared_filename):
                 file_upload = fast_first(FileUpload.objects.filter(project=project, file=prepared_filename))
                 if file_upload is not None:
-                    task_data[field] = file_upload.url
+                    task_data[field] = file_upload.get_url(project.organization_id)
                 else:
                     task_data[field] = task_data[field] + '?not_uploaded_project_file'
                 continue

@@ -7,7 +7,7 @@ from urllib.parse import unquote, urlsplit, urlunsplit
 
 import google.auth
 from botocore.config import Config
-from django.conf import settings
+from core.utils.org_urls import build_org_url
 from django.contrib.staticfiles.storage import ManifestStaticFilesStorage
 from storages.backends.azure_storage import AzureStorage
 from storages.backends.gcloud import GoogleCloudStorage, _quote, clean_name
@@ -60,10 +60,15 @@ class SkipMissedManifestStaticFilesStorage(ManifestStaticFilesStorage):
 
 
 class StorageProxyMixin:
-    def url(self, name, storage_url=False, *args, **kwargs):
+    def url(self, name, storage_url=False, organization=None, *args, **kwargs):
         if storage_url is True:
             return super().url(name, *args, **kwargs)
-        return f'{settings.HOSTNAME}/storage-data/uploaded/?filepath={name}'
+        # FIT-2966: prefer an explicit ``organization`` (e.g. FileUpload passes
+        # ``project.organization``). When omitted, the resolver falls back to CurrentContext
+        # (request host / RQ job stamp). Callers that know the file's owning org must pass it
+        # so a missing or mismatched CurrentContext cannot emit HOSTNAME or another tenant's
+        # origin.
+        return build_org_url(f'/storage-data/uploaded/?filepath={name}', organization)
 
 
 class S3CompatibleConfigMixin:

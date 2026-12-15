@@ -12,7 +12,6 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from datetime import datetime
 from typing import Any, Iterator, Optional, Union
-from urllib.parse import urljoin
 
 import django_rq
 import rq
@@ -21,6 +20,7 @@ from core.feature_flags import flag_set
 from core.redis import redis_connected, start_job_async_or_sync
 from core.utils.common import load_func
 from core.utils.iterators import iterate_queryset
+from core.utils.org_urls import build_org_url, get_org_origin, join_origin_and_path
 from data_export.serializers import ExportDataSerializer
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
@@ -446,10 +446,15 @@ class ImportStorage(Storage):
                     logger.error(f'Task is required to resolve URI={uri}', exc_info=True)
                     raise ValueError(f'Task is required to resolve URI={uri}')
 
-                proxy_url = urljoin(
-                    settings.HOSTNAME,
+                # FIT-2966: org primary domain when host enforcement is enabled for this task's
+                # project org; otherwise byte-for-byte today's HOSTNAME-based value (relative when
+                # HOSTNAME is empty, as it is on SaaS). Goes through get_org_origin →
+                # resolve_org_origin → primary_hostname_for_org_id (memoized; no per-URI
+                # OrganizationDomain query).
+                proxy_url = build_org_url(
                     reverse('storages:task-storage-data-resolve', kwargs={'task_id': task.id})
                     + f'?fileuri={base64.urlsafe_b64encode(extracted_uri.encode()).decode()}',
+                    task.project.organization,
                 )
                 return uri.replace(extracted_uri, proxy_url)
             except Exception:
@@ -487,15 +492,20 @@ class ImportStorage(Storage):
                 logger.error(f'Task is required to resolve URIs in data={data}', exc_info=True)
                 raise ValueError(f'Task is required to resolve URIs in data={data}')
 
+            # Resolve the org origin once for the whole batch — not per URI — so
+            # host_enforcement_enabled / primary_hostname_for_org_id run once
+            # (no per-URI AsyncMigrationStatus or OrganizationDomain chatter).
+            org_origin = get_org_origin(task.project.organization)
+            resolve_path = reverse('storages:task-storage-data-resolve', kwargs={'task_id': task.id})
             resolved = data
             any_resolved = False
             for extracted_uri, _prefix in all_uris:
                 if not self.can_resolve_url(extracted_uri):
                     continue
-                proxy_url = urljoin(
-                    settings.HOSTNAME,
-                    reverse('storages:task-storage-data-resolve', kwargs={'task_id': task.id})
-                    + f'?fileuri={base64.urlsafe_b64encode(extracted_uri.encode()).decode()}',
+                # FIT-2966: see resolve_uri() above.
+                proxy_url = join_origin_and_path(
+                    org_origin,
+                    f'{resolve_path}?fileuri={base64.urlsafe_b64encode(extracted_uri.encode()).decode()}',
                 )
                 resolved = resolved.replace(extracted_uri, proxy_url, 1)
                 any_resolved = True
