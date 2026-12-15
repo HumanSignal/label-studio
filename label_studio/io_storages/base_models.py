@@ -1122,6 +1122,9 @@ class ExportStorage(Storage, ProjectStorageMixin):
 
     def _export_failure_user_message(self, failed: int, error: Optional[Exception]) -> str:
         """Plain-language reason shown on the storage card: no exception class names or stack frames."""
+        reason = getattr(error, 'user_message', None)
+        if reason:
+            return reason
         if error is not None and _is_storage_permission_error(error):
             code = _storage_error_code(error)
             detail = f' The storage provider answered: {code}.' if code else ''

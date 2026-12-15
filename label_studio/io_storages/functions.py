@@ -113,8 +113,16 @@ def get_storage_list():
     ]
 
 
+def _is_refused(storage) -> bool:
+    """True for an S3 storage that can't be used until it gets its own access keys."""
+    return getattr(storage, 'missing_own_keys', False) is True
+
+
 def get_storage_by_url(url: Union[str, List, Dict], storage_objects: Iterable[ImportStorage]) -> ImportStorage:
     """Find the first compatible storage and returns storage that can emit pre-signed URL"""
+
+    # another connection to the same bucket may work; a refused one is returned only when there is nothing else
+    storage_objects = sorted(storage_objects, key=_is_refused)
 
     for storage_object in storage_objects:
         # check url is string because task can have int, float, dict, list
@@ -210,6 +218,8 @@ def resolve_import_storage_for_request(url, instance) -> Optional[ImportStorage]
     candidates = [storage for storage in project.get_all_import_storage_objects if storage.can_resolve_url(url)]
     if not candidates:
         return None
+    # as in get_storage_by_url: refused storages only when there is nothing else
+    candidates = [storage for storage in candidates if not _is_refused(storage)] or candidates
 
     for storage in candidates:
         if storage.prefix_allows_url(url):
