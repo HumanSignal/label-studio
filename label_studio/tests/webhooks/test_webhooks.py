@@ -317,6 +317,32 @@ def test_webhooks_for_annotation(configured_project, business_client, organizati
     assert annotation_id == r.json()['annotations'][0]['id']
 
 
+@pytest.mark.django_db
+def test_webhooks_for_annotation_convert_to_draft(configured_project, business_client, organization_webhook):
+    webhook = organization_webhook
+    task = configured_project.tasks.all().first()
+    response = business_client.post(
+        f'/api/tasks/{task.id}/annotations?project={configured_project.id}',
+        data=json.dumps({'result': [{'value': {'choices': ['class_A']}}]}),
+        content_type='application/json',
+    )
+    assert response.status_code == 201
+    annotation_id = response.json()['id']
+
+    with requests_mock.Mocker(real_http=True) as m:
+        m.register_uri('POST', webhook.url)
+        response = business_client.post(
+            f'/api/annotations/{annotation_id}/convert-to-draft',
+            content_type='application/json',
+        )
+    assert response.status_code == 201
+    assert len(list(filter(lambda x: x.url == webhook.url, m.request_history))) == 1
+
+    r = list(filter(lambda x: x.url == webhook.url, m.request_history))[0]
+    assert r.json()['action'] == WebhookAction.ANNOTATIONS_DELETED
+    assert annotation_id == r.json()['annotations'][0]['id']
+
+
 # ACTION: DELETE ANNOTATIONS
 @pytest.mark.django_db
 def test_webhooks_for_action_delete_tasks_annotations(configured_project, business_client, organization_webhook):

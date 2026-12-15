@@ -1527,6 +1527,6 @@ class AnnotationConvertAPI(generics.RetrieveAPIView):
 
             delete_annotation_with_retry(annotation)
 
-        emit_webhooks_for_instance(organization, project, WebhookAction.ANNOTATIONS_DELETED, [pk])
+        emit_webhooks_for_instance(organization, project, WebhookAction.ANNOTATIONS_DELETED, [{'id': pk}])
         data = AnnotationDraftSerializer(instance=draft).data
         return Response(status=201, data=data)
