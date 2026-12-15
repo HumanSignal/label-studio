@@ -24,8 +24,8 @@
 
   {% block page_labeling %}
     <title>Label Studio</title>
-    <link href="{{settings.HOSTNAME}}{% static 'images/favicon.ico' %}" rel="shortcut icon"/>
   {% endblock %}
+  <link rel="icon" type="image/svg+xml" href="{% url 'railtwin-lst-logo' %}"/>
 
   {% block head %}
   {% endblock %}

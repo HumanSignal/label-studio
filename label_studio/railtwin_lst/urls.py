@@ -8,8 +8,13 @@ from django.urls import path, re_path
 from railtwin_lst import views
 
 LST_STATIC_ROOT = str(Path(__file__).resolve().parent / 'static')
+TRAINING_ROOT = Path(__file__).resolve().parents[3]
+LOGO_ROOT = TRAINING_ROOT / 'assets'
+if not (LOGO_ROOT / 'logo.svg').is_file():
+    LOGO_ROOT = TRAINING_ROOT.parent / 'assets'
 
 urlpatterns = [
+    path('lst/logo.svg', serve, kwargs={'path': 'logo.svg', 'document_root': LOGO_ROOT}, name='railtwin-lst-logo'),
     re_path(r'^lst/static/(?P<path>.*)$', serve, kwargs={'document_root': LST_STATIC_ROOT, 'show_indexes': False}),
     # Studio HTML pages
     path('lst/', views.studio_home, name='railtwin-lst-home'),

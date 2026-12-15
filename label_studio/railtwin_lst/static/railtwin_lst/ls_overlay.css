@@ -255,6 +255,35 @@ body.rt-ls-enhanced {
   font-size: 12px;
 }
 
+.rt-insp-notation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 8px;
+}
+
+.rt-insp-notation:empty { display: none; }
+
+.rt-insp-notation-label {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #edf4f2;
+  color: #17473e;
+  font-size: 11px;
+}
+
+.rt-trow-notation {
+  padding: 5px 7px;
+  margin: 2px 0 8px;
+  border-left: 2px solid #c5ded9;
+  font-size: 12px;
+}
+
+.rt-trow-notation summary { cursor: pointer; }
+.rt-trow-notation summary .rt-insp-notation { margin: 4px 0 0; }
+.rt-trow-notation .rt-insp-notation-hints { margin-top: 8px; }
+.rt-trow-notation[open] summary { margin-bottom: 8px; }
+
 .rt-swatch {
   display: inline-block;
   width: 10px;

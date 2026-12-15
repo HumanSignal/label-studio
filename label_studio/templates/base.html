@@ -47,8 +47,8 @@
 
   {% block page_labeling %}
     <title>RailTwin LST · Trainingsstudio (Label Studio)</title>
-    <link href="{{settings.HOSTNAME}}{% static 'images/favicon.ico' %}" rel="shortcut icon"/>
   {% endblock %}
+  <link rel="icon" type="image/svg+xml" href="{% url 'railtwin-lst-logo' %}"/>
   <link href="{{settings.HOSTNAME}}/lst/static/railtwin_lst/ls_overlay.css" rel="stylesheet"/>
 
   {% block head %}

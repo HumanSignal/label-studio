@@ -32,6 +32,98 @@
       .replace(/"/g, "&quot;");
   }
 
+  // Zossen, Signaltabelle 2, Ausgabe 01.02, Blätter 1–6.
+  // Only apply the checked notation to the exact PDFs that carry this legend.
+  const zossenSignalTableHashes = new Set([
+    "c8a560c1a570d67e9273063c594823c391af1a04db534346e5f5048cfb844c98",
+    "8ba429f010d4796fb0d290b934c9c9bbf62d6359eb2484c06ca33ca6ba893693",
+    "4fbdbfe2227788183422ee16e85f1f497ecb0dfec18bf46fde45d80f3985f3d6",
+    "193ee6fcf037613a93e89386daa6f96cebf7bf8e30b4a2bba7b38a9d958bb818",
+    "0cb8a575a5404f504f616816ce5beee99a780fa6d31ffd982913ba26b7128ba3",
+    "ce92db5cec112b156e068f2a87707e8af5cd0ec560ad394ffc8239506da24fc3",
+  ]);
+
+  function hasZossenTableNotation(example, tableRow) {
+    const item = example.images?.[tableRow.evidence?.image];
+    const source = item?.original || item?.source;
+    return source?.page === 0 && zossenSignalTableHashes.has(source.sha256);
+  }
+
+  function zossenEndpointLabels(value, kindLabel) {
+    const text = (value || "").trim();
+    if (!text) return [];
+    const detour = text.endsWith("[U]");
+    const endpoint = text.replace(/\s*\[U\]$/, "");
+    const bracketed = endpoint.startsWith("(") && endpoint.endsWith(")");
+    const name = (bracketed ? endpoint.slice(1, -1) : endpoint).trim();
+    const signal = /^15(?:N[1235]|P[1235]|ZR2)$/.test(name);
+    const location = /^(?:15)?(?:DA|ZOWU)G?$/.test(name);
+    const labels = [
+      `${kindLabel}: ${signal ? "Signal" : location ? "Ortskennzeichen" : "offen"}`,
+    ];
+    if (bracketed && signal) labels.push("(x) Halt erwarten");
+    if (bracketed && location) labels.push("(x) Streckenziel ohne Signal");
+    if (detour) labels.push("[U] Mit Umfahrstraße");
+    if (location && name.endsWith("G")) labels.push("G Gegengleis");
+    return labels;
+  }
+
+  function renderZossenLabels(value, heading) {
+    return zossenEndpointLabels(value, heading)
+      .map((label) => `<span class="rt-insp-notation-label">${esc(label)}</span>`)
+      .join("");
+  }
+
+  const notationFields = [
+    ["kind", "Zielart", [["signal", "Signal"], ["location_marker", "Ortskennzeichen"]]],
+    ["expect_stop", "(x) Halt erwarten"],
+    ["via_detour", "[U] Mit Umfahrstraße"],
+    ["opposite_track", "G Gegengleis"],
+  ];
+  const notationTextFields = { intermediate_signal: "intermediate_notation", target_signal: "target_notation" };
+
+  function notationBadges(notation) {
+    return notationFields.flatMap(([key, label, options]) => {
+      const value = notation?.[key];
+      if (value == null) return [];
+      const text = options ? options.find(([id]) => id === value)?.[1] : (value ? label : label + ": Nein");
+      return text ? [`<span class="rt-insp-notation-label">${esc(text)}</span>`] : [];
+    }).join("");
+  }
+
+  function renderTableNotation(tableRow, key, zossenNotation) {
+    const notationKey = notationTextFields[key];
+    if (!notationKey) return "";
+    const notation = tableRow[notationKey];
+    const title = key === "target_signal" ? "Zielangaben" : "Zwischenzielangaben";
+    const hints = zossenNotation
+      ? `<div class="rt-insp-notation rt-insp-notation-hints" aria-label="Lesart des Zelltexts">${renderZossenLabels(tableRow[key], "Lesart")}</div>`
+      : "";
+    return `
+      <details class="rt-trow-notation" data-key="${notationKey}">
+        <summary><strong>${title}</strong><span class="rt-insp-notation">${notationBadges(notation)}</span></summary>
+        ${hints}
+        ${notationFields.map(([field, label, options = [["true", "Ja"], ["false", "Nein"]]]) => `
+          <label class="rt-insp-row">
+            <span>${esc(label)}</span>
+            <select data-notation-field="${field}">
+              <option value="">Offen</option>
+              ${options.map(([id, text]) => `<option value="${id}" ${String(notation?.[field]) === id ? "selected" : ""}>${esc(text)}</option>`).join("")}
+            </select>
+          </label>
+        `).join("")}
+      </details>`;
+  }
+
+  function readTableNotation(container) {
+    const fields = {};
+    container.querySelectorAll("[data-notation-field]").forEach((input) => {
+      const key = input.dataset.notationField;
+      if (input.value) fields[key] = key === "kind" ? input.value : input.value === "true";
+    });
+    return Object.keys(fields).length ? fields : null;
+  }
+
   function formatAttrVal(val, ftype) {
     if (val === null || val === undefined) return "";
     if (ftype === "bool") return val === true ? "Ja" : val === false ? "Nein" : "";
@@ -112,7 +204,7 @@
     bar.id = "rt-ls-topbar";
     bar.innerHTML = `
       <div class="rt-ls-nav">
-        <a class="rt-ls-brand" href="/lst/">RailTwin LST <span class="rt-ls-badge">Label Studio</span></a>
+        <a class="rt-ls-brand" href="/lst/"><img src="/lst/logo.svg" width="24" height="24" alt="">RailTwin LST <span class="rt-ls-badge">Label Studio</span></a>
         <a href="/lst/">📂 Datensatz & Beispiele</a>
         <a href="/lst/snipping/">✂ PDF-Snipping</a>
         <a id="rt-nav-plan" href="/projects/">🏷 Plan</a>
@@ -436,6 +528,7 @@
       html += `<div class="rt-insp-section"><h4>2. Tabellenzeilen (${(target.rows || []).length})</h4>`;
       (target.rows || []).forEach((tr, idx) => {
         const sw = tr.switch_settings;
+        const zossenNotation = hasZossenTableNotation(row, tr);
         html += `
           <div class="rt-insp-item" data-trow-idx="${idx}">
             <div class="rt-insp-item-head">
@@ -443,14 +536,16 @@
               <span style="color:#6b8480;font-weight:400;font-size:11px;">[${(tr.evidence.box || []).join(",")}]</span>
             </div>
             ${schema.table_fields
-              .map(
-                (f) => `
+              .map((f) => {
+                const title = f.key === "target_signal" && (zossenNotation || tr.target_notation) ? "Zieltext" : f.label;
+                return `
               <div class="rt-insp-row">
-                <label>${esc(f.label)}</label>
-                <input class="rt-trow-field" data-idx="${idx}" data-key="${esc(f.key)}" value="${esc(tr[f.key] || "")}"/>
+                <label for="rt-trow-${idx}-${esc(f.key)}">${esc(title)}</label>
+                <input id="rt-trow-${idx}-${esc(f.key)}" class="rt-trow-field" data-idx="${idx}" data-key="${esc(f.key)}" value="${esc(tr[f.key] || "")}"/>
               </div>
-            `
-              )
+              ${renderTableNotation(tr, f.key, zossenNotation)}
+            `;
+              })
               .join("")}
             <div class="rt-insp-row">
               <label>Weichenstellungen</label>
@@ -483,6 +578,19 @@
     }
 
     body.innerHTML = html;
+
+    body.querySelectorAll(".rt-trow-notation").forEach((container) => {
+      const hints = container.querySelector(".rt-insp-notation-hints");
+      if (hints) {
+        const input = container.previousElementSibling.querySelector("input");
+        input.addEventListener("input", () => {
+          hints.innerHTML = renderZossenLabels(input.value, "Lesart");
+        });
+      }
+      container.addEventListener("change", () => {
+        container.querySelector("summary .rt-insp-notation").innerHTML = notationBadges(readTableNotation(container));
+      });
+    });
 
     const zoomCropBtn = document.getElementById("rt-btn-zoom-crop");
     if (zoomCropBtn) {
@@ -585,6 +693,11 @@
             const k = inp.dataset.key;
             const v = inp.value.trim();
             tr[k] = k === "row" ? v || tr.row : v || null;
+          });
+          body.querySelectorAll(`[data-trow-idx="${idx}"] .rt-trow-notation`).forEach((container) => {
+            const key = container.dataset.key;
+            const notation = readTableNotation(container);
+            if (notation || key in tr) tr[key] = notation;
           });
           const swText = (body.querySelector(`.rt-trow-switches[data-idx="${idx}"]`)?.value || "").trim();
           const swEmpty = Boolean(body.querySelector(`.rt-trow-sw-empty[data-idx="${idx}"]`)?.checked);

@@ -4,6 +4,7 @@
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>{{ page_title|default:"RailTwin LST · Trainingsstudio" }}</title>
+  <link rel="icon" type="image/svg+xml" href="{% url 'railtwin-lst-logo' %}"/>
   <link rel="stylesheet" href="/lst/static/railtwin_lst/studio.css"/>
   {% block extra_head %}{% endblock %}
 </head>
@@ -11,6 +12,7 @@
   <header class="rt-topbar">
     <div class="rt-topbar-left">
       <a class="rt-logo" href="/lst/">
+        <img src="{% url 'railtwin-lst-logo' %}" width="28" height="28" alt=""/>
         <span>RailTwin LST</span>
         <span class="rt-logo-badge">Label Studio</span>
       </a>
