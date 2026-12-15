@@ -835,6 +835,8 @@ export const AppStore = types
           conjunction: view.conjunction ?? "and",
           items: view.serializedFilters ?? [],
         },
+        // the backend sorts a data column as a number only when its display type is "Number"
+        columnsDisplayType: view.columnsDisplayType?.toPOJO?.() ?? {},
       };
 
       if (actionId === "add_data_field") {

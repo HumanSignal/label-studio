@@ -426,3 +426,58 @@ describe("AppStore invokeAction telemetry (FIT-3264)", () => {
     expect(emitSpy).not.toHaveBeenCalledWith(mockView, "dm_action_invoked", expect.anything());
   });
 });
+
+describe("AppStore invokeAction column display types", () => {
+  let store;
+  let mockView;
+
+  const TestAppStore = AppStore.views(() => ({
+    get currentView() {
+      return mockView;
+    },
+  }));
+
+  beforeEach(() => {
+    mockView = {
+      id: 3,
+      virtual: false,
+      ordering: ["tasks:data.score"],
+      serializedFilters: [],
+      conjunction: "and",
+      columnsDisplayType: types.map(types.maybeNull(types.string)).create({ "tasks:data.score": "Number" }),
+      selected: { snapshot: { all: true, excluded: [] } },
+      reload: mock(() => Promise.resolve()),
+      clearSelection: mock(() => {}),
+      unlock: mock(() => {}),
+      lock: mock(() => {}),
+    };
+
+    store = TestAppStore.create({ toolbar: "" });
+
+    store._sdk = {
+      getAction: () => undefined,
+      invoke: mock(() => {}),
+      api: {
+        invokeAction: mock(() => Promise.resolve({ id: 1, data: {} })),
+        project: mock(() => Promise.resolve({})),
+      },
+    };
+  });
+
+  it("sends the tab's column display types with next_task so Number columns keep their numeric order", async () => {
+    await store.invokeAction("next_task", { reload: false });
+
+    const [, request] = store._sdk.api.invokeAction.mock.calls[0];
+    expect(request.body.ordering).toEqual(["tasks:data.score"]);
+    expect(request.body.columnsDisplayType).toEqual({ "tasks:data.score": "Number" });
+  });
+
+  it("sends an empty display type map when there is no current tab", async () => {
+    mockView = undefined;
+
+    await store.invokeAction("next_task", { reload: false });
+
+    const [, request] = store._sdk.api.invokeAction.mock.calls[0];
+    expect(request.body.columnsDisplayType).toEqual({});
+  });
+});
