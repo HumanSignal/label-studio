@@ -81,9 +81,8 @@ def _record_webhook_delivery_result(webhook, response):
     try:
         succeeded = response is not None and 200 <= response.status_code < 300
         if succeeded:
-            # Only write when there is something to reset (avoid a query on the happy path)
-            if webhook.consecutive_failures:
-                Webhook.objects.filter(pk=webhook.pk).update(consecutive_failures=0)
+            # Check the stored count, not the in-memory copy, which may be stale under parallel deliveries
+            Webhook.objects.filter(pk=webhook.pk).exclude(consecutive_failures=0).update(consecutive_failures=0)
             return
 
         # Coalesce keeps the increment correct for pre-existing rows where the column is still NULL

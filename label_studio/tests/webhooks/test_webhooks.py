@@ -550,6 +550,20 @@ def test_auto_disable_non_2xx_counts_and_2xx_resets(organization_webhook):
 
 
 @pytest.mark.django_db
+def test_2xx_resets_counter_with_stale_instance(organization_webhook):
+    webhook = organization_webhook
+    assert webhook.consecutive_failures == 0
+    # a parallel delivery failed after this instance was loaded
+    Webhook.objects.filter(pk=webhook.pk).update(consecutive_failures=1)
+
+    with requests_mock.Mocker(real_http=True) as m:
+        m.register_uri('POST', webhook.url, status_code=200)
+        run_webhook(webhook, WebhookAction.PROJECT_CREATED)
+    webhook.refresh_from_db()
+    assert webhook.consecutive_failures == 0
+
+
+@pytest.mark.django_db
 @override_settings(WEBHOOK_MAX_CONSECUTIVE_FAILURES=3)
 def test_auto_disable_at_threshold(organization_webhook):
     webhook = organization_webhook
