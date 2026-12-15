@@ -109,7 +109,7 @@ export const ProviderForm = ({ form, provider, isEditMode = false, target }: Pro
     <>
       {blocks.map((block) =>
         block.group ? (
-          <FormSection key={`${block.group}:${block.rows[0].key}`} nested title={block.group}>
+          <FormSection key={`${block.group}:${block.rows[0].key}`} title={block.group}>
             {block.rows.map((row) => renderRow(row, true))}
           </FormSection>
         ) : (

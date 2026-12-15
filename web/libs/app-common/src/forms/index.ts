@@ -17,13 +17,16 @@ export {
   Form,
   FormActions,
   FormMessage,
+  FormModal,
   FormSection,
   FormSummary,
   formControlCell,
   formDependent,
   formStack,
+  useOpenCount,
   type FormActionsProps,
   type FormGap,
+  type FormModalProps,
   type FormSectionProps,
   type FormSummaryProps,
 } from "./form";
@@ -39,6 +42,7 @@ export {
   visibleServerValues,
 } from "./server-fields";
 export { SETTINGS_SAVED_MESSAGE, settingsSaved } from "./settings";
+export { failureText, isFailure, isRequestError } from "./server-errors";
 export { normalizeOrigin, origin, requiredText, secret, serverFieldsSchema, url } from "./schemas";
 export {
   FormCheckbox,

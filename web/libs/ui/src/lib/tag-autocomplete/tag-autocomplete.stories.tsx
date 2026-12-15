@@ -342,6 +342,36 @@ export const WithTagCreation: Story = {
 };
 
 /**
+ * Commit on Blur
+ *
+ * For a list typed in one go, such as domains: a space, comma or semicolon ends a tag, and text left in the
+ * field becomes tags when it loses focus, so a Save right after typing keeps it.
+ */
+export const CommitOnBlur: Story = {
+  render: () => {
+    const [value, setValue] = useState<string[]>(["app.example.com"]);
+
+    return (
+      <div className="w-96">
+        <TagAutocomplete
+          options={value}
+          value={value}
+          onChange={setValue as any}
+          allowCreate
+          commitOnBlur
+          separators={[",", " ", ";"]}
+          minSearchLength={1}
+          placeholder="Add supported domains"
+        />
+        <Typography variant="body" size="small" className="mt-base text-neutral-content-subtle">
+          Selected: {value.join(", ")}
+        </Typography>
+      </div>
+    );
+  },
+};
+
+/**
  * Disabled State
  *
  * Component in disabled state.

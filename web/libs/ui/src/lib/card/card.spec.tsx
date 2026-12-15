@@ -10,7 +10,8 @@ describe("Card", () => {
     const card = slot(screen.getByText("Body"), "card");
     expect(card).toHaveAttribute("data-size", "regular");
     expect(card?.className).not.toMatch(/shadow|w-\[/);
-    expect(slot(screen.getByText("Body"), "card-content")).toHaveClass("p-6", "pt-0");
+    expect(slot(screen.getByText("Body"), "card-content")).toHaveClass("p-6");
+    expect(slot(screen.getByText("Section"), "card-header")).toHaveClass("p-6");
   });
 
   it("renders the compact size with its padding", () => {
@@ -21,7 +22,7 @@ describe("Card", () => {
     );
 
     expect(slot(screen.getByText("42"), "card")).toHaveAttribute("data-size", "compact");
-    expect(slot(screen.getByText("Totals"), "card-header")).toHaveClass("px-4", "pt-4", "pb-2");
+    expect(slot(screen.getByText("Totals"), "card-header")).toHaveClass("p-4");
     expect(screen.getByText("Last 30 days")).toHaveAttribute("data-slot", "card-description");
   });
 
@@ -47,7 +48,7 @@ describe("Card", () => {
       </Card>,
     );
 
-    expect(slot(screen.getByText("Composed"), "card-header")).toHaveClass("px-4");
+    expect(slot(screen.getByText("Composed"), "card-header")).toHaveClass("p-4");
     expect(slot(screen.getByText("Parts"), "card-content")).toHaveClass("p-4");
   });
 

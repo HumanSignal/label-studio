@@ -118,6 +118,34 @@ export const Password: Story = {
   args: { "aria-label": "Password", type: "password", revealable: true, defaultValue: "correct-horse-battery" },
 };
 
+function FetchedOnRevealField() {
+  const [token, setToken] = useState("");
+  const fetchToken = async () => {
+    await new Promise((done) => setTimeout(done, 800));
+    setToken("6f1c2b9e4d7a8035c1e2f4a6b8d0c2e4");
+    return true;
+  };
+  return (
+    <Input
+      label="Bearer token"
+      type="password"
+      readOnly
+      revealable
+      onReveal={token ? undefined : fetchToken}
+      copyable={Boolean(token)}
+      value={token}
+      placeholder={token ? undefined : "Hidden"}
+      wrapperClassName="w-full"
+    />
+  );
+}
+
+/** A value the page fetches only when asked for: the eye waits for `onReveal`, then shows it. */
+export const FetchedOnReveal: Story = {
+  decorators: [fieldWidth],
+  render: () => <FetchedOnRevealField />,
+};
+
 function StoredSecretForm() {
   const [value, setValue] = useState("");
   const [savedAt, setSavedAt] = useState<string | null>(null);

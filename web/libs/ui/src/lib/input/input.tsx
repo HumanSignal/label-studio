@@ -1,3 +1,4 @@
+import { SAVED_SECRET_MASK } from "./saved-secret-mask";
 import { type ControlSize, controlIconWeight } from "../../ds-manifest/control-sizes";
 import { CheckIcon, CopyIcon, EyeIcon, EyeSlashIcon, XIcon } from "@humansignal/icons";
 import { useCopyText } from "@humansignal/core";
@@ -33,6 +34,11 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
   clearable?: boolean;
   /** With `type="password"`, shows a button that reveals the value. */
   revealable?: boolean;
+  /**
+   * With `revealable`, runs before the value is shown, for a value fetched only when asked for (a token behind an
+   * identity check). The button waits while it runs, and the value stays hidden when it resolves `false`.
+   */
+  onReveal?: () => Promise<boolean> | boolean;
   /** Shows a button that copies the value, for read-only values such as URLs and ids. */
   copyable?: boolean;
   /**
@@ -44,13 +50,6 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
   /** Class for the field's frame. `className` goes to the native input. */
   wrapperClassName?: string;
 }
-
-/**
- * What a saved secret shows, masked with the same discs a password field uses. It is never the secret and never
- * reaches the form.
- */
-// Bullets as text too, for a browser without -webkit-text-security; the others draw them as password discs.
-const SAVED_SECRET_MASK = "••••••••••••";
 
 const setNativeValue = (input: HTMLInputElement, value: string) => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
@@ -70,6 +69,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       trailing,
       clearable = false,
       revealable = false,
+      onReveal,
       copyable = false,
       storedSecret = false,
       wrapperClassName,
@@ -80,6 +80,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       hint,
       error,
       layout,
+      controlSize,
       type = "text",
       disabled,
       readOnly,
@@ -100,6 +101,19 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const empty = controlled ? String(props.value ?? "") === "" : uncontrolledEmpty;
 
     const [revealed, setRevealed] = useState(false);
+    const [revealing, setRevealing] = useState(false);
+    const toggleReveal = async () => {
+      if (revealed || !onReveal) {
+        setRevealed(!revealed);
+        return;
+      }
+      setRevealing(true);
+      try {
+        if (await onReveal()) setRevealed(true);
+      } finally {
+        setRevealing(false);
+      }
+    };
     const [copy, copied] = useCopyText();
     const { focusVisible, handlers } = useFieldFocus<HTMLInputElement>(onFocus, onBlur);
 
@@ -146,7 +160,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       setReplacing(false);
     };
 
-    const chrome = { label, description, info, hint, error, layout };
+    const chrome = { label, description, info, hint, error, layout, controlSize };
     const wiring = hasFieldChrome(chrome) ? fieldIds(chrome, controlId) : {};
     const editable = !disabled && !readOnly;
     const showClear = clearable && editable && !empty;
@@ -246,7 +260,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
                 <EyeIcon weight={controlIconWeight(size)} />
               )
             }
-            onClick={() => setRevealed((value) => !value)}
+            onClick={toggleReveal}
+            waiting={revealing}
             disabled={disabled}
           />
         )}

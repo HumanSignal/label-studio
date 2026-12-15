@@ -97,7 +97,7 @@ export const PreviewStep = ({ form, type, filesPreview, formatSize }: PreviewSte
   return (
     <div className={formStack}>
       <div className="grid grid-cols-1 gap-wide md:grid-cols-2">
-        <FormSection nested title="Import Configuration">
+        <FormSection title="Import Configuration">
           {/* Local files has its own path field in the connection step. */}
           {type !== "localfiles" && (
             <FormInput
@@ -176,7 +176,7 @@ export const PreviewStep = ({ form, type, filesPreview, formatSize }: PreviewSte
           />
         </FormSection>
 
-        <FormSection nested title="Files Preview">
+        <FormSection title="Files Preview">
           <div className="h-[340px] overflow-hidden rounded-small border border-neutral-border">
             <FilesPreview files={filesPreview} formatSize={formatSize} />
           </div>

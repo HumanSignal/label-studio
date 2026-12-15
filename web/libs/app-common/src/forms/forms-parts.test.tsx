@@ -14,6 +14,7 @@ const {
   FormCheckboxGroup,
   FormInput,
   FormMessage,
+  FormModal,
   FormSection,
   FormSelect,
   FormToggle,
@@ -26,6 +27,7 @@ const {
   useAppForm,
   useFormRows,
   useFormValues,
+  useOpenCount,
 } = await import("./index");
 type ServerFieldGroup = import("./index").ServerFieldGroup;
 
@@ -144,6 +146,119 @@ describe("FormActions", () => {
     expect(screen.getByRole("button", { name: "Test" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
     expect(screen.getByText("2 fields")).toBeInTheDocument();
+  });
+});
+
+function ModalForm({ before }: { before?: ReactNode }) {
+  const form = useAppForm({
+    schema: settingsSchema,
+    values: { title: "Sentiment", url: "https://ml.example.com" },
+    action: "updateProject",
+  });
+  return (
+    <FormModal
+      form={form}
+      open
+      title="Edit model"
+      before={before}
+      actions={
+        <FormActions saveLabel="Save Model" start={<span>2 fields</span>}>
+          <Button type="button" look="outlined">
+            Cancel
+          </Button>
+        </FormActions>
+      }
+    >
+      <FormInput form={form} name="title" label="Name" />
+      <FormInput form={form} name="url" label="Backend URL" />
+      <FormMessage />
+    </FormModal>
+  );
+}
+
+describe("FormModal", () => {
+  it("puts the actions in the modal footer, outside the form element", () => {
+    withApi(<ModalForm />, mock());
+
+    const footer = screen.getByTestId("modal-window-footer");
+    const save = screen.getByRole("button", { name: "Save Model" });
+    expect(footer).toContainElement(save);
+    expect(footer).toContainElement(screen.getByRole("button", { name: "Cancel" }));
+    expect(footer).toContainElement(screen.getByText("2 fields"));
+    expect(save.closest("form")).toBeNull();
+    expect(save.getAttribute("form")).toBe(screen.getByLabelText("Name").closest("form")?.id ?? "missing");
+  });
+
+  it("puts the before content above the form, where its buttons cannot submit it", async () => {
+    const callApi = mock();
+    withApi(
+      <ModalForm
+        before={
+          <Button look="outlined" onClick={() => {}}>
+            Copy link
+          </Button>
+        }
+      />,
+      callApi,
+    );
+
+    const copy = screen.getByRole("button", { name: "Copy link" });
+    expect(copy.closest("form")).toBeNull();
+    type("Name", "Sentiment v2");
+    await click("Copy link");
+    expect(callApi).not.toHaveBeenCalled();
+  });
+
+  it("submits from the footer and carries the state of the form", async () => {
+    const { callApi, settle } = manualApi();
+    withApi(<ModalForm />, callApi);
+
+    expect(screen.getByRole("button", { name: "Save Model" })).toBeDisabled();
+    type("Name", "Sentiment v2");
+    await click("Save Model");
+
+    expect(callApi).toHaveBeenCalledTimes(1);
+    expect(bodyOf(callApi).title).toBe("Sentiment v2");
+    expect(screen.getByRole("button", { name: /Saving/ })).toBeDisabled();
+    await settle();
+    expect(screen.getByRole("button", { name: "Saved" })).toBeInTheDocument();
+  });
+
+  it("shows the field errors of an invalid submit from the footer", async () => {
+    const callApi = mock();
+    withApi(<ModalForm />, callApi);
+
+    type("Name", "");
+    await click("Save Model");
+
+    expect(callApi).not.toHaveBeenCalled();
+    expect(await screen.findByText("Enter a name")).toBeInTheDocument();
+  });
+
+  it("still submits on Enter in a field", async () => {
+    const { callApi } = manualApi();
+    withApi(<ModalForm />, callApi);
+
+    type("Name", "Sentiment v2");
+    await act(async () => {
+      fireEvent.submit(screen.getByLabelText("Name").closest("form") as HTMLFormElement);
+    });
+
+    expect(callApi).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useOpenCount", () => {
+  it("counts each opening, starting at 0 while it has never opened", () => {
+    const Count = ({ open }: { open: boolean }) => <span>{useOpenCount(open)}</span>;
+    const { rerender } = render(<Count open={false} />);
+    expect(screen.getByText("0")).toBeInTheDocument();
+    rerender(<Count open />);
+    expect(screen.getByText("1")).toBeInTheDocument();
+    rerender(<Count open={false} />);
+    expect(screen.getByText("1")).toBeInTheDocument();
+    rerender(<Count open />);
+    expect(screen.getByText("2")).toBeInTheDocument();
   });
 });
 
@@ -929,5 +1044,80 @@ describe("FormSection", () => {
     );
     expect(screen.getByText("Where requests go.").className).toContain("text-neutral-content-subtler");
     expect(screen.getByText("Sent with every request.").className).toContain("text-neutral-content-subtler");
+  });
+});
+
+describe("errorToast", () => {
+  const schema = z.object({ name: z.string().min(1, "Name is required") });
+
+  function ToastForm({ onSubmit, failureMessage }: { onSubmit?: () => unknown; failureMessage?: () => string | null }) {
+    const form = useAppForm({
+      schema,
+      defaultValues: { name: "" },
+      action: "saveThing",
+      onSubmit,
+      failureMessage,
+      errorToast: "Failed to save the thing",
+    });
+    return (
+      <Form form={form}>
+        <FormInput form={form} name="name" label="Name" />
+        <FormMessage />
+        <FormActions allowUnchanged />
+      </Form>
+    );
+  }
+
+  it("shows the server's reason in an error toast, not on the field or in FormMessage", async () => {
+    const callApi = mock(async () => failed({ validation_errors: { name: ["Name is taken."] } }));
+    const { show } = withApi(<ToastForm />, callApi);
+
+    type("Name", "Alpha");
+    await click("Save");
+
+    await waitFor(() => expect(show).toHaveBeenCalledWith({ message: "Name is taken.", type: "error" }));
+    expect(screen.queryByText("Name is taken.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("falls back to its own message when the server gives no reason", async () => {
+    const callApi = mock(async () => ({ $meta: { ok: false, status: 400 } }));
+    const { show } = withApi(<ToastForm />, callApi);
+
+    type("Name", "Alpha");
+    await click("Save");
+
+    await waitFor(() => expect(show).toHaveBeenCalledWith({ message: "Failed to save the thing", type: "error" }));
+  });
+
+  it("toasts a thrown error and a failureMessage", async () => {
+    const thrown = withApi(
+      <ToastForm
+        onSubmit={() => {
+          throw new Error("Network down");
+        }}
+      />,
+      mock(),
+    );
+    type("Name", "Alpha");
+    await click("Save");
+    await waitFor(() => expect(thrown.show).toHaveBeenCalledWith({ message: "Network down", type: "error" }));
+    thrown.unmount();
+
+    const reported = withApi(<ToastForm onSubmit={() => ({})} failureMessage={() => "Nothing was saved"} />, mock());
+    type("Name", "Alpha");
+    await click("Save");
+    await waitFor(() => expect(reported.show).toHaveBeenCalledWith({ message: "Nothing was saved", type: "error" }));
+  });
+
+  it("keeps the schema's errors on their fields", async () => {
+    const callApi = mock(async () => ok());
+    const { show } = withApi(<ToastForm />, callApi);
+
+    await click("Save");
+
+    expect(await screen.findByText("Name is required")).toBeInTheDocument();
+    expect(callApi).not.toHaveBeenCalled();
+    expect(show).not.toHaveBeenCalled();
   });
 });

@@ -135,9 +135,30 @@
   display: none !important;
 }
 
+/* The wrapper is as wide as the field but mostly empty: only the popup itself takes clicks. */
 [data-radix-popper-content-wrapper] {
   min-width: var(--radix-popper-anchor-width) !important;
   max-width: var(--radix-popper-available-width);
+  pointer-events: none;
+}
+
+[data-radix-popper-content-wrapper] > * {
+  pointer-events: auto;
+}
+
+/* The list grows to fit its options, never past a readable width: a long name truncates instead. A width a caller
+   sets on the list wins. */
+:where(.content) {
+  max-width: max(var(--radix-popper-anchor-width), 24rem);
+}
+
+/* A picked value reads like typed text; only the placeholder stays subdued. */
+.value {
+  color: var(--color-neutral-content);
+}
+
+.isDisabled .value {
+  color: inherit;
 }
 
 /* Selected Items Group styles */

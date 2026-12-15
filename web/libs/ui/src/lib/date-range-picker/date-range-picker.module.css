@@ -3,10 +3,10 @@
   flex-direction: column;
   background-color: var(--color-neutral-background);
   border-radius: var(--corner-radius-small);
+  overflow: hidden;
 
   &.standalone {
     border: 1px solid var(--color-neutral-border);
-    overflow: hidden;
   }
 }
 
