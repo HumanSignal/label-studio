@@ -445,6 +445,7 @@ class ExportMixin:
                 hostname=hostname,
                 local_files_resolver=project_local_files_resolver(self.project),
                 http_session=converter_http_session(hostname, user),
+                max_download_size=settings.EXPORT_MEDIA_MAX_DOWNLOAD_SIZE,
             )
             input_name = pathlib.Path(self.file.name).name
             input_file_path = pathlib.Path(tmp_dir) / input_name

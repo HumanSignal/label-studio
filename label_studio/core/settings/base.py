@@ -713,6 +713,9 @@ INCREMENTAL_EXPORT_UNTIL_LAG_SECONDS = int(get_env('INCREMENTAL_EXPORT_UNTIL_LAG
 DATA_UPLOAD_MAX_MEMORY_SIZE = int(get_env('DATA_UPLOAD_MAX_MEMORY_SIZE', 250 * 1024 * 1024))
 DATA_UPLOAD_MAX_NUMBER_FILES = int(get_env('DATA_UPLOAD_MAX_NUMBER_FILES', 100))
 TASKS_MAX_FILE_SIZE = DATA_UPLOAD_MAX_MEMORY_SIZE
+# Largest media file an export with downloaded resources fetches, in bytes after decompression (0: no limit).
+# Larger files are left out of the export archive.
+EXPORT_MEDIA_MAX_DOWNLOAD_SIZE = int(get_env('EXPORT_MEDIA_MAX_DOWNLOAD_SIZE', 1024 * 1024 * 1024))
 
 TASK_LOCK_TTL = int(get_env('TASK_LOCK_TTL', default=86400))
 
