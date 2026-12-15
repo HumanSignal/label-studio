@@ -519,6 +519,37 @@ def test_webhook_batching(configured_project, organization_webhook):
 
 
 @pytest.mark.django_db
+def test_webhook_batching_task_deleted_between_batches(configured_project, organization_webhook):
+    """Deleting a task while a batch is delivered must not drop other tasks from later batches."""
+    from tasks.models import Task
+    from webhooks.utils import emit_webhooks_for_instance_sync
+
+    webhook = organization_webhook
+    project = configured_project
+    task_ids = [Task.objects.create(data={'text': f'Test task {i}'}, project=project).id for i in range(250)]
+    deleted_ids = []
+
+    def delete_one_task(request, context):
+        if not deleted_ids:
+            deleted_ids.append(request.json()['tasks'][0]['id'])
+            Task.objects.filter(id=deleted_ids[0]).delete()
+        return {}
+
+    with requests_mock.Mocker(real_http=True) as m:
+        m.register_uri('POST', webhook.url, json=delete_one_task)
+        with override_settings(WEBHOOK_BATCH_SIZE=100):
+            emit_webhooks_for_instance_sync(
+                webhook.organization, webhook.project, WebhookAction.TASKS_CREATED, instance=task_ids
+            )
+
+        webhook_requests = list(filter(lambda x: x.url == webhook.url, m.request_history))
+        sent_ids = [t['id'] for r in webhook_requests for t in r.json()['tasks']]
+
+    assert len(sent_ids) == len(set(sent_ids))
+    assert set(task_ids) - set(deleted_ids) <= set(sent_ids)
+
+
+@pytest.mark.django_db
 def test_auto_disable_increments_on_connection_error(organization_webhook):
     webhook = organization_webhook
     assert webhook.consecutive_failures == 0

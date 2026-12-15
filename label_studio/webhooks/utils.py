@@ -157,11 +157,12 @@ def emit_webhooks_for_instance_sync(organization, project, action, instance=None
         batch_size = settings.WEBHOOK_BATCH_SIZE
 
         if isinstance(instance, QuerySet):
-            # For QuerySets, use iterator with chunk_size
-            total_count = instance.count()
+            # Read the ids once so rows deleted between batches can't shift OFFSET pages
+            ids = list(instance.order_by('pk').values_list('pk', flat=True))
+            total_count = len(ids)
             logger.debug(f'Processing webhook for {total_count} instances in batches of {batch_size}')
             for i in range(0, total_count, batch_size):
-                batch = instance[i : i + batch_size]
+                batch = instance.filter(pk__in=ids[i : i + batch_size]).order_by('pk')
                 logger.debug(f'Processing batch {i // batch_size + 1} with {batch.count()} instances')
                 _process_webhook_batch(webhooks, project, action, batch, action_meta)
         else:
