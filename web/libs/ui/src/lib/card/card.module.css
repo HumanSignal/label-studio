@@ -1,0 +1,27 @@
+.title {
+  color: var(--color-neutral-content);
+  font-family: var(--font-family-headings);
+  font-size: var(--font-size-headline-small);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--letter-spacing-denser);
+  line-height: var(--line-height-headline-small);
+}
+
+.description {
+  color: var(--color-neutral-content-subtler);
+  font-family: var(--font-family-body);
+}
+
+.card[data-size="regular"] {
+  & .description {
+    font-size: var(--font-size-body-medium);
+    line-height: var(--line-height-body-medium);
+  }
+}
+
+.card[data-size="compact"] {
+  & .description {
+    font-size: var(--font-size-body-small);
+    line-height: var(--line-height-body-small);
+  }
+}

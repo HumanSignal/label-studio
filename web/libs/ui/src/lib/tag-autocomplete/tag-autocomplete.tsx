@@ -24,12 +24,17 @@ export const TagAutocomplete = forwardRef(
       name,
       placeholder,
       triggerClassName,
+      size = "medium",
       contentClassName,
       tagClassName,
       renderTag,
       renderOption,
       dataTestid,
+      commitOnBlur = false,
+      allowCreate = false,
     } = props;
+    // A press inside the suggestions moves the focus out of the field: that blur must not commit the text.
+    const pressingSuggestion = useRef(false);
 
     // First, set up a ref to track the create tag callback
     const createTagCallbackRef = useRef<(() => void) | undefined>();
@@ -53,6 +58,7 @@ export const TagAutocomplete = forwardRef(
       setHighlightedOptionIndex,
       handleKeyDown,
       handlePaste,
+      commitText,
       focusInput,
       error,
     } = useTagAutocomplete({ ...props, createTagCallbackRef });
@@ -132,6 +138,12 @@ export const TagAutocomplete = forwardRef(
     }, [props.allowCreate, query, filteredOptions]);
 
     const showCreateOption = canCreateTag();
+
+    const commitTyped = () => {
+      if (!commitOnBlur || !allowCreate || pressingSuggestion.current || !query.trim()) return false;
+      commitText(query);
+      return true;
+    };
 
     const handleCreateTag = useCallback(() => {
       if (!query.trim()) return;
@@ -252,7 +264,14 @@ export const TagAutocomplete = forwardRef(
           }
         }}
       >
-        <Popover open={isOpen} onOpenChange={setIsOpen}>
+        <Popover
+          open={isOpen}
+          onOpenChange={(open) => {
+            // A click outside closes the list before the field blurs, and closing clears the typed text.
+            if (!open) commitTyped();
+            setIsOpen(open);
+          }}
+        >
           <PopoverTrigger asChild disabled={disabled}>
             <div
               ref={triggerRef}
@@ -264,6 +283,7 @@ export const TagAutocomplete = forwardRef(
                 },
                 triggerClassName,
               )}
+              data-size={size}
               data-testid={dataTestid ?? "tag-autocomplete-trigger"}
               // Prevent PopoverTrigger from toggling on click - we manage open state ourselves
               onClick={(e) => {
@@ -289,6 +309,9 @@ export const TagAutocomplete = forwardRef(
                   value={query}
                   onChange={handleInputChange}
                   onPaste={handlePaste}
+                  onBlur={() => {
+                    if (commitTyped()) setIsOpen(false);
+                  }}
                   onFocus={() => {
                     setFocusedTagIndex(null);
                     // Don't automatically open dropdown on focus - wait for user to type
@@ -312,6 +335,12 @@ export const TagAutocomplete = forwardRef(
               contentClassName,
             )}
             data-testid="tag-autocomplete-dropdown"
+            onPointerDownCapture={() => {
+              pressingSuggestion.current = true;
+              window.addEventListener("pointerup", () => setTimeout(() => (pressingSuggestion.current = false)), {
+                once: true,
+              });
+            }}
             onOpenAutoFocus={(e) => {
               // Prevent popover from stealing focus from input
               e.preventDefault();
@@ -330,7 +359,7 @@ export const TagAutocomplete = forwardRef(
             >
               {isLoading ? (
                 <div className={styles.loadingContainer}>
-                  <Spinner size={20} />
+                  <Spinner size="small" />
                 </div>
               ) : (
                 <>

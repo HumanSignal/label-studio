@@ -7,7 +7,7 @@ import ToolMixin from "../mixins/Tool";
 
 import { Tool } from "../components/Toolbar/Tool";
 import { Range } from "../common/Range/Range";
-import { IconBrightnessTool } from "@humansignal/icons";
+import { SunIcon } from "@humansignal/icons";
 
 const ToolView = observer(({ item }) => {
   return (
@@ -22,8 +22,8 @@ const ToolView = observer(({ item }) => {
           align="vertical"
           reverse
           continuous
-          minIcon={<IconBrightnessTool style={{ width: 22, height: 22, opacity: 0.2 }} />}
-          maxIcon={<IconBrightnessTool style={{ width: 22, height: 22, opacity: 0.8 }} />}
+          minIcon={<SunIcon style={{ width: 22, height: 22, opacity: 0.2 }} />}
+          maxIcon={<SunIcon style={{ width: 22, height: 22, opacity: 0.8 }} />}
           value={item.brightness}
           max={Constants.BRIGHTNESS_MAX}
           onChange={(val) => {
@@ -31,7 +31,7 @@ const ToolView = observer(({ item }) => {
           }}
         />,
       ]}
-      icon={<IconBrightnessTool />}
+      icon={<SunIcon />}
     />
   );
 });

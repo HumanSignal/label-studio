@@ -7,10 +7,11 @@ import { Interface } from "../../Common/Interface";
 import { ExportButton, ImportButton } from "../../Common/SDKButtons";
 import { Tooltip } from "@humansignal/ui";
 import { ActionsButton } from "./ActionsButton";
+import { GridSelectAll } from "./GridSelectAll";
 import { DensityToggle } from "./DensityToggle";
 import { GridWidthButton } from "./GridWidthButton";
 import { LabelButton } from "./LabelButton";
-import { LoadingPossum } from "./LoadingPossum";
+import { LoadingIndicator } from "./LoadingIndicator";
 import { OrderButton } from "./OrderButton";
 import { RefreshButton } from "./RefreshButton";
 import { ViewToggle } from "./ViewToggle";
@@ -66,14 +67,21 @@ const ImportButtonWithChecks = ({ size }) => {
 
 export const instruments = {
   "view-toggle": ({ size }) => {
-    return <ViewToggle size={size} style={style} />;
+    return <ViewToggle size={size} />;
   },
   "density-toggle": ({ size }) => {
     return <DensityToggle size={size} />;
   },
   columns: ({ size }) => {
     return (
-      <FieldsButton multiSelect={true} title={"Columns"} size={size} style={style} openUpwardForShortViewport={false} />
+      <FieldsButton
+        multiSelect={true}
+        title={"Columns"}
+        size={size}
+        style={style}
+        openUpwardForShortViewport={false}
+        showProjectDefaultsFooter
+      />
     );
   },
   filters: ({ size }) => {
@@ -89,10 +97,13 @@ export const instruments = {
     return <RefreshButton size={size} />;
   },
   "loading-possum": () => {
-    return <LoadingPossum />;
+    return <LoadingIndicator />;
   },
   "label-button": ({ size }) => {
     return <LabelButton size={size} />;
+  },
+  "grid-select-all": () => {
+    return <GridSelectAll />;
   },
   actions: ({ size }) => {
     return <ActionsButton size={size} style={style} />;

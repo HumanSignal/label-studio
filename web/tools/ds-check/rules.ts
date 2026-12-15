@@ -1,0 +1,38 @@
+/**
+ * Every rule ds:check can report. Each metrics snapshot records this list, so a point measured before a rule existed
+ * is found and remeasured (`ds:metrics --stale`). The rules test keeps it in step with the rules the checks emit.
+ */
+export const DS_RULES = [
+  "avatar-size",
+  "badge-props",
+  "button-look",
+  "color-literal",
+  "control-size",
+  "deprecated-import",
+  "form-engine-import",
+  "form-library-import",
+  "hand-built-overlay",
+  "imperative-dialog",
+  "inline-style-token",
+  "internal-import",
+  "kit-form-error",
+  "kit-form-inline-style",
+  "kit-form-jsx",
+  "kit-form-option-label",
+  "kit-form-override",
+  "kit-form-raw-text",
+  "kit-form-submit",
+  "kit-form-unbound",
+  "legacy-icon",
+  "phosphor-import",
+  "raw-control",
+  "raw-form",
+  "raw-input",
+  "replaced-import",
+  "shad-import",
+  "spinner-in-button",
+  "tailwind-primitive",
+  "template-dialog",
+  "template-raw-control",
+  "unknown-token",
+] as const;

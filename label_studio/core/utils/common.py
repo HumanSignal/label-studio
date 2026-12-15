@@ -25,7 +25,7 @@ from colorama import Fore
 from core.utils.params import get_env
 from django.conf import settings
 from django.contrib.postgres.operations import BtreeGinExtension, TrigramExtension
-from django.core.exceptions import ValidationError
+from django.core.exceptions import TooManyFilesSent, ValidationError
 from django.core.paginator import EmptyPage, Paginator
 from django.core.validators import URLValidator
 from django.db import models, transaction
@@ -80,6 +80,9 @@ def _override_exceptions(exc):
     return exc
 
 
+UNHANDLED_ERROR_DETAIL = 'Internal server error. Share the error ID with your administrator or support team.'
+
+
 def custom_exception_handler(exc, context):
     """Make custom exception treatment in RestFramework
 
@@ -89,16 +92,28 @@ def custom_exception_handler(exc, context):
     """
     exception_id = uuid.uuid4()
 
-    sentry_skip = False
-    if isinstance(exc, APIException) and exc.status_code < 500:
-        # Skipping Sentry for non-500 unhandled exceptions
-        sentry_skip = True
+    client_error = (isinstance(exc, APIException) and exc.status_code < 500) or isinstance(exc, TooManyFilesSent)
+    # Skipping Sentry for non-500 unhandled exceptions
+    sentry_skip = client_error
 
-    logger.error(
-        '{} {}'.format(exception_id, exc),
-        exc_info=True,
-        extra={'sentry_skip': sentry_skip, 'exception_id': exception_id},
-    )
+    if client_error:
+        # The client gets the message in the response. It often echoes request input (an invited address, the
+        # caller's own email), so the log line names the error without it: no personal data in logs.
+        view = context.get('view') if context else None
+        logger.error(
+            '%s %s status=%s view=%s',
+            exception_id,
+            type(exc).__name__,
+            getattr(exc, 'status_code', status.HTTP_400_BAD_REQUEST),
+            type(view).__name__ if view is not None else None,
+            extra={'sentry_skip': sentry_skip, 'exception_id': exception_id},
+        )
+    else:
+        logger.error(
+            '{} {}'.format(exception_id, exc),
+            exc_info=True,
+            extra={'sentry_skip': sentry_skip, 'exception_id': exception_id},
+        )
 
     exc = _override_exceptions(exc)
 
@@ -139,13 +154,27 @@ def custom_exception_handler(exc, context):
 
         exc_tb = tb.format_exc()
         logger.debug(exc_tb)
-        response_data['detail'] = str(exc)
+        # The exception text can name internal resources (cloud SDK errors name the calling identity and the
+        # resource), so clients get it only in debug setups. Otherwise the error id finds it in logs and Sentry.
+        if settings.DEBUG or settings.DEBUG_MODAL_EXCEPTIONS:
+            response_data['detail'] = str(exc)
+        else:
+            response_data['detail'] = UNHANDLED_ERROR_DETAIL
         if not settings.DEBUG_MODAL_EXCEPTIONS:
             exc_tb = None
         response_data['exc_info'] = exc_tb
         # Thrown by sdk when label config is invalid
         if isinstance(exc, LabelStudioXMLSyntaxErrorSentryIgnored):
+            # The label config error is for the user who wrote the config
+            response_data['detail'] = str(exc)
             response_data['status_code'] = status.HTTP_400_BAD_REQUEST
+            response = Response(status=status.HTTP_400_BAD_REQUEST, data=response_data)
+        elif isinstance(exc, TooManyFilesSent):
+            response_data['status_code'] = status.HTTP_400_BAD_REQUEST
+            response_data['detail'] = (
+                f'The number of files exceeded the limit of {settings.DATA_UPLOAD_MAX_NUMBER_FILES}. '
+                'Please reduce the number of files or increase DATA_UPLOAD_MAX_NUMBER_FILES.'
+            )
             response = Response(status=status.HTTP_400_BAD_REQUEST, data=response_data)
         else:
             response = Response(status=status.HTTP_500_INTERNAL_SERVER_ERROR, data=response_data)
@@ -601,10 +630,24 @@ class temporary_disconnect_all_signals(object):
     def disconnect(self, signal):
         self.stashed_signals[signal] = signal.receivers
         signal.receivers = []
+        # Django caches resolved receivers per sender in ``sender_receivers_cache``.
+        # Mutating ``receivers`` directly bypasses ``Signal.connect``/``disconnect``
+        # (which clear that cache), so any ``signal.send(sender=...)`` during the
+        # disconnected window would cache an empty receiver list for that sender and
+        # keep it after reconnect — permanently silencing the signal for that sender
+        # (FIT-2368: cascade deletes fired here poisoned ProjectRole delete signals).
+        self._invalidate_cache(signal)
 
     def reconnect(self, signal):
         signal.receivers = self.stashed_signals.get(signal, [])
         del self.stashed_signals[signal]
+        self._invalidate_cache(signal)
+
+    @staticmethod
+    def _invalidate_cache(signal):
+        cache = getattr(signal, 'sender_receivers_cache', None)
+        if cache is not None:
+            cache.clear()
 
 
 def batch(iterable, n=1):

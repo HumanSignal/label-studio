@@ -1,63 +1,20 @@
-import { IconChevronDown, IconChevronRight, IconTrash } from "@humansignal/icons";
-import { Button, Spinner, Badge, EnterpriseBadge } from "@humansignal/ui";
+import { CaretDownIcon, IconChevronRight, IconTrash } from "@humansignal/icons";
+import { Button, EnterpriseBadge } from "@humansignal/ui";
 import { inject, observer } from "mobx-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useActions } from "../../../hooks/useActions";
 import { cn } from "../../../utils/bem";
-import { FF_LOPS_E_3, isFF } from "../../../utils/feature-flags";
 import { Dropdown } from "@humansignal/ui";
-import Form from "../../Common/Form/Form";
+import { ActionDialog } from "./ActionDialog";
 import { Menu } from "../../Common/Menu/Menu";
-import { Modal } from "../../Common/Modal/ModalPopup";
 import "./ActionsButton.prefix.css";
 
-const isFFLOPSE3 = isFF(FF_LOPS_E_3);
 const injector = inject(({ store }) => ({
   store,
   hasSelected: store.currentView?.selected?.hasSelected ?? false,
 }));
 
-const DialogContent = ({ text, form, formRef, store, action }) => {
-  const [formData, setFormData] = useState(form);
-  const [isLoading, setIsLoading] = useState(false);
-
-  useEffect(() => {
-    if (!formData) {
-      setIsLoading(true);
-      store
-        .fetchActionForm(action.id)
-        .then((form) => {
-          setFormData(form);
-        })
-        .finally(() => {
-          setIsLoading(false);
-        });
-    }
-  }, [formData, store, action.id]);
-
-  const fields = formData?.toJSON ? formData.toJSON() : formData;
-
-  return (
-    <div className={cn("dialog-content").toClassName()}>
-      <div className={cn("dialog-content").elem("text").toClassName()}>{text}</div>
-      {isLoading && (
-        <div
-          className={cn("dialog-content").elem("loading").toClassName()}
-          style={{ display: "flex", justifyContent: "center", marginTop: 16 }}
-        >
-          <Spinner />
-        </div>
-      )}
-      {formData && (
-        <div className={cn("dialog-content").elem("form").toClassName()} style={{ paddingTop: 16 }}>
-          <Form.Builder ref={formRef} fields={fields} autosubmit={false} withActions={false} />
-        </div>
-      )}
-    </div>
-  );
-};
-
-const ActionButton = ({ action, parentRef, store, formRef }) => {
+const ActionButton = ({ action, parentRef, store, openDialog }) => {
   const isDeleteAction = action.id.includes("delete");
   const hasChildren = !!action.children?.length;
   const submenuRef = useRef();
@@ -68,10 +25,10 @@ const ActionButton = ({ action, parentRef, store, formRef }) => {
       if (action.disabled) return;
       action?.callback
         ? action?.callback(store.currentView?.selected?.snapshot, action)
-        : invokeAction(action, isDeleteAction, store, formRef);
+        : invokeAction(action, isDeleteAction, store, openDialog);
       parentRef?.current?.close?.();
     },
-    [store.currentView?.selected, action, isDeleteAction, parentRef, store, formRef],
+    [store.currentView?.selected, action, isDeleteAction, parentRef, store, openDialog],
   );
 
   const titleContainer = (
@@ -97,7 +54,7 @@ const ActionButton = ({ action, parentRef, store, formRef }) => {
       >
         <div className={cn("actionButton").elem("title").toClassName()}>
           {action.title}
-          {action.enterprise_badge && <EnterpriseBadge className="ml-tightest" style="ghost" />}
+          {action.enterprise_badge && <EnterpriseBadge className="ml-tightest" look="ghost" />}
         </div>
         {hasChildren ? <IconChevronRight className={cn("actionButton").elem("icon").toClassName()} /> : null}
       </div>
@@ -119,7 +76,7 @@ const ActionButton = ({ action, parentRef, store, formRef }) => {
                 action={childAction}
                 parentRef={parentRef}
                 store={store}
-                formRef={formRef}
+                openDialog={openDialog}
               />
             ))}
           </ul>
@@ -148,21 +105,20 @@ const ActionButton = ({ action, parentRef, store, formRef }) => {
     >
       <span className="flex items-center justify-between gap-base w-full">
         {action.title}
-        {action.enterprise_badge && <EnterpriseBadge style="ghost" children="" />}
+        {action.enterprise_badge && <EnterpriseBadge look="ghost" children="" />}
       </span>
     </Menu.Item>
   );
 };
 
-const invokeAction = (action, destructive, store, formRef) => {
+const invokeAction = (action, destructive, store, openDialog) => {
   if (action.dialog) {
-    const { type: dialogType, text, form, title } = action.dialog;
-    const dialog = Modal[dialogType] ?? Modal.confirm;
+    const { text, form, title, details, ok_text: actionOkText } = action.dialog;
 
     // Generate dynamic content for destructive actions
     let dialogTitle = title;
     let dialogText = text;
-    let okButtonText = "OK";
+    let okButtonText = actionOkText ?? "OK";
 
     if (destructive && !title) {
       // Extract object type from action ID and title
@@ -193,18 +149,14 @@ const invokeAction = (action, destructive, store, formRef) => {
       dialogText = `You are about to delete the selected ${objectType}.\n\nThis can't be undone.`;
     }
 
-    dialog({
+    openDialog({
+      action,
       title: dialogTitle ? dialogTitle : destructive ? "Destructive action" : "Confirm action",
-      body: <DialogContent text={dialogText} form={form} formRef={formRef} store={store} action={action} />,
-      buttonLook: destructive ? "negative" : "primary",
-      okText: destructive ? okButtonText : undefined,
-      onOk() {
-        const body = formRef.current?.assembleFormData({ asJSON: true });
-
-        store.SDK.invoke("actionDialogOk", action.id, { body });
-        store.invokeAction(action.id, { body });
-      },
-      closeOnClickOutside: false,
+      text: dialogText,
+      details,
+      form,
+      destructive,
+      okText: okButtonText,
     });
   } else {
     store.invokeAction(action.id);
@@ -213,9 +165,11 @@ const invokeAction = (action, destructive, store, formRef) => {
 
 export const ActionsButton = injector(
   observer(({ store, size, hasSelected, ...rest }) => {
-    const formRef = useRef();
+    const menuRef = useRef();
     const selectedCount = store.currentView.selectedCount;
     const [isOpen, setIsOpen] = useState(false);
+    const [actionDialog, setActionDialog] = useState(null);
+    const closeActionDialog = useCallback(() => setActionDialog(null), []);
 
     // Use TanStack Query hook for fetching actions
     const {
@@ -231,39 +185,42 @@ export const ActionsButton = injector(
       return [...store.availableActions, ...serverActions].filter((a) => !a.hidden).sort((a, b) => a.order - b.order);
     }, [store.availableActions, serverActions]);
     const actionButtons = actions.map((action) => (
-      <ActionButton key={action.id} action={action} parentRef={formRef} store={store} formRef={formRef} />
+      <ActionButton key={action.id} action={action} parentRef={menuRef} store={store} openDialog={setActionDialog} />
     ));
-    const recordTypeLabel = isFFLOPSE3 && store.SDK.type === "DE" ? "Record" : "Task";
 
     return (
-      <Dropdown.Trigger
-        content={
-          <Menu size="compact">
-            {isLoading || isFetching ? (
-              <Menu.Item data-testid="loading-actions" disabled>
-                Loading actions...
-              </Menu.Item>
-            ) : (
-              actionButtons
-            )}
-          </Menu>
-        }
-        openUpwardForShortViewport={false}
-        disabled={!hasSelected}
-        onToggle={setIsOpen}
-      >
-        <Button
-          size={size}
-          variant="neutral"
-          look="outlined"
+      <>
+        <Dropdown.Trigger
+          content={
+            <Menu size="compact">
+              {isLoading || isFetching ? (
+                <Menu.Item data-testid="loading-actions" disabled>
+                  Loading actions...
+                </Menu.Item>
+              ) : (
+                actionButtons
+              )}
+            </Menu>
+          }
+          openUpwardForShortViewport={false}
           disabled={!hasSelected}
-          trailing={<IconChevronDown />}
-          aria-label="Tasks Actions"
-          {...rest}
+          onToggle={setIsOpen}
         >
-          {selectedCount > 0 ? `${selectedCount} ${recordTypeLabel}${selectedCount > 1 ? "s" : ""}` : "Actions"}
-        </Button>
-      </Dropdown.Trigger>
+          <Button
+            size={size}
+            variant="neutral"
+            look="outlined"
+            disabled={!hasSelected}
+            trailing={<CaretDownIcon />}
+            aria-label="Tasks Actions"
+            data-testid="dm-actions-button"
+            {...rest}
+          >
+            {selectedCount > 0 ? `${selectedCount} Task${selectedCount > 1 ? "s" : ""}` : "Actions"}
+          </Button>
+        </Dropdown.Trigger>
+        {actionDialog && <ActionDialog {...actionDialog} store={store} onClose={closeActionDialog} />}
+      </>
     );
   }),
 );

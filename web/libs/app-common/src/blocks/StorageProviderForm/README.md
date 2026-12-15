@@ -2,6 +2,27 @@
 
 This system allows you to easily add new storage providers by defining their configuration in a declarative way.
 
+## How the wizard is built
+
+The wizard is one form on the form kit (`@humansignal/app-common/forms`), and every control comes from the
+design system:
+
+- `index.tsx` holds the form (`useAppForm`), the step on screen and the footer. Each footer button submits the
+  form with an intent (next, test, preview, save), so every action runs on valid values and the API's errors
+  land on the fields or in `FormMessage`.
+- `schemas.ts` builds the schema. It reads the provider from the values it validates, so one form serves every
+  provider.
+- `values.ts` builds the starting values (a new storage, a stored one) and the request body.
+- `components/field-renderer.tsx` maps a field type to a bound field: `text` and `password` to `FormInput`,
+  `textarea` to `FormTextArea`, `number` and `counter` to `FormNumberInput`, `select` to `FormSelect`, `toggle`
+  to `FormToggle`. A `hidden` field has no control: the form holds its value.
+- `components/provider-form.tsx` lays the rows out on a 12-column grid from the `md` breakpoint up and in one
+  column below it. A layout row may name `spans` (`{ fields: ["bucket", "region_name"], spans: [8, 4] }`; without
+  them the fields share the row equally) and a `group` ("Location", "Credentials", "File access"): consecutive
+  rows of one group sit under that title.
+- A secret (`accessKey: true`) of a stored storage shows as saved with a Change button, and is sent only when a
+  new one is typed.
+
 ## How to Add a New Provider
 
 ### 1. Create Provider Configuration
@@ -110,7 +131,6 @@ export const providerRegistry: Record<string, ProviderConfig> = {
   max?: number;          // For number/counter fields
   step?: number;         // For number/counter fields
   autoComplete?: string; // For input fields
-  gridCols?: number;     // How many columns this field should span (1-12)
   readOnly?: boolean;    // Whether field is read-only (not editable by user)
   dependsOn?: {          // Field dependency configuration
     field: string;       // Name of the field this depends on

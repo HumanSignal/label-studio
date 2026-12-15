@@ -12,36 +12,35 @@
 .viewContent {
   flex: 1;
   min-height: 0;
+  position: relative;
+}
+
+.viewPaneActive {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.taskSourceJsonViewer {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+}
+
+.viewPaneHidden {
+  display: none;
 }
 
 .skeletonContainer {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-tight);
-  padding: var(--spacing-loose);
+  padding: var(--spacing-wide);
   height: 100%;
   background: var(--color-neutral-surface-inset);
   border-radius: var(--corner-radius-small);
   border: 1px solid var(--color-neutral-border);
-}
-
-.skeletonLine {
-  height: 14px;
-  border-radius: 4px;
-  background: var(--color-neutral-border);
-  animation: shimmer 1.3s ease infinite;
-}
-
-@keyframes shimmer {
-  0% {
-    opacity: 0.4;
-  }
-
-  50% {
-    opacity: 0.7;
-  }
-
-  100% {
-    opacity: 0.4;
-  }
 }

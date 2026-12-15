@@ -1,7 +1,7 @@
 import { observer } from "mobx-react";
 import { types } from "mobx-state-tree";
 
-import { IconMoveTool } from "@humansignal/icons";
+import { CursorIcon } from "@humansignal/icons";
 import { Tool } from "../components/Toolbar/Tool";
 import { AnnotationMixin } from "../mixins/AnnotationMixin";
 import ToolMixin from "../mixins/Tool";
@@ -13,7 +13,7 @@ const ToolView = observer(({ item }) => {
     <Tool
       ariaLabel="move-tool"
       active={item.selected}
-      icon={<IconMoveTool />}
+      icon={<CursorIcon />}
       label="Move"
       shortcut={item.shortcut}
       extraShortcuts={item.extraShortcuts}
@@ -56,13 +56,13 @@ const _Tool = types
         }
       },
 
-      mousedownEv(ev, [x, y]) {
+      mousedownEv(_ev, [x, y]) {
         isSelecting = true;
         self.obj.setSelectionStart({ x, y });
         self.notifyRegions("start", x, y);
       },
 
-      mousemoveEv(ev, [x, y]) {
+      mousemoveEv(_ev, [x, y]) {
         if (!isSelecting) return;
         self.obj.setSelectionEnd({ x, y });
         self.notifyRegions("move", x, y);

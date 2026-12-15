@@ -8,7 +8,15 @@ import re
 from urllib.parse import urlparse
 
 import boto3
+from botocore.awsrequest import (
+    AWSHTTPConnection,
+    AWSHTTPConnectionPool,
+    AWSHTTPSConnection,
+    AWSHTTPSConnectionPool,
+)
 from botocore.exceptions import ClientError
+from core.utils.exceptions import StorageKeysRequiredError
+from core.utils.io import _SsrfGuardedConnectionMixin, validate_url_for_ssrf
 from core.utils.params import get_env
 from django.conf import settings
 from tldextract import TLDExtract
@@ -16,29 +24,118 @@ from tldextract import TLDExtract
 logger = logging.getLogger(__name__)
 
 
+OWN_KEYS_REQUIRED_MESSAGE = 'An S3 storage requires its own access key ID and secret access key.'
+
+
+def storage_needs_own_keys():
+    # On a cloud instance the app's credentials (AWS_* env, instance role, IRSA) belong to the platform, not to the
+    # user, so a user's storage must never run with them. Self-hosted operators own both, and may keep the keys in env
+    # or use an instance role with blank storage fields.
+    return getattr(settings, 'CLOUD_INSTANCE', False)
+
+
+def custom_endpoint_needs_own_keys():
+    return settings.SSRF_PROTECTION_ENABLED and storage_needs_own_keys()
+
+
 def get_client_and_resource(
     aws_access_key_id=None, aws_secret_access_key=None, aws_session_token=None, region_name=None, s3_endpoint=None
 ):
-    aws_access_key_id = aws_access_key_id or get_env('AWS_ACCESS_KEY_ID')
-    aws_secret_access_key = aws_secret_access_key or get_env('AWS_SECRET_ACCESS_KEY')
-    aws_session_token = aws_session_token or get_env('AWS_SESSION_TOKEN')
+    if not aws_access_key_id:
+        if storage_needs_own_keys():
+            raise StorageKeysRequiredError(OWN_KEYS_REQUIRED_MESSAGE)
+        # A session token is issued for one key, so the app's env token goes only with the app's env key, never with
+        # the storage's own key (that breaks auth and would send a platform credential to a custom endpoint).
+        aws_access_key_id = get_env('AWS_ACCESS_KEY_ID')
+        aws_secret_access_key = aws_secret_access_key or get_env('AWS_SECRET_ACCESS_KEY')
+        aws_session_token = aws_session_token or get_env('AWS_SESSION_TOKEN')
+    # Storage forms save a blank token as "": boto3 must get None, or presigned URLs carry an empty
+    # X-Amz-Security-Token that S3 rejects (signed requests skip a falsy token; presigning only skips None).
+    aws_session_token = aws_session_token or None
     logger.debug(
-        f'Create boto3 session with '
-        f'access key id={aws_access_key_id}, '
-        f'secret key={aws_secret_access_key[:4] + "..." if aws_secret_access_key else None}, '
-        f'session token={aws_session_token}'
+        'Create boto3 session: access key id set=%s, session token set=%s, custom endpoint=%s',
+        bool(aws_access_key_id),
+        bool(aws_session_token),
+        bool(s3_endpoint),
     )
     session = boto3.Session(
         aws_access_key_id=aws_access_key_id,
         aws_secret_access_key=aws_secret_access_key,
         aws_session_token=aws_session_token,
     )
-    settings = {'region_name': region_name or get_env('S3_region') or 'us-east-1'}
-    s3_endpoint = s3_endpoint or get_env('S3_ENDPOINT')
-    if s3_endpoint:
-        settings['endpoint_url'] = s3_endpoint
-    client = session.client('s3', config=boto3.session.Config(signature_version='s3v4'), **settings)
-    resource = session.resource('s3', config=boto3.session.Config(signature_version='s3v4'), **settings)
+    return create_s3_client_and_resource(session, region_name, s3_endpoint)
+
+
+class _SsrfGuardedAWSHTTPConnection(_SsrfGuardedConnectionMixin, AWSHTTPConnection):
+    pass
+
+
+class _SsrfGuardedAWSHTTPSConnection(_SsrfGuardedConnectionMixin, AWSHTTPSConnection):
+    pass
+
+
+class _SsrfGuardedAWSHTTPConnectionPool(AWSHTTPConnectionPool):
+    ConnectionCls = _SsrfGuardedAWSHTTPConnection
+
+
+class _SsrfGuardedAWSHTTPSConnectionPool(AWSHTTPSConnectionPool):
+    ConnectionCls = _SsrfGuardedAWSHTTPSConnection
+
+
+_SSRF_GUARDED_AWS_POOL_CLASSES = {
+    'http': _SsrfGuardedAWSHTTPConnectionPool,
+    'https': _SsrfGuardedAWSHTTPSConnectionPool,
+}
+
+
+def _guard_client_connections(client):
+    # botocore resolves the endpoint host on every new connection, so a check at save time can be rebound
+    http_session = client._endpoint.http_session
+    http_session._pool_classes_by_scheme = _SSRF_GUARDED_AWS_POOL_CLASSES
+    http_session._manager.pool_classes_by_scheme = _SSRF_GUARDED_AWS_POOL_CLASSES
+
+
+def _s3_client_config(endpoint_url=None):
+    """Build botocore Config for S3.
+
+    Custom (S3-compatible) endpoints disable default flexible checksums: botocore 1.36+
+    defaults to ``when_supported``, which sends aws-chunked CRC32 trailers on writes that
+    many gateways (Supabase, MinIO, Wasabi, R2, …) reject or mishandle. AWS's own endpoint
+    keeps the SDK defaults. Addressing style stays at botocore's default (``auto``), which
+    already uses path-style for custom endpoints without breaking endpoints that require
+    virtual-hosted style.
+    """
+    if endpoint_url:
+        return boto3.session.Config(
+            signature_version='s3v4',
+            request_checksum_calculation='when_required',
+            response_checksum_validation='when_required',
+        )
+    return boto3.session.Config(signature_version='s3v4')
+
+
+def create_s3_client_and_resource(session, region_name=None, s3_endpoint=None):
+    """Create the S3 client and resource from a boto3 session.
+
+    A user-supplied s3_endpoint is checked for SSRF on every connection; the operator's
+    S3_ENDPOINT env fallback is trusted and may point to an internal host.
+    """
+    client_kwargs = {'region_name': region_name or get_env('S3_region') or 'us-east-1'}
+    endpoint_url = s3_endpoint or get_env('S3_ENDPOINT')
+    if endpoint_url:
+        client_kwargs['endpoint_url'] = endpoint_url
+
+    guard_connections = bool(s3_endpoint) and settings.SSRF_PROTECTION_ENABLED
+    if guard_connections:
+        # storages saved before the serializer check or with SSRF protection off were never validated
+        validate_url_for_ssrf(s3_endpoint, block_local_urls=True)
+
+    config = _s3_client_config(endpoint_url)
+    client = session.client('s3', config=config, **client_kwargs)
+    resource = session.resource('s3', config=config, **client_kwargs)
+    if guard_connections:
+        _guard_client_connections(client)
+        _guard_client_connections(resource.meta.client)
     return client, resource
 
 
@@ -165,6 +262,9 @@ def catch_and_reraise_from_none(func):
     def wrapper(self, *args, **kwargs):
         try:
             return func(self, *args, **kwargs)
+        except StorageKeysRequiredError:
+            # our own refusal, raised before any request: it says nothing about the endpoint
+            raise
         except Exception as e:
             if self.s3_endpoint and (
                 domain := extractor.extract_urllib(urlparse(self.s3_endpoint)).registered_domain.lower()

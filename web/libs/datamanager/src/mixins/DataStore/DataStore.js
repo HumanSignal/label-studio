@@ -1,8 +1,7 @@
-import { flow, getRoot, types } from "mobx-state-tree";
+import { flow, getRoot, types, isAlive } from "mobx-state-tree";
 import { guidGenerator } from "../../utils/random";
 import { isDefined } from "../../utils/utils";
 import { DEFAULT_PAGE_SIZE, getStoredPageSize } from "../../components/Common/Pagination/Pagination";
-import { FF_LOPS_E_3, isFF } from "../../utils/feature-flags";
 
 const listIncludes = (list, id) => {
   const index = id !== undefined ? Array.from(list).findIndex((item) => item.id === id) : -1;
@@ -20,6 +19,10 @@ const MixinBase = types
     loadingItems: types.optional(types.array(types.number), []),
     updated: guidGenerator(),
   })
+  .volatile(() => ({
+    // Ids of items added with updateItem() that no fetched page has included (FIT-3936)
+    itemsOutsidePages: new Set(),
+  }))
   .views((self) => ({
     get API() {
       return self.root.API;
@@ -66,7 +69,8 @@ const MixinBase = types
         self.selected = selected;
         self.highlighted = selected;
 
-        getRoot(self).SDK.invoke("taskSelected");
+        const root = getRoot(self);
+        root.SDK?.invoke?.("taskSelected");
       }
     },
 
@@ -88,6 +92,8 @@ const MixinBase = types
       self.total = total;
 
       newEntity.forEach((n) => {
+        self.itemsOutsidePages.delete(n.id);
+
         const index = self.list.findIndex((i) => i.id === n.id);
 
         if (index >= 0) {
@@ -96,7 +102,22 @@ const MixinBase = types
       });
 
       if (reload) {
-        self.list = [...newEntity];
+        // Keep the selected item when it was loaded outside the fetched pages (a task opened by URL
+        // and added with updateItem()), so `selected` still resolves after the reload (FIT-3936).
+        // A selected item that came from a page is dropped as before, e.g. when an action deleted it.
+        const selectedItem =
+          isDefined(self.selectedId) && self.itemsOutsidePages.has(self.selectedId)
+            ? self.list.find((item) => item.id === self.selectedId)
+            : undefined;
+
+        if (selectedItem) {
+          const selectedIndex = self.list.indexOf(selectedItem);
+
+          self.list.splice(selectedIndex + 1);
+          self.list.splice(0, selectedIndex, ...newEntity);
+        } else {
+          self.list = [...newEntity];
+        }
       } else {
         self.list.push(...newEntity);
       }
@@ -123,8 +144,11 @@ const MixinBase = types
     clear() {
       self.highlighted = undefined;
       self.list = [];
+      self.itemsOutsidePages.clear();
       self.page = 0;
       self.total = 0;
+      // FIT-2376: keep Spinner (not EmptyState) while tab switch fetch is in flight
+      self.loading = true;
     },
   }));
 
@@ -159,6 +183,8 @@ export const DataStore = (modelName, { listItemType, apiMethod, properties, asso
     .volatile(() => ({
       requestId: null,
       debouncedFetch: null,
+      // First page of a visit should not sit behind the filter/search debounce.
+      initialFetchDispatched: false,
     }))
     .actions((self) => ({
       updateItem(itemID, patch) {
@@ -169,6 +195,7 @@ export const DataStore = (modelName, { listItemType, apiMethod, properties, asso
         } else {
           item = listItemType.create(patch);
           self.list.push(item);
+          self.itemsOutsidePages.add(item.id);
         }
 
         return item;
@@ -258,7 +285,9 @@ export const DataStore = (modelName, { listItemType, apiMethod, properties, asso
 
         if (interaction) Object.assign(params, { interaction });
 
-        const data = yield root.apiCall(apiMethod, params, {}, { allowToCancel: root.SDK.type === "DE" });
+        const data = yield root.apiCall(apiMethod, params);
+
+        if (!isAlive(self)) return;
 
         // We cancel current request processing if request id
         // changed during the request. It indicates that something
@@ -269,20 +298,13 @@ export const DataStore = (modelName, { listItemType, apiMethod, properties, asso
         }
 
         const highlightedID = self.highlighted;
-        const apiMethodSettings = root.API.getSettingsByMethodName(apiMethod);
         const { total, [apiMethod]: list } = data;
-        let associatedList = [];
-
-        if (isFF(FF_LOPS_E_3) && apiMethodSettings?.associatedType) {
-          associatedList = data[apiMethodSettings?.associatedType];
-        }
 
         if (list)
           self.setList({
             total,
             list,
             reload: reload || isDefined(pageNumber),
-            associatedList,
           });
 
         if (isDefined(highlightedID) && !listIncludes(self.list, highlightedID)) {
@@ -296,18 +318,18 @@ export const DataStore = (modelName, { listItemType, apiMethod, properties, asso
         root.SDK.invoke("dataFetched", self);
       }),
 
-      // Public fetch function that uses debouncing
+      // Public fetch function. The first reload paints the grid immediately.
+      // Later filter and search updates keep the debounce so typing does not
+      // fire a request per keystroke.
       fetch({ id, query, pageNumber = null, reload = false, interaction, pageSize } = {}) {
         const params = { id, query, pageNumber, reload, interaction, pageSize };
-        const root = getRoot(self);
-        // Only use debouncing for virtual tabs that use queries (like search/filter tabs)
-        const currentView = root.viewsStore.selected;
-        // const isVirtualTab = currentView?.virtual && currentView?.query;
 
-        // Initialize debounced function if not already done
+        if (!self.initialFetchDispatched) {
+          self.initialFetchDispatched = true;
+          return self._performFetch(params);
+        }
+
         self.initDebouncedFetch();
-
-        // For virtual tabs with queries, use debounced version
         return self.debouncedFetch(params);
       },
 

@@ -2,6 +2,7 @@ import {
   cloneElement,
   type CSSProperties,
   forwardRef,
+  type KeyboardEvent,
   type MouseEvent,
   useCallback,
   useContext,
@@ -16,6 +17,7 @@ import { cnb as cn } from "@humansignal/core/lib/utils/bem";
 import { alignElements, type Align } from "@humansignal/core/lib/utils/dom";
 import { aroundTransition } from "@humansignal/core/lib/utils/transition";
 import { DropdownContext } from "./dropdown-context";
+import { DropdownDivider, DropdownItem, DropdownMenu } from "./dropdown-menu";
 import { DropdownTrigger } from "./dropdown-trigger";
 
 import "./dropdown.prefix.css";
@@ -66,6 +68,12 @@ export interface DropdownProps {
   constrainHeight?: boolean;
   /** Sync dropdown width to match trigger width */
   syncWidth?: boolean;
+  /**
+   * Position with CSS anchor positioning when the browser supports it (default). Pass false for
+   * triggers inside a transformed or fixed container such as a modal, where the anchor does not
+   * resolve for the body-level menu and the menu lands at the viewport edge.
+   */
+  anchorPositioning?: boolean;
 }
 
 const DropdownComponent = forwardRef<DropdownRef, DropdownProps>(
@@ -78,6 +86,8 @@ const DropdownComponent = forwardRef<DropdownRef, DropdownProps>(
 
     const { children } = props;
     const [currentVisible, setVisible] = useState(visible);
+    // The state last asked for, so a close while the menu is still opening is not dropped.
+    const requestedVisible = useRef(visible);
     const [offset, setOffset] = useState({});
     const [visibility, setVisibility] = useState(visible ? "visible" : null);
     const [triggerWidth, setTriggerWidth] = useState<number | undefined>(undefined);
@@ -85,6 +95,7 @@ const DropdownComponent = forwardRef<DropdownRef, DropdownProps>(
 
     // Check if browser supports CSS anchor positioning
     const supportsAnchorPositioning = useMemo(() => {
+      if (props.anchorPositioning === false) return false;
       if (!CSS.supports) return false;
       return (
         CSS.supports("anchor-name: --test") ||
@@ -92,7 +103,7 @@ const DropdownComponent = forwardRef<DropdownRef, DropdownProps>(
         CSS.supports("position-anchor", "--test") ||
         CSS.supports("position-anchor: --test")
       );
-    }, []);
+    }, [props.anchorPositioning]);
 
     // Generate stable unique ID for this dropdown instance using React.useId()
     const dropdownId = useId();
@@ -234,7 +245,7 @@ const DropdownComponent = forwardRef<DropdownRef, DropdownProps>(
               setVisibility(visible ? "before-appear" : "before-disappear");
             },
             afterTransition: () => {
-              setVisibility(visible ? "visible" : null);
+              setVisibility(requestedVisible.current ? "visible" : null);
               resolve();
             },
           });
@@ -243,18 +254,30 @@ const DropdownComponent = forwardRef<DropdownRef, DropdownProps>(
       [animated, props.enabled],
     );
 
+    // The browser anchors a menu only to a trigger earlier in the page. A menu that mounted with its dialog can sit
+    // before the dialog in <body>, so it opens off-screen: move it after the trigger first.
+    const keepAfterTrigger = useCallback(() => {
+      const menu = dropdown.current;
+      const trigger = triggerRef?.current as Node | null | undefined;
+      if (props.inline === true || !menu || !trigger || menu.parentNode !== document.body) return;
+      if (menu.compareDocumentPosition(trigger) & Node.DOCUMENT_POSITION_FOLLOWING) document.body.appendChild(menu);
+    }, [props.inline, triggerRef]);
+
     const toggle = useCallback(
       async (updatedState?: boolean, disableAnimation?: boolean) => {
-        const newState = updatedState ?? !currentVisible;
+        const newState = updatedState ?? !requestedVisible.current;
+        if (requestedVisible.current === newState) return;
 
-        if (currentVisible !== newState) {
-          props.onToggle?.(newState);
-          await performAnimation(newState, disableAnimation);
-          setVisible(newState);
-          props.onVisibilityChanged?.(newState);
-        }
+        requestedVisible.current = newState;
+        if (newState) keepAfterTrigger();
+        props.onToggle?.(newState);
+        await performAnimation(newState, disableAnimation);
+        if (requestedVisible.current !== newState) return;
+
+        setVisible(newState);
+        props.onVisibilityChanged?.(newState);
       },
-      [currentVisible, performAnimation, props],
+      [performAnimation, props, keepAfterTrigger],
     );
 
     const close = useCallback(
@@ -290,6 +313,7 @@ const DropdownComponent = forwardRef<DropdownRef, DropdownProps>(
     }, [close, open, ref, toggle, dropdown, visibility]);
 
     useEffect(() => {
+      requestedVisible.current = visible;
       setVisible(visible);
     }, [visible]);
 
@@ -353,9 +377,9 @@ const DropdownComponent = forwardRef<DropdownRef, DropdownProps>(
     }, [visibility, visible]);
 
     const compositeStyles = useMemo(() => {
-      // Determine if we should use anchor positioning for this dropdown
-      // Only use anchor positioning when there's a trigger element to anchor to
-      const useAnchor = supportsAnchorPositioning && hasTrigger;
+      // Align with isAnchorEnabled: never use CSS anchor positioning when
+      // cursorPosition is set — cursor mode requires fixed JS coordinates.
+      const useAnchor = supportsAnchorPositioning && hasTrigger && !cursorPosition;
 
       // Build anchor positioning styles when enabled
       const anchorStyles: Record<string, string> = {};
@@ -457,6 +481,8 @@ const DropdownComponent = forwardRef<DropdownRef, DropdownProps>(
       <div
         ref={dropdown as any}
         data-testid={props.dataTestId}
+        data-ds-dropdown=""
+        data-open={visibility !== null || undefined}
         {...(props.dataAttributes || {})}
         className={rootName
           .mod({
@@ -467,6 +493,12 @@ const DropdownComponent = forwardRef<DropdownRef, DropdownProps>(
           .toClassName()}
         style={compositeStyles}
         onClick={(e: MouseEvent) => e.stopPropagation()}
+        // A dialog leaves an Escape pressed in an open dropdown to the dropdown: close it and give the focus back.
+        onKeyDown={(e: KeyboardEvent) => {
+          if (e.key !== "Escape" || visibility === null) return;
+          close();
+          (triggerRef?.current as HTMLElement | null | undefined)?.focus?.();
+        }}
       >
         {shouldRenderContent ? content : null}
       </div>
@@ -478,7 +510,10 @@ const DropdownComponent = forwardRef<DropdownRef, DropdownProps>(
 
 DropdownComponent.displayName = "Dropdown";
 
-// Create properly typed Dropdown with static Trigger property
+// Create properly typed Dropdown with its static parts
 export const Dropdown = Object.assign(DropdownComponent, {
   Trigger: DropdownTrigger,
+  Menu: DropdownMenu,
+  Item: DropdownItem,
+  Divider: DropdownDivider,
 });

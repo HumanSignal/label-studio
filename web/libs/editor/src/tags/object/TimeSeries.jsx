@@ -3,7 +3,7 @@ import * as d3 from "d3";
 import { inject, observer } from "mobx-react";
 import { getEnv, getRoot, getType, types, isAlive, flow } from "mobx-state-tree";
 import { throttle } from "@humansignal/core/lib/utils/lodash-replacements";
-import { Spin } from "antd";
+import { Spinner } from "@humansignal/ui";
 
 import ObjectBase from "./Base";
 import ObjectTag from "../../components/Tags/Object";
@@ -29,7 +29,6 @@ import { Hotkey } from "../../core/Hotkey";
 import "./TimeSeries/MultiChannel";
 import "./TimeSeries/Channel";
 import { getChannelColor } from "./TimeSeries/palette";
-import { ff } from "@humansignal/core";
 /**
  * The `TimeSeries` tag can be used to label time series data. Read more about Time Series Labeling on [the time series template page](../templates/time_series.html).
  *
@@ -469,6 +468,10 @@ const Model = types
       return [keys[0], keys[keys.length - 1]];
     },
 
+    get persistentValuesKey() {
+      return `labelStudio:storedValues:timeseries:${self.name}`;
+    },
+
     get persistentValues() {
       return {
         brushRange: self.brushRange,
@@ -697,9 +700,14 @@ const Model = types
       const [control, ...rest] = states;
       const labels = { [control.valueType]: control.selectedValues() };
 
-      const r = ff.isActive(ff.FF_MULTIPLE_LABELS_REGIONS)
-        ? self.annotation.createResult({ start, end, instant: start === end }, labels, control, self, false, rest)
-        : self.annotation.createResult({ start, end, instant: start === end }, labels, control, self, false);
+      const r = self.annotation.createResult(
+        { start, end, instant: start === end },
+        labels,
+        control,
+        self,
+        false,
+        rest,
+      );
 
       return r;
     },
@@ -1534,8 +1542,8 @@ const HtxTimeSeriesViewRTS = ({ item }) => {
   // the last thing updated during initialisation
   if (!item?.brushRange?.length || !item.data) {
     return (
-      <div style={{ textAlign: "center", height: 100 }}>
-        <Spin size="large" delay={300} />
+      <div className="flex h-[100px] flex-col">
+        <Spinner fill label="Loading time series" />
       </div>
     );
   }

@@ -18,7 +18,7 @@ const shortcutView = (shortcut) => {
   const combos = sc.split(",").map((s) => s.trim());
 
   return (
-    <div className={cn("flyoutmenu").elem("shortcut").toClassName()}>
+    <div className={cn("tooltips").elem("shortcut").toClassName()}>
       {combos.map((combo, index) => {
         const keys = combo.split("+");
 
@@ -26,7 +26,7 @@ const shortcutView = (shortcut) => {
           <Fragment key={`${keys.join("-")}-${index}`}>
             {keys.map((key) => {
               return (
-                <kbd className={cn("flyoutmenu").elem("key").toClassName()} key={key}>
+                <kbd className={cn("tooltips").elem("key").toClassName()} key={key}>
                   {keysDictionary[key] ?? key}
                 </kbd>
               );

@@ -18,7 +18,7 @@ import "./MediaPlayer.prefix.css";
 import { MediaSeeker } from "./MediaSeeker";
 import { Duration } from "./Duration";
 
-const mediaDefaultProps = { crossOrigin: "anonymous" };
+const mediaDefaultProps = { crossOrigin: "anonymous", playsInline: true };
 
 const initialState = {
   duration: 0,
@@ -180,7 +180,7 @@ export const MediaPlayer = ({ src, video = false }) => {
         </div>
       ) : (
         <div className={cn("player").elem("loading").toClassName()}>
-          <Spinner size="24" />
+          <Spinner size="small" />
         </div>
       )}
 

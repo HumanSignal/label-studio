@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 import boto3
 from core.feature_flags import flag_set
 from core.redis import start_job_async_or_sync
+from core.utils.exceptions import StorageKeysRequiredError
 from django.conf import settings
 from django.db import models, transaction
 from django.db.models.signals import post_save, pre_delete
@@ -25,8 +26,14 @@ from io_storages.s3.utils import (
     catch_and_reraise_from_none,
     get_client_and_resource,
     resolve_s3_url,
+    storage_needs_own_keys,
 )
-from io_storages.utils import StorageObject, load_tasks_json, storage_can_resolve_bucket_url
+from io_storages.utils import (
+    StorageObject,
+    is_collection_submission_key,
+    load_tasks_json,
+    storage_can_resolve_bucket_url,
+)
 from tasks.models import Annotation
 
 from label_studio.io_storages.s3.utils import AWS
@@ -65,6 +72,11 @@ class S3StorageMixin(models.Model):
     )
     region_name = models.TextField(_('region_name'), null=True, blank=True, help_text='AWS Region')
     s3_endpoint = models.TextField(_('s3_endpoint'), null=True, blank=True, help_text='S3 Endpoint')
+
+    @property
+    def missing_own_keys(self) -> bool:
+        """True when `get_client_and_resource` refuses this storage, whatever the bucket."""
+        return not self.aws_access_key_id and storage_needs_own_keys()
 
     @catch_and_reraise_from_none
     def get_client_and_resource(self):
@@ -204,6 +216,9 @@ class S3ImportStorageBase(S3StorageMixin, ImportStorage):
             if key.endswith('/'):
                 logger.debug(key + ' is skipped because it is a folder')
                 continue
+            if is_collection_submission_key(key):
+                logger.debug(key + ' is skipped: reserved collection submission object')
+                continue
             if regex and not regex.match(key):
                 logger.debug(key + ' is skipped by regex filter')
                 continue
@@ -270,6 +285,24 @@ class S3ImportStorage(ProjectStorageMixin, S3ImportStorageBase):
 
 
 class S3ExportStorage(S3StorageMixin, ExportStorage):
+    # Read-back support. An export target holds assets the project itself
+    # produced (annotation JSON, and for Data Collection the submitted media),
+    # which the editor and Data Manager must be able to preview. Plain class
+    # attributes, not model fields: there is nothing per-connection to store or
+    # migrate, but an org that requires proxy-only access can still turn
+    # presigning off instance-wide via EXPORT_STORAGE_PRESIGN.
+    url_scheme = 's3'
+    presign = settings.EXPORT_STORAGE_PRESIGN
+    presign_ttl = settings.EXPORT_STORAGE_PRESIGN_TTL_MINUTES
+
+    @catch_and_reraise_from_none
+    def generate_http_url(self, url):
+        return resolve_s3_url(url, self.get_client(), presign=self.presign, expires_in=self.presign_ttl * 60)
+
+    @catch_and_reraise_from_none
+    def can_resolve_url(self, url: Union[str, None]) -> bool:
+        return storage_can_resolve_bucket_url(self, url)
+
     @catch_and_reraise_from_none
     def save_annotation(self, annotation):
         client, s3 = self.get_client_and_resource()
@@ -297,7 +330,7 @@ class S3ExportStorage(S3StorageMixin, ExportStorage):
         s3.Object(self.bucket, key).put(Body=json.dumps(ser_annotation), **additional_params)
 
         # create link if everything ok
-        S3ExportStorageLink.create(annotation, self)
+        S3ExportStorageLink.create_or_skip_missing_annotation(annotation, self)
 
     @catch_and_reraise_from_none
     def delete_annotation(self, annotation):
@@ -327,7 +360,12 @@ def async_export_annotation_to_s3_storages(annotation: 'Annotation | int'):
     if hasattr(project, 'io_storages_s3exportstorages'):
         for storage in project.io_storages_s3exportstorages.all():
             logger.debug(f'Export {annotation} to S3 storage {storage}')
-            storage.save_annotation(annotation)
+            try:
+                storage.save_annotation(annotation)
+            except StorageKeysRequiredError:
+                # a retry can't help and the other storages must still get the annotation: show it on the storage card
+                logger.warning(f'S3 export storage {storage.id} has no access key of its own, skipping export')
+                storage.info_set_failed()
 
 
 @receiver(post_save, sender=Annotation)
@@ -339,9 +377,9 @@ def export_annotation_to_s3_storages(sender, instance, **kwargs):
 
 @receiver(pre_delete, sender=Annotation)
 def delete_annotation_from_s3_storages(sender, instance, **kwargs):
-    links = S3ExportStorageLink.objects.filter(annotation=instance)
-    for link in links:
-        storage = link.storage
+    storages = [link.storage for link in S3ExportStorageLink.objects.filter(annotation=instance)]
+    # a refused storage cancels the deletion, so it goes first: before any object is deleted from the others
+    for storage in sorted(storages, key=lambda storage: not storage.missing_own_keys):
         if storage.can_delete_objects:
             logger.debug(f'Delete {instance} from S3 storage {storage}')  # nosec
             storage.delete_annotation(instance)

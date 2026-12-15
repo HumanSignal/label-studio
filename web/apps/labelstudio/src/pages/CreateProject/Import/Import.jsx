@@ -1,16 +1,13 @@
 import { SampleDatasetSelect } from "@humansignal/app-common/blocks/SampleDatasetSelect/SampleDatasetSelect";
 import { ff, formatFileSize } from "@humansignal/core";
-import { IconCode, IconErrorAlt, IconFileUpload, IconInfoOutline, IconTrash, IconUpload } from "@humansignal/icons";
-import { cn as scn } from "@humansignal/shad/utils";
-import { useAtomValue } from "jotai";
-import Input from "libs/datamanager/src/components/Common/Input/Input";
+import { FileArrowUpIcon, InfoIcon, TrashIcon, UploadSimpleIcon, WarningCircleIcon } from "@humansignal/icons";
+import { cn as scn, Card } from "@humansignal/ui";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { useAPI } from "../../../providers/ApiProvider";
 import { cn } from "../../../utils/bem";
 import { unique } from "../../../utils/helpers";
-import { sampleDatasetAtom } from "../utils/atoms";
 import "./Import.prefix.css";
-import { Button, CodeBlock, SimpleCard, Spinner, Tooltip, Typography, Badge } from "@humansignal/ui";
+import { Badge, Button, Input, Radio, RadioGroup, Tooltip, Typography } from "@humansignal/ui";
 import truncate from "truncate-middle";
 import samples from "./samples.json";
 import { importFiles } from "./utils";
@@ -131,7 +128,7 @@ const ErrorMessage = ({ error }) => {
 
   return (
     <div className={importClass.elem("error").toClassName()}>
-      <IconErrorAlt width="24" height="24" />
+      <WarningCircleIcon size={24} aria-hidden />
       {error.id && `[${error.id}] `}
       {error.detail || error.message}
       {extra && ` (${extra})`}
@@ -151,14 +148,11 @@ export const ImportPage = ({
   csvHandling,
   setCsvHandling,
   addColumns,
-  openLabelingConfig,
 }) => {
   const [error, setError] = useState();
   const [newlyUploadedFiles, setNewlyUploadedFiles] = useState(new Set());
   const prevUploadedRef = useRef(new Set());
   const api = useAPI();
-  const projectConfigured = project?.label_config !== "<View></View>";
-  const sampleConfig = useAtomValue(sampleDatasetAtom);
 
   const processFiles = (state, action) => {
     if (action.sending) {
@@ -338,15 +332,6 @@ export const ImportPage = ({
     [importFilesImmediately],
   );
 
-  const openConfig = useCallback(
-    (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      openLabelingConfig?.();
-    },
-    [openLabelingConfig],
-  );
-
   useEffect(() => {
     if (project?.id !== undefined) {
       loadFilesList().then((files) => {
@@ -364,24 +349,24 @@ export const ImportPage = ({
   if (!project) return null;
   if (!show) return null;
 
-  const csvProps = {
-    name: "csv",
-    type: "radio",
-    onChange: (e) => setCsvHandling(e.target.value),
-  };
-
   return (
     <div className={importClass}>
       {highlightCsvHandling && <div className={importClass.elem("csv-splash").toClassName()} />}
-      <input id="file-input" type="file" name="file" multiple onChange={onUpload} style={{ display: "none" }} />
+      <input id="file-input" type="file" name="file" multiple onChange={onUpload} className="hidden" />
 
-      <header className="flex gap-4">
+      <header className="flex gap-base">
         <form
-          className={`${importClass.elem("url-form")} inline-flex items-stretch`}
+          className={`${importClass.elem("url-form")} inline-flex items-center gap-tight`}
           method="POST"
           onSubmit={onLoadURL}
         >
-          <Input placeholder="Dataset URL" name="url" ref={urlRef} rawClassName="h-[40px]" />
+          <Input
+            placeholder="Dataset URL"
+            name="url"
+            ref={urlRef}
+            aria-label="Dataset URL"
+            wrapperClassName={importClass.elem("url-input").toClassName()}
+          />
           <Button variant="primary" look="outlined" type="submit" aria-label="Add URL">
             Add URL
           </Button>
@@ -392,7 +377,7 @@ export const ImportPage = ({
           look="outlined"
           type="button"
           onClick={() => document.getElementById("file-input").click()}
-          leading={<IconUpload />}
+          leading={<UploadSimpleIcon size={18} weight="bold" />}
           aria-label="Upload file"
         >
           Upload {files.uploaded.length ? "More " : ""}Files
@@ -406,13 +391,16 @@ export const ImportPage = ({
             .mod({ highlighted: highlightCsvHandling, hidden: !csvHandling })
             .toClassName()}
         >
-          <span>Treat CSV/TSV as</span>
-          <label>
-            <input {...csvProps} value="tasks" checked={csvHandling === "tasks"} /> List of tasks
-          </label>
-          <label>
-            <input {...csvProps} value="ts" checked={csvHandling === "ts"} /> Time Series or Whole Text File
-          </label>
+          <RadioGroup
+            name="csv"
+            label="Treat CSV/TSV as"
+            orientation="horizontal"
+            value={csvHandling === "tasks" || csvHandling === "ts" ? csvHandling : undefined}
+            onValueChange={setCsvHandling}
+          >
+            <Radio value="tasks" label="List of tasks" />
+            <Radio value="ts" label="Time Series or Whole Text File" />
+          </RadioGroup>
         </div>
         <div className={importClass.elem("status").toClassName()}>
           {files.uploaded.length ? `${files.uploaded.length} files uploaded` : ""}
@@ -424,15 +412,15 @@ export const ImportPage = ({
       <main>
         <Upload sendFiles={sendFiles} project={project}>
           <div
-            className={scn("flex gap-4 w-full min-h-full", {
+            className={scn("flex gap-base w-full min-h-full", {
               "justify-center": !showList,
             })}
           >
             {!showList && (
-              <div className="flex gap-4 justify-center items-start w-full h-full">
+              <div className="flex gap-base justify-center items-start w-full h-full">
                 <label htmlFor="file-input" className="w-full h-full">
                   <div className={`${dropzoneClass.elem("content")} w-full`}>
-                    <IconFileUpload height="64" className={dropzoneClass.elem("icon").toClassName()} />
+                    <FileArrowUpIcon size={64} className={dropzoneClass.elem("icon").toClassName()} />
                     <header>
                       Drag & drop files here
                       <br />
@@ -445,7 +433,7 @@ export const ImportPage = ({
                       <dt>Audio</dt>
                       <dd>{supportedExtensions.audio.join(", ")}</dd>
                       <dt>
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-tighter">
                           Video
                           <Tooltip title="Video format support depends on your browser. Click to learn more.">
                             <a
@@ -455,7 +443,11 @@ export const ImportPage = ({
                               className="inline-flex items-center"
                               aria-label="Learn more about video format support (opens in a new tab)"
                             >
-                              <IconInfoOutline className="w-4 h-4 text-primary-content hover:text-primary-content-hover" />
+                              <InfoIcon
+                                size={16}
+                                weight="bold"
+                                className="text-primary-content hover:text-primary-content-hover"
+                              />
                             </a>
                           </Tooltip>
                         </div>
@@ -472,7 +464,7 @@ export const ImportPage = ({
                     </dl>
                     <div className="tips">
                       <b>Important:</b>
-                      <ul className="mt-2 ml-4 list-disc font-normal">
+                      <ul className="mt-tight ml-base list-disc font-normal">
                         <li>
                           We recommend{" "}
                           <a
@@ -522,17 +514,18 @@ export const ImportPage = ({
 
             {showList && (
               <div className="w-full">
-                <SimpleCard
+                <Card
+                  size="compact"
                   title="Files"
-                  className="w-full h-full"
-                  contentClassName="overflow-y-auto h-[calc(100%-48px)]"
+                  className="w-full h-full flex flex-col"
+                  contentClassName="overflow-y-auto flex-1 min-h-0"
                 >
                   <table className="w-full">
                     <tbody>
                       {sample && (
                         <tr key={sample.url}>
                           <td>
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-tight">
                               {sample.title}
                               <Badge>Sample</Badge>
                             </div>
@@ -540,7 +533,7 @@ export const ImportPage = ({
                           <td>{sample.description}</td>
                           <td>
                             <Button size="smaller" variant="negative" onClick={() => onSampleDatasetSelect(undefined)}>
-                              <IconTrash className="w-4 h-4" />
+                              <TrashIcon size={16} weight="bold" />
                             </Button>
                           </td>
                         </tr>
@@ -606,61 +599,7 @@ export const ImportPage = ({
                       })}
                     </tbody>
                   </table>
-                </SimpleCard>
-              </div>
-            )}
-
-            {ff.isFF(ff.FF_JSON_PREVIEW) && (
-              <div className="w-full h-full flex flex-col min-h-[400px]">
-                {projectConfigured ? (
-                  <SimpleCard
-                    title="Expected Input Preview"
-                    className="w-full h-full overflow-hidden flex flex-col"
-                    contentClassName="h-[calc(100%-48px)]"
-                    flushContent
-                  >
-                    {sampleConfig.data ? (
-                      <div className={importClass.elem("code-wrapper").toClassName()}>
-                        <CodeBlock
-                          title="Expected Input Preview"
-                          code={sampleConfig?.data ?? ""}
-                          className="w-full h-full"
-                        />
-                      </div>
-                    ) : sampleConfig.isLoading ? (
-                      <div className="w-full flex justify-center py-12">
-                        <Spinner className="h-6 w-6" />
-                      </div>
-                    ) : sampleConfig.isError ? (
-                      <div className="w-[calc(100%-24px)] text-lg text-negative-content bg-negative-background border m-3 rounded-md border-negative-border-subtle p-4">
-                        Something went wrong, the sample data could not be loaded.
-                      </div>
-                    ) : null}
-                  </SimpleCard>
-                ) : (
-                  <SimpleCard className="w-full h-full flex flex-col items-center justify-center text-center p-wide">
-                    <div className="flex flex-col items-center gap-tight">
-                      <div className="bg-primary-background rounded-largest p-tight flex items-center justify-center">
-                        <IconCode className="w-6 h-6 text-primary-icon" />
-                      </div>
-                      <div className="flex flex-col items-center gap-tighter">
-                        <div className="text-label-small text-neutral-content font-medium">View JSON input format</div>
-                        <div className="text-body-small text-neutral-content-subtler text-center">
-                          Setup your{" "}
-                          <Button
-                            type="button"
-                            look="string"
-                            onClick={openConfig}
-                            className="border-none bg-none p-0 m-0 text-primary-content underline"
-                          >
-                            labeling configuration
-                          </Button>{" "}
-                          first to preview the expected JSON data format
-                        </div>
-                      </div>
-                    </div>
-                  </SimpleCard>
-                )}
+                </Card>
               </div>
             )}
           </div>

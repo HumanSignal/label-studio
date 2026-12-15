@@ -40,13 +40,27 @@ class CurrentContext:
         cls.set('organization_id', organization_id)
 
     @classmethod
+    def clear_organization_id(cls) -> None:
+        """Forget any organization id on this thread (removes the key rather than
+        storing ``None``, so job-context capture doesn't propagate an explicit null)."""
+        getattr(_thread_locals, 'job_data', {}).pop('organization_id', None)
+        getattr(_thread_locals, 'data', {}).pop('organization_id', None)
+        getattr(_thread_locals, 'job_data', {}).pop('organization_id_from_host', None)
+        getattr(_thread_locals, 'data', {}).pop('organization_id_from_host', None)
+
+    @classmethod
     def get_user(cls):
         return cls.get('user')
 
     @classmethod
     def set_user(cls, user):
         cls.set('user', user)
-        if getattr(user, 'active_organization_id', None):
+        # FIT-2961: when OrganizationHostMiddleware published the host org under
+        # host_enforcement_enabled, that id is authoritative for this request/job and
+        # must not be overwritten by user.active_organization_id. Otherwise restore
+        # pre-FIT-2961 behavior: always sync from the user's active organization so
+        # mid-request org switches and flag-off hosts keep working.
+        if not cls.get('organization_id_from_host') and getattr(user, 'active_organization_id', None):
             cls.set_organization_id(user.active_organization_id)
 
         # PERFORMANCE: Cache FSM enabled state at request level when user is set
@@ -83,24 +97,18 @@ class CurrentContext:
         Cache the FSM enabled state for this request/thread.
 
         PERFORMANCE: This is called once when the user is first set (typically in middleware).
-        It checks the feature flag once and caches the result, so all downstream code
-        can check a simple boolean property instead of repeatedly calling feature flag checks.
-
-        This eliminates thousands of feature flag lookups per request.
+        It checks settings.FSM_ENABLED once and caches the result, so all downstream code
+        can check a simple boolean property.
 
         Args:
-            user: The user to check FSM feature flag for
+            user: The user for the current request/context
         """
         try:
-            from core.feature_flags import flag_set
+            from django.conf import settings
 
-            # Only import when needed to avoid circular imports
-
-            # Check feature flag once and cache the result
-            fsm_enabled = flag_set('fflag_feat_fit_568_finite_state_management', user=user) if user else False
+            fsm_enabled = bool(getattr(settings, 'FSM_ENABLED', False)) if user else False
             cls.set('fsm_enabled_cached', fsm_enabled)
         except Exception:
-            # If feature flag check fails, assume disabled to be safe
             cls.set('fsm_enabled_cached', False)
 
     @classmethod
@@ -109,7 +117,6 @@ class CurrentContext:
         Check if FSM is enabled for the current request/thread.
 
         PERFORMANCE: Returns cached value that was set when user was first set.
-        This avoids repeated feature flag lookups throughout the request.
 
         Returns:
             True if FSM is enabled, False otherwise (includes manual disable via set_fsm_disabled)
@@ -118,7 +125,12 @@ class CurrentContext:
         if cls.is_fsm_disabled():
             return False
 
-        # Return cached feature flag state (set once per request in _cache_fsm_enabled_state)
+        from django.conf import settings
+
+        if not getattr(settings, 'FSM_ENABLED', False):
+            return False
+
+        # Return cached FSM enabled state (set once per request in _cache_fsm_enabled_state)
         return cls.get('fsm_enabled_cached', False)
 
     @classmethod
@@ -142,6 +154,24 @@ class CurrentContext:
     @classmethod
     def get_request(cls):
         return getattr(_thread_locals, 'request', None)
+
+    @classmethod
+    def request_cache(cls, name: str) -> dict | None:
+        """Return a mutable per-request dict named ``name``, or None outside a request.
+
+        Use for memoizing repeated permission lookups (role, pause) within one HTTP
+        request. Cleared by ``request_finished`` via ``clear()``. Outside a request
+        (management commands, unit tests without middleware) returns None so callers
+        skip caching and still see mid-test mutations.
+        """
+        if cls.get_request() is None:
+            return None
+        cache = cls.get(name)
+        if cache is None:
+            cache = {}
+            # request-local only — do not share into spawned jobs
+            cls.set(name, cache, shared=False)
+        return cache
 
 
 def get_current_request():

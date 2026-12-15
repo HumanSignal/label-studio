@@ -1,0 +1,144 @@
+/* Default: swatches in a segmented box as tall as a medium control (40px) and as wide as its parent, the chosen one raised.
+   Condensed: a row of small dots for a menu or a card, the chosen one with a check. */
+.group {
+  --swatch-size: 24px;
+  --rainbow: conic-gradient(
+    from 90deg at 50% 50%,
+    var(--color-accent-persimmon-base) 0deg,
+    var(--color-accent-canteloupe-base) 51.43deg,
+    var(--color-accent-kale-base) 102.86deg,
+    var(--color-accent-blueberry-base) 154.29deg,
+    var(--color-accent-grape-base) 205.71deg,
+    var(--color-accent-fig-base) 257.14deg,
+    var(--color-accent-persimmon-base) 360deg
+  );
+
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: 100%;
+  box-sizing: border-box;
+  font-family: var(--font-family-base);
+
+  /* Default: as wide as its parent, the swatches sharing the width. */
+  &[data-variant="default"] {
+    display: flex;
+    width: 100%;
+    gap: var(--spacing-tightest);
+    min-height: 40px;
+    padding: var(--spacing-tighter);
+    border: 1px solid var(--color-neutral-border);
+    border-radius: var(--corner-radius-small);
+    background: var(--color-neutral-surface);
+  }
+
+  &[data-variant="condensed"] {
+    --swatch-size: 18px;
+
+    gap: var(--spacing-tighter);
+  }
+}
+
+.swatch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+
+  &[data-disabled] {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  .group[data-variant="default"] & {
+    flex: 1 1 40px;
+    min-width: 40px;
+    height: 30px;
+    border-radius: var(--corner-radius-smaller);
+    opacity: 0.6;
+    transition:
+      opacity 150ms ease-out,
+      background-color 150ms ease-out,
+      box-shadow 150ms ease-out;
+
+    &:hover:not([data-disabled]),
+    &[data-checked] {
+      opacity: 1;
+    }
+
+    &[data-checked] {
+      background: var(--color-neutral-surface-hover);
+      /* The ring keeps the raised slot visible in dark mode, where a shadow on a dark surface does not show. */
+      box-shadow:
+        0 0 0 1px var(--color-neutral-border),
+        0 1px 0 rgba(var(--color-neutral-shadow-raw) / 10%),
+        0 0 0 1px rgba(var(--color-neutral-shadow-raw) / 2%),
+        0 5px 10px rgba(var(--color-neutral-shadow-raw) / 15%);
+    }
+
+    &[data-disabled] {
+      opacity: 0.3;
+    }
+  }
+}
+
+/* The native radio or colour input covers the swatch, invisible: it keeps the click, the keyboard and the name. */
+.input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: inherit;
+  appearance: none;
+}
+
+.dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--swatch-size);
+  height: var(--swatch-size);
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px rgba(var(--color-neutral-shadow-raw) / 15%);
+  transition:
+    filter 100ms ease-out,
+    box-shadow 100ms ease-out;
+
+  &[data-custom="idle"] {
+    background: var(--rainbow);
+  }
+
+  &[data-on="dark"] {
+    color: var(--color-neutral-on-dark-surface);
+  }
+
+  &[data-on="light"] {
+    color: var(--color-neutral-on-dark-icon);
+  }
+
+  .input:focus-visible + & {
+    outline: 3px solid var(--color-primary-focus-outline);
+    outline-offset: 1px;
+  }
+
+  .group[data-variant="condensed"] .swatch:hover:not([data-disabled]) & {
+    filter: brightness(1.2);
+    box-shadow:
+      inset 0 0 0 1px rgba(var(--color-neutral-shadow-raw) / 40%),
+      0 4px 8px rgba(var(--color-neutral-shadow-raw) / 16%);
+  }
+}
+
+/* The default variant marks the choice by raising its slot; only the condensed row shows a check. */
+.check {
+  .group[data-variant="default"] & {
+    display: none;
+  }
+}

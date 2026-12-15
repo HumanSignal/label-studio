@@ -29,11 +29,25 @@ class ProjectExistException(LabelStudioAPIException):
     default_detail = 'Project with the same title already exists'
 
 
-class InvalidUploadUrlError(LabelStudioAPIException):
+class SsrfBlockedUrlError(LabelStudioAPIException):
+    """Raised when a URL is rejected by SSRF checks (scheme, host resolution, or reserved IP ranges)."""
+
     default_detail = (
-        'The provided URL was not valid. URLs must begin with http:// or https://, and cannot be local IPs.'
+        'The provided URL was not allowed. URLs must use http:// or https://, and must not resolve to '
+        'local or private network addresses when SSRF protection applies.'
     )
     status_code = status.HTTP_403_FORBIDDEN
+
+
+class StorageKeysRequiredError(LabelStudioAPIException):
+    """Raised when a storage without its own access keys would fall back to the app's credentials."""
+
+    status_code = status.HTTP_400_BAD_REQUEST
+
+    def __init__(self, message: str):
+        super().__init__(message)
+        # shown on the storage card when a background sync fails
+        self.user_message = message
 
 
 def extract_message(exc):

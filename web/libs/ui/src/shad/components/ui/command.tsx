@@ -1,15 +1,15 @@
-import React from "react";
-import { Command as CommandPrimitive } from "cmdk";
-import { IconSearch } from "@humansignal/icons";
-
+import { SearchInput } from "../../../lib/search-input/search-input";
 import { cn } from "@humansignal/shad/utils";
+import { Command as CommandPrimitive } from "cmdk";
+import type React from "react";
+import { forwardRef } from "react";
 
 function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) {
   return (
     <CommandPrimitive
       data-slot="command"
       className={cn(
-        "bg-neutral-background border-neutral-border border flex h-full w-full flex-col overflow-hidden rounded-md",
+        "bg-neutral-background border-neutral-border border flex h-full w-full flex-col overflow-hidden rounded-small",
         className,
       )}
       {...props}
@@ -17,36 +17,38 @@ function Command({ className, ...props }: React.ComponentProps<typeof CommandPri
   );
 }
 
-function CommandInput({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Input>) {
-  const ref = React.useRef<HTMLInputElement>(null);
+function CommandInput({
+  className,
+  wrapperClassName,
+  ...props
+}: React.ComponentProps<typeof CommandPrimitive.Input> & {
+  /** Replaces the field's default `m-1` margin, e.g. to inset it like the content around it. */
+  wrapperClassName?: string;
+}) {
   return (
-    <div
-      data-slot="command-input-wrapper"
-      className="flex items-center gap-2 h-8 px-2 m-1 focus-within:border-neutral-border-bold border outline-none border-neutral-border rounded-smaller hover:border-neutral-border-bold shadow-inner box-border"
-      ref={ref}
+    <SearchInput
+      size="small"
+      asChild
+      wrapperDataSlot="command-input-wrapper"
+      wrapperClassName={wrapperClassName ?? "m-1"}
+      className={className}
     >
-      <IconSearch className="text-neutral-content-subtlest w-6 h-6 flex-none" />
-      <CommandPrimitive.Input
-        data-slot="command-input"
-        className={cn(
-          "placeholder:text-neutral-content-subtler flex h-8 w-full rounded-md bg-transparent py-3 outline-hidden disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none border-0",
-          className,
-        )}
-        {...props}
-      />
-    </div>
+      <CommandPrimitive.Input data-slot="command-input" {...props} />
+    </SearchInput>
   );
 }
 
-function CommandList({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.List>) {
-  return (
+const CommandList = forwardRef<HTMLDivElement, React.ComponentPropsWithoutRef<typeof CommandPrimitive.List>>(
+  ({ className, ...props }, ref) => (
     <CommandPrimitive.List
+      ref={ref}
       data-slot="command-list"
       className={cn("max-h-[300px] scroll-py-2 overflow-x-hidden overflow-y-auto", className)}
       {...props}
     />
-  );
-}
+  ),
+);
+CommandList.displayName = "CommandList";
 
 function CommandEmpty({ ...props }: React.ComponentProps<typeof CommandPrimitive.Empty>) {
   return <CommandPrimitive.Empty data-slot="command-empty" className="py-6 text-center text-sm" {...props} />;

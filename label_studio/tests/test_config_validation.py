@@ -10,7 +10,7 @@ import pytest
 import yaml
 from core.label_config import parse_config, parse_config_to_json, validate_label_config
 from django.test import TestCase
-from projects.models import Project
+from projects.models import Project, ProjectSummary
 from rest_framework.exceptions import ValidationError
 
 from label_studio.tests.utils import make_annotation, make_prediction, make_task, project_id  # noqa
@@ -25,7 +25,9 @@ logger = logging.getLogger(__name__)
     ],
 )
 @pytest.mark.django_db
-def test_change_label_config_repeater(tasks_count, annotations_count, predictions_count, business_client, project_id):
+def test_change_label_config_repeater(
+    tasks_count, annotations_count, predictions_count, business_client, project_id, django_capture_on_commit_callbacks
+):
     # Change label config to Repeater
     payload = {
         'label_config': '<View> <Repeater on="$images" indexFlag="{{idx}}"> <Image name="page_{{idx}}" value="$images" maxWidth="100%"/>     <Header value="Utterance Review"/>     <RectangleLabels name="labels_{{idx}}" toName="page_{{idx}}">       <Label value="Header" hotkey="1"/> <Label value="Body" hotkey="2"/> <Label value="Footer" hotkey="3"/> </RectangleLabels> </Repeater> </View>'
@@ -38,50 +40,58 @@ def test_change_label_config_repeater(tasks_count, annotations_count, prediction
     assert response.status_code == 200
     # cr
     project = Project.objects.get(pk=project_id)
-    for _ in range(0, tasks_count):
-        task_id = make_task(
-            {
-                'data': {
-                    'images': [
-                        {'url': 'https://htx-pub.s3.amazonaws.com/demo/images/demo_stock_purchase_agreement/0001.jpg'},
-                        {'url': 'https://htx-pub.s3.amazonaws.com/demo/images/demo_stock_purchase_agreement/0002.jpg'},
-                        {'url': 'https://htx-pub.s3.amazonaws.com/demo/images/demo_stock_purchase_agreement/0003.jpg'},
-                    ]
-                }
-            },
-            project,
-        ).id
-        print('TASK_ID: %s' % task_id)
-        for _ in range(0, annotations_count):
-            print('COMPLETION')
-            make_annotation(
+    # summary counters are applied after commit: run the on_commit callbacks the test transaction never fires
+    with django_capture_on_commit_callbacks(execute=True):
+        for _ in range(0, tasks_count):
+            task_id = make_task(
                 {
-                    'result': [
-                        {
-                            'id': '_565WKjviN',
-                            'type': 'rectanglelabels',
-                            'value': {
-                                'x': 21.451104100946377,
-                                'y': 7.682926829268292,
-                                'width': 54.73186119873817,
-                                'height': 4.146341463414634,
-                                'rotation': 0,
-                                'rectanglelabels': ['Header'],
+                    'data': {
+                        'images': [
+                            {
+                                'url': 'https://htx-pub.s3.amazonaws.com/demo/images/demo_stock_purchase_agreement/0001.jpg'
                             },
-                            'origin': 'manual',
-                            'to_name': 'page_0',
-                            'from_name': 'labels_0',
-                            'image_rotation': 0,
-                            'original_width': 800,
-                            'original_height': 1035,
-                        }
-                    ]
+                            {
+                                'url': 'https://htx-pub.s3.amazonaws.com/demo/images/demo_stock_purchase_agreement/0002.jpg'
+                            },
+                            {
+                                'url': 'https://htx-pub.s3.amazonaws.com/demo/images/demo_stock_purchase_agreement/0003.jpg'
+                            },
+                        ]
+                    }
                 },
-                task_id,
-            )
+                project,
+            ).id
+            print('TASK_ID: %s' % task_id)
+            for _ in range(0, annotations_count):
+                print('COMPLETION')
+                make_annotation(
+                    {
+                        'result': [
+                            {
+                                'id': '_565WKjviN',
+                                'type': 'rectanglelabels',
+                                'value': {
+                                    'x': 21.451104100946377,
+                                    'y': 7.682926829268292,
+                                    'width': 54.73186119873817,
+                                    'height': 4.146341463414634,
+                                    'rotation': 0,
+                                    'rectanglelabels': ['Header'],
+                                },
+                                'origin': 'manual',
+                                'to_name': 'page_0',
+                                'from_name': 'labels_0',
+                                'image_rotation': 0,
+                                'original_width': 800,
+                                'original_height': 1035,
+                            }
+                        ]
+                    },
+                    task_id,
+                )
 
-        for _ in range(0, predictions_count):
-            make_prediction({'result': []}, task_id)
+            for _ in range(0, predictions_count):
+                make_prediction({'result': []}, task_id)
 
     # no changes - no errors
     payload = {
@@ -123,7 +133,7 @@ def test_parse_all_configs():
     result = [y for x in os.walk(folder_wildcard) for y in glob.glob(os.path.join(x[0], '*.xml'))]
     for file in result:
         print(f'Parsing config: {file}')
-        with open(file, mode='r') as f:
+        with open(file, mode='r', encoding='utf-8') as f:
             config = f.read()
             assert parse_config(config)
             assert parse_config_to_json(config)
@@ -210,6 +220,29 @@ def test_parse_wrong_xml(business_client, project_id):
 
 
 @pytest.mark.django_db
+def test_validate_label_config_with_xml_encoding_declaration_returns_400(business_client, project_id):
+    """lxml raises ValueError on a str carrying an XML encoding declaration; the validate
+    endpoint must surface that as 400 instead of leaking a 500."""
+    payload = {
+        'label_config': (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<View>'
+            '<Text name="text" value="$text"/>'
+            '<Choices name="sentiment" toName="text">'
+            '<Choice value="Positive"/><Choice value="Negative"/>'
+            '</Choices>'
+            '</View>'
+        )
+    }
+    response = business_client.post(
+        f'/api/projects/{project_id}/validate',
+        data=json.dumps(payload),
+        content_type='application/json',
+    )
+    assert response.status_code == 400
+
+
+@pytest.mark.django_db
 def test_label_config_versions(business_client, project_id):
     with io.open(os.path.join(os.path.dirname(__file__), 'test_data/data_for_test_label_config_matrix.yml')) as f:
         test_suites = yaml.safe_load(f)
@@ -222,6 +255,159 @@ def test_label_config_versions(business_client, project_id):
         )
         logger.warning(f'Test: {test_name}')
         assert response.status_code == test_content['status_code']
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('saved_result_model', ['annotation', 'draft'])
+def test_separated_video_vector_config_with_existing_result_validates(
+    business_client, project_id, saved_result_model, django_capture_on_commit_callbacks
+):
+    """Unchanged separated Labels + VideoVector configs must validate after saved results exist.
+
+    VideoVector results store the selected label under the VideoVector control name
+    (``box``), but the label values are declared in the sibling ``Labels`` tag.
+    Project config validation must treat this as compatible instead of showing a
+    false "Please add labels to tag with name=\"box\"" error in the UI preview.
+    """
+    label_config = """
+    <View>
+      <Labels name="labels" toName="video">
+        <Label value="Road"/>
+        <Label value="Boundary" background="gold"/>
+        <Label value="Area51" background="cyan"/>
+      </Labels>
+      <Video name="video" value="$video" framerate="25.0"/>
+      <VideoVector name="box" toName="video"/>
+    </View>
+    """
+
+    response = business_client.patch(
+        f'/api/projects/{project_id}',
+        data=json.dumps({'label_config': label_config}),
+        content_type='application/json',
+    )
+    assert response.status_code == 200
+
+    project = Project.objects.get(pk=project_id)
+    task = make_task({'data': {'video': '/static/samples/opossum_snow.mp4'}}, project)
+    result = [
+        {
+            'id': 'video-vector-road',
+            'from_name': 'box',
+            'to_name': 'video',
+            'type': 'videovector',
+            'origin': 'manual',
+            'value': {
+                'labels': ['Road'],
+                'sequence': [
+                    {
+                        'frame': 0,
+                        'enabled': True,
+                        'closed': False,
+                        'vertices': [
+                            {'x': 10, 'y': 10, 'id': 'p1'},
+                            {'x': 20, 'y': 20, 'id': 'p2'},
+                            {'x': 30, 'y': 15, 'id': 'p3'},
+                        ],
+                    }
+                ],
+            },
+        }
+    ]
+    if saved_result_model == 'annotation':
+        # summary counters are applied after commit
+        with django_capture_on_commit_callbacks(execute=True):
+            make_annotation({'result': result}, task.id)
+        summary_labels = ProjectSummary.objects.get(project=project).created_labels
+    else:
+        from tasks.models import AnnotationDraft
+
+        AnnotationDraft.objects.create(task=task, user=project.created_by, result=result)
+        summary_labels = ProjectSummary.objects.get(project=project).created_labels_drafts
+    # validation below checks the saved label against the summary, so it must be there
+    assert summary_labels == {'box': {'Road': 1}}
+
+    response = business_client.post(
+        f'/api/projects/{project_id}/validate',
+        data=json.dumps({'label_config': label_config}),
+        content_type='application/json',
+    )
+
+    assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_video_vector_labels_do_not_mask_removed_labels_from_unrelated_controls(
+    business_client, project_id, django_capture_on_commit_callbacks
+):
+    """VideoVector compatibility labels must be scoped to the current video control.
+
+    Keeping ``Road`` in a sibling VideoVector label tag must not let an unrelated
+    text labeling control remove ``Road`` while existing text annotations still use it.
+    """
+    label_config = """
+    <View>
+      <Text name="text" value="$text"/>
+      <Labels name="text_labels" toName="text">
+        <Label value="Road"/>
+        <Label value="Tree"/>
+      </Labels>
+      <Labels name="video_labels" toName="video">
+        <Label value="Road"/>
+      </Labels>
+      <Video name="video" value="$video" framerate="25.0"/>
+      <VideoVector name="box" toName="video"/>
+    </View>
+    """
+    response = business_client.patch(
+        f'/api/projects/{project_id}',
+        data=json.dumps({'label_config': label_config}),
+        content_type='application/json',
+    )
+    assert response.status_code == 200
+
+    project = Project.objects.get(pk=project_id)
+    task = make_task({'data': {'text': 'Road ahead', 'video': '/static/samples/opossum_snow.mp4'}}, project)
+    # summary counters are applied after commit
+    with django_capture_on_commit_callbacks(execute=True):
+        make_annotation(
+            {
+                'result': [
+                    {
+                        'id': 'text-road',
+                        'from_name': 'text_labels',
+                        'to_name': 'text',
+                        'type': 'labels',
+                        'origin': 'manual',
+                        'value': {'start': 0, 'end': 4, 'text': 'Road', 'labels': ['Road']},
+                    }
+                ]
+            },
+            task.id,
+        )
+
+    updated_label_config = """
+    <View>
+      <Text name="text" value="$text"/>
+      <Labels name="text_labels" toName="text">
+        <Label value="Tree"/>
+      </Labels>
+      <Labels name="video_labels" toName="video">
+        <Label value="Road"/>
+      </Labels>
+      <Video name="video" value="$video" framerate="25.0"/>
+      <VideoVector name="box" toName="video"/>
+    </View>
+    """
+    response = business_client.post(
+        f'/api/projects/{project_id}/validate',
+        data=json.dumps({'label_config': updated_label_config}),
+        content_type='application/json',
+    )
+
+    assert response.status_code == 400
+    assert 'Road' in response.content.decode()
+    assert 'text_labels' in response.content.decode()
 
 
 # Tag attribute validation: validate_label_config calls SDK _tag_attribute_validation

@@ -1,98 +1,103 @@
-import { Button, cnm } from "@humansignal/ui";
+import { Button } from "@humansignal/ui";
+import type { StepKind } from "../schemas";
+import type { StorageTarget } from "../values";
+
+/** What a footer button asks the form to do once its values are valid. */
+export type WizardIntent = "next" | "test" | "preview" | "save" | "saveSync";
 
 interface FormFooterProps {
-  currentStep: number;
-  totalSteps: number;
-  onPrevious: () => void;
-  onNext: () => void;
-  onSave?: () => void;
+  step: StepKind;
+  isFirstStep: boolean;
+  isLastStep: boolean;
   isEditMode: boolean;
+  target: StorageTarget;
   connectionChecked: boolean;
-  filesPreview: any[] | null;
-  testConnection: {
-    isLoading: boolean;
-    mutate: () => void;
-  };
-  loadPreview: {
-    isLoading: boolean;
-    mutate: () => void;
-  };
-  createStorage: {
-    isLoading: boolean;
-  };
-  saveStorage?: {
-    isLoading: boolean;
-  };
-  target?: "import" | "export";
+  previewLoaded: boolean;
+  /** The intent being carried out, while the form waits for its request. */
+  running: WizardIntent | null;
   isProviderDisabled?: boolean;
+  onPrevious: () => void;
+  onIntent: (intent: WizardIntent) => void;
 }
 
+/** The wizard's actions: back, the step's own check (test the connection, load the preview) and forward or save. */
 export const FormFooter = ({
-  currentStep,
-  totalSteps,
-  onPrevious,
-  onNext,
-  onSave,
+  step,
+  isFirstStep,
+  isLastStep,
   isEditMode,
-  connectionChecked,
-  filesPreview,
-  testConnection,
-  loadPreview,
-  createStorage,
-  saveStorage,
   target,
+  connectionChecked,
+  previewLoaded,
+  running,
   isProviderDisabled = false,
+  onPrevious,
+  onIntent,
 }: FormFooterProps) => {
+  const busy = running !== null;
+  const savesAndSyncs = target !== "export";
+  const forward: WizardIntent = isLastStep ? (savesAndSyncs ? "saveSync" : "save") : "next";
+  // A new storage must prove its connection before going on; a stored one already did.
+  const needsConnection = step === "connection" && !isEditMode && !connectionChecked;
+  const providerUnavailable = step === "provider" && isProviderDisabled;
+
   return (
-    <div className="flex items-center justify-between p-wide border-t border-neutral-border bg-neutral-background">
-      <Button look="outlined" onClick={onPrevious} disabled={currentStep === 0}>
+    <div className="flex items-center justify-between">
+      <Button type="button" variant="neutral" look="outlined" onClick={onPrevious} disabled={isFirstStep || busy}>
         Previous
       </Button>
 
-      <div className="flex gap-tight items-center">
-        {(isEditMode ? currentStep === 0 : currentStep === 1) && (
-          <>
-            <Button
-              waiting={testConnection.isLoading}
-              onClick={testConnection.mutate}
-              variant={connectionChecked ? "positive" : "primary"}
-              className={cnm({
-                "border-none shadow-none bg-positive-surface-content-subtle text-positive-content pointer-events-none":
-                  connectionChecked,
-              })}
-              style={connectionChecked ? { textShadow: "none" } : {}}
-            >
-              {connectionChecked ? "Connection Verified" : "Test Connection"}
-            </Button>
-          </>
+      <div className="flex items-center gap-tight">
+        {step === "connection" && (
+          <Button
+            type="button"
+            waiting={running === "test"}
+            disabled={busy && running !== "test"}
+            onClick={() => onIntent("test")}
+            // The step's own check is secondary to going forward: outlined, and positive once it has passed.
+            look="outlined"
+            variant={connectionChecked ? "positive" : "primary"}
+          >
+            {connectionChecked ? "Connection Verified" : "Test Connection"}
+          </Button>
         )}
 
-        {(isEditMode ? currentStep === 1 : currentStep === 2) && (
-          <Button waiting={loadPreview.isLoading} onClick={loadPreview.mutate} disabled={filesPreview !== null}>
-            {filesPreview !== null ? "✓ Preview Loaded" : "Load Preview"}
+        {step === "preview" && (
+          <Button
+            type="button"
+            waiting={running === "preview"}
+            disabled={previewLoaded || (busy && running !== "preview")}
+            onClick={() => onIntent("preview")}
+            look="outlined"
+          >
+            {previewLoaded ? "✓ Preview Loaded" : "Load Preview"}
           </Button>
         )}
 
         <Button
-          onClick={onNext}
-          waiting={currentStep === totalSteps - 1 && createStorage.isLoading}
-          disabled={
-            (!isEditMode && currentStep === 1 && !connectionChecked) || (currentStep === 0 && isProviderDisabled)
-          }
-          look={currentStep === totalSteps - 1 && target !== "export" ? "outlined" : undefined}
+          type="button"
+          onClick={() => onIntent(forward)}
+          waiting={isLastStep && running === forward}
+          disabled={needsConnection || providerUnavailable || (busy && running !== forward)}
+          look={isLastStep && savesAndSyncs ? "outlined" : undefined}
           tooltip={
-            currentStep === 1 && !connectionChecked
+            needsConnection
               ? "Test connection before continuing"
-              : currentStep === 0 && isProviderDisabled
+              : providerUnavailable
                 ? "This provider is not available in the current version"
                 : undefined
           }
         >
-          {currentStep < totalSteps - 1 ? "Next" : target === "export" ? "Save" : "Save & Sync"}
+          {isLastStep ? (savesAndSyncs ? "Save & Sync" : "Save") : "Next"}
         </Button>
 
-        {currentStep === totalSteps - 1 && target !== "export" && onSave && (
-          <Button onClick={onSave} waiting={saveStorage?.isLoading}>
+        {isLastStep && savesAndSyncs && (
+          <Button
+            type="button"
+            onClick={() => onIntent("save")}
+            waiting={running === "save"}
+            disabled={busy && running !== "save"}
+          >
             Save
           </Button>
         )}

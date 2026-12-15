@@ -15,10 +15,6 @@
     gap: var(--spacing-tight);
   }
 
-  & button {
-    line-height: 1em;
-  }
-
   & > header {
     font-size: 14px;
     padding: 24px 32px;
@@ -31,31 +27,12 @@
     }
   }
 
+  &__url-input {
+    width: 320px;
+  }
+
   &__url-form {
     display: flex;
-
-    & input {
-      border: 1px solid var(--color-neutral-border);
-      background: var(--color-neutral-background);
-      color: var(--color-neutral-content);
-      line-height: 1em;
-      width: 320px;
-      border-radius: 5px 0 0 5px;
-      box-shadow: inset 0 1px 2px rgba(var(--color-neutral-shadow-raw) / 12%);
-      transition: all 150ms ease-out;
-
-      &:focus,
-      &:focus-visible {
-        border-color: var(--color-neutral-border-bolder);
-        outline: none;
-        box-shadow: 0 0 0 4px var(--color-primary-focus-outline);
-      }
-    }
-
-    & button {
-      margin-left: -1px;
-      border-radius: 0 var(--corner-radius-smaller) var(--corner-radius-smaller) 0;
-    }
 
     & + span {
       color: var(--color-neutral-content-subtler);
@@ -68,8 +45,7 @@
   }
 
   /* Shared custom scrollbar styles */
-  & > main,
-  &__code-wrapper > div {
+  & > main {
     scrollbar-color: var(--color-neutral-border-bold) transparent;
     scrollbar-width: thin;
 
@@ -183,20 +159,6 @@
     background: rgb(255 255 255 / 50%);
   }
 
-  &__code-wrapper {
-    padding: 0 var(--spacing-base) var(--spacing-base);
-    height: calc(100% - var(--spacing-tight));
-
-    & > div {
-      height: 100%;
-      overflow-y: auto;
-      font-size: var(--font-size-14);
-      color: var(--color-neutral-content-subtle);
-      box-shadow: inset 0 2px 8px rgba(var(--color-neutral-shadow-raw) / 12%);
-      border: 1px solid var(--color-neutral-border);
-    }
-  }
-
   &__info-icon {
     vertical-align: -5px;
     height: 20px;
@@ -216,11 +178,6 @@
       background: var(--color-neutral-surface);
       padding: 4px 8px;
       border-radius: 8px;
-    }
-
-    & label {
-      margin-left: 8px;
-      cursor: pointer;
     }
   }
 

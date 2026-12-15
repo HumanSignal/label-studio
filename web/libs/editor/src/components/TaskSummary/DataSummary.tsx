@@ -27,6 +27,17 @@ export const DataSummary = ({ data_types }: { data_types: ObjectTypes }) => {
           // super simple support for images, audio, and video
           // @todo create a proper data type handler for all data types
           if (type === "image") {
+            // multi-page images (`valuelist`) resolve to a list of urls
+            if (Array.isArray(value)) {
+              return (
+                <div className="flex flex-col gap-tight">
+                  {value.map((src, index) => (
+                    <img key={`${index}-${src}`} src={src} alt={`${field} ${index + 1}`} className="w-full" />
+                  ))}
+                </div>
+              );
+            }
+
             return <img src={value} alt={field} className="w-full" />;
           }
 
@@ -85,7 +96,7 @@ export const DataSummary = ({ data_types }: { data_types: ObjectTypes }) => {
                 {headerGroup.headers.map((header) => (
                   <th
                     key={header.id}
-                    className="px-4 py-2 overflow-hidden text-ellipsis text-left whitespace-nowrap font-normal relative"
+                    className="px-base py-tight overflow-hidden text-ellipsis text-left whitespace-nowrap font-normal relative"
                     style={{ minWidth: header.getSize() }}
                   >
                     {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
@@ -101,7 +112,7 @@ export const DataSummary = ({ data_types }: { data_types: ObjectTypes }) => {
                 {row.getVisibleCells().map((cell) => (
                   <td
                     key={cell.id}
-                    className="px-4 py-2 overflow-hidden text-ellipsis align-top"
+                    className="px-base py-tight overflow-hidden text-ellipsis align-top"
                     style={{ minWidth: cell.column.getSize() }}
                   >
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}

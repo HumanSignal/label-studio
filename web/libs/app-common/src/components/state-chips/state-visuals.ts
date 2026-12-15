@@ -8,11 +8,11 @@
 
 import type React from "react";
 import {
-  IconStateInitial,
+  CheckCircleIcon,
+  CircleDashedIcon,
   IconStateAnnotating,
   IconStateNeedsReview,
   IconStateInReview,
-  IconStateDone,
 } from "@humansignal/icons";
 
 export type StateVisualConfig = {
@@ -26,14 +26,14 @@ export type StateVisualConfig = {
 export const STATE_VISUALS: Record<string, StateVisualConfig> = {
   // Terminal state (kale palette)
   Done: {
-    icon: IconStateDone,
+    icon: CheckCircleIcon,
     baseBg: "var(--color-accent-kale-base)",
     subtleBg: "var(--color-accent-kale-subtle)",
     baseIconColor: "var(--color-accent-kale-subtlest)",
     subtleIconColor: "var(--color-accent-kale-base)",
   },
   Completed: {
-    icon: IconStateDone,
+    icon: CheckCircleIcon,
     baseBg: "var(--color-accent-kale-base)",
     subtleBg: "var(--color-accent-kale-subtle)",
     baseIconColor: "var(--color-accent-kale-subtlest)",
@@ -72,14 +72,14 @@ export const STATE_VISUALS: Record<string, StateVisualConfig> = {
   },
   // Initial state (sand/neutral palette)
   Initial: {
-    icon: IconStateInitial,
+    icon: CircleDashedIcon,
     baseBg: "var(--color-accent-sand-subtle)",
     subtleBg: "var(--color-accent-sand-subtle)",
     baseIconColor: "var(--color-accent-sand-bold)",
     subtleIconColor: "var(--color-accent-sand-bold)",
   },
   Created: {
-    icon: IconStateInitial,
+    icon: CircleDashedIcon,
     baseBg: "var(--color-accent-sand-subtle)",
     subtleBg: "var(--color-accent-sand-subtle)",
     baseIconColor: "var(--color-accent-sand-bold)",
@@ -89,7 +89,7 @@ export const STATE_VISUALS: Record<string, StateVisualConfig> = {
 
 // Default fallback for unknown states
 export const DEFAULT_STATE_VISUAL: StateVisualConfig = {
-  icon: IconStateInitial,
+  icon: CircleDashedIcon,
   baseBg: "var(--color-accent-sand-subtle)",
   subtleBg: "var(--color-accent-sand-subtle)",
   baseIconColor: "var(--color-accent-sand-bold)",

@@ -3,6 +3,7 @@ import logging
 import ldclient
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
+from ldclient import Context
 from ldclient.config import Config, HTTPConfig
 from ldclient.feature_store import CacheConfig
 from ldclient.integrations import Files, Redis
@@ -18,6 +19,7 @@ logger = logging.getLogger(__name__)
 
 get_user_repr = load_func(settings.FEATURE_FLAGS_GET_USER_REPR)
 get_user_repr_from_organization = load_func(settings.FEATURE_FLAGS_GET_USER_REPR_FROM_ORGANIZATION)
+get_user_repr_from_organization_id = load_func(settings.FEATURE_FLAGS_GET_USER_REPR_FROM_ORGANIZATION_ID)
 
 
 def get_feature_file_path():
@@ -28,65 +30,107 @@ def get_feature_file_path():
         return find_node(package_name, settings.FEATURE_FLAGS_FILE, 'file')
 
 
-if settings.FEATURE_FLAGS_FROM_FILE:
-    # Feature flags from file
-    if not settings.FEATURE_FLAGS_FILE:
-        raise ValueError(
-            'When "FEATURE_FLAGS_FROM_FILE" is set, you have to specify a valid path for feature flags file, e.g.'
-            'FEATURE_FLAGS_FILE=my_flags.yml'
+def _configure_client():
+    """Set the configuration of the shared LaunchDarkly client (``ldclient.get()``)."""
+    if settings.FEATURE_FLAGS_FROM_FILE:
+        # Feature flags from file
+        if not settings.FEATURE_FLAGS_FILE:
+            raise ValueError(
+                'When "FEATURE_FLAGS_FROM_FILE" is set, you have to specify a valid path for feature flags file, e.g.'
+                'FEATURE_FLAGS_FILE=my_flags.yml'
+            )
+
+        feature_flags_file = get_feature_file_path()
+
+        logger.info(f'Read flags from file {feature_flags_file}')
+        data_source = Files.new_data_source(paths=[feature_flags_file])
+        config = Config(
+            sdk_key=settings.FEATURE_FLAGS_API_KEY or 'whatever', update_processor_class=data_source, send_events=False
         )
-
-    feature_flags_file = get_feature_file_path()
-
-    logger.info(f'Read flags from file {feature_flags_file}')
-    data_source = Files.new_data_source(paths=[feature_flags_file])
-    config = Config(
-        sdk_key=settings.FEATURE_FLAGS_API_KEY or 'whatever', update_processor_class=data_source, send_events=False
-    )
-    ldclient.set_config(config)
-    client = ldclient.get()
-elif settings.FEATURE_FLAGS_OFFLINE:
-    # On-prem usage, without feature flags file
-    ldclient.set_config(Config(settings.FEATURE_FLAGS_API_KEY or 'whatever', offline=True))
-    client = ldclient.get()
-else:
-    # Production usage
-    if hasattr(settings, 'REDIS_LOCATION'):
-        logger.debug(f'Set LaunchDarkly config with Redis feature store at {settings.REDIS_LOCATION}')
-        store_kwargs = {
-            'url': settings.REDIS_LOCATION,
-            'prefix': 'feature-flags',
-            'caching': CacheConfig(expiration=30),
-        }
-        if settings.REDIS_LOCATION.startswith('rediss'):
-            store_kwargs['redis_opts'] = settings.REDIS_SSL_SETTINGS
-        store = Redis.new_feature_store(**store_kwargs)
-        ldclient.set_config(
-            Config(settings.FEATURE_FLAGS_API_KEY, feature_store=store, http=HTTPConfig(connect_timeout=5))
-        )
+        ldclient.set_config(config)
+    elif settings.FEATURE_FLAGS_OFFLINE:
+        # On-prem usage, without feature flags file
+        ldclient.set_config(Config(settings.FEATURE_FLAGS_API_KEY or 'whatever', offline=True))
     else:
-        logger.debug('Set LaunchDarkly config without Redis...')
-        ldclient.set_config(Config(settings.FEATURE_FLAGS_API_KEY, http=HTTPConfig(connect_timeout=5)))
-    client = ldclient.get()
+        # Production usage
+        if hasattr(settings, 'REDIS_LOCATION'):
+            logger.debug(f'Set LaunchDarkly config with Redis feature store at {settings.REDIS_LOCATION}')
+            store_kwargs = {
+                'url': settings.REDIS_LOCATION,
+                'prefix': 'feature-flags',
+                'caching': CacheConfig(expiration=30),
+            }
+            if settings.REDIS_LOCATION.startswith('rediss'):
+                store_kwargs['redis_opts'] = settings.REDIS_SSL_SETTINGS
+            store = Redis.new_feature_store(**store_kwargs)
+            ldclient.set_config(
+                Config(settings.FEATURE_FLAGS_API_KEY, feature_store=store, http=HTTPConfig(connect_timeout=5))
+            )
+        else:
+            logger.debug('Set LaunchDarkly config without Redis...')
+            ldclient.set_config(Config(settings.FEATURE_FLAGS_API_KEY, http=HTTPConfig(connect_timeout=5)))
 
 
-def flag_set(feature_flag, user=None, override_system_default=None, organization=None):
-    """Use this method to check whether this flag is set ON to the current user, to split the logic on backend
-    For example,
-    ```
-    if flag_set('ff-dev-123-some-fixed-issue-231221-short', user):
-        run_new_code()
-    else:
-        run_old_code()
-    ```
-    `override_default` is used to override any system defaults in place in case no files or LD API flags provided
+def _register_uwsgi_postfork():
+    """Reinitialize the LaunchDarkly client in each uWSGI worker.
 
-    stale_feature_flags will be checked to confirm if the feature flags are still active
-
-    stale feature flags are considered "deprecated" and should not be changeable in any circumstance.
-    They are an intermediary step before code references to the flag being removed completely.
+    Without ``lazy-apps`` uWSGI loads the app in the master and forks the workers, and the client's background
+    threads (flag updates, events) do not survive the fork. ``postfork()`` restarts them in every worker.
     """
+    try:
+        import uwsgi
+    except ImportError:
+        return
 
+    def enabled(option):
+        value = uwsgi.opt.get(option, False)
+        if isinstance(value, bytes):
+            value = value.decode()
+        return bool(value) and str(value).lower() not in ('false', '0', 'no', 'off')
+
+    if enabled('lazy-apps') or enabled('lazy') or uwsgi.worker_id() != 0:
+        # The app is loaded in each worker after the fork, so the client is already fresh there.
+        return
+    try:
+        import uwsgidecorators
+
+        uwsgidecorators.postfork(lambda: ldclient.get().postfork())
+    except Exception:
+        logger.exception('Failed to register LaunchDarkly postfork hook; flags will not update in uWSGI workers')
+
+
+# This module is imported under two names (``core.feature_flags.base`` and ``label_studio.core.feature_flags.base``),
+# so its body runs twice. Configure the shared client and register the postfork hook once per process: a second
+# ``set_config`` would close the client the first copy holds, and a second hook would start every client thread twice.
+_CONFIGURED_MARKER = '_label_studio_feature_flags_configured'
+if not getattr(ldclient, _CONFIGURED_MARKER, False):
+    _configure_client()
+    _register_uwsgi_postfork()
+    setattr(ldclient, _CONFIGURED_MARKER, True)
+client = ldclient.get()
+
+
+def _evaluate_flag(feature_flag, context, override_system_default=None):
+    if feature_flag in STALE_FEATURE_FLAGS:
+        return STALE_FEATURE_FLAGS[feature_flag]
+
+    env_value = get_bool_env(feature_flag, default=None)
+    if env_value is not None:
+        return env_value
+    if override_system_default is not None:
+        system_default = override_system_default
+    else:
+        system_default = settings.FEATURE_FLAGS_DEFAULT_VALUE
+    return client.variation(feature_flag, context, system_default)
+
+
+def flag_set(feature_flag, user=None, override_system_default=None, organization=None, organization_attributes=None):
+    """Evaluate a feature flag for a user or organization context.
+
+    ``organization_attributes`` adds top-level attributes to the organization context (e.g. ``early_adopter``) for
+    callers whose flag rules need them and who already pay for reading them. Plain organization evaluations stay
+    free of any extra lookup.
+    """
     if feature_flag in STALE_FEATURE_FLAGS:
         return STALE_FEATURE_FLAGS[feature_flag]
 
@@ -99,18 +143,28 @@ def flag_set(feature_flag, user=None, override_system_default=None, organization
             user = request.user
 
     if organization is None:
-        user_dict = get_user_repr(user)
+        context = get_user_repr(user)
     else:
-        user_dict = get_user_repr_from_organization(organization)
+        context = get_user_repr_from_organization(organization)
+        if organization_attributes:
+            builder = Context.builder_from_context(context)
+            for name, value in organization_attributes.items():
+                builder.set(name, value)
+            context = builder.build()
 
-    env_value = get_bool_env(feature_flag, default=None)
-    if env_value is not None:
-        return env_value
-    if override_system_default is not None:
-        system_default = override_system_default
-    else:
-        system_default = settings.FEATURE_FLAGS_DEFAULT_VALUE
-    return client.variation(feature_flag, user_dict, system_default)
+    return _evaluate_flag(feature_flag, context, override_system_default)
+
+
+def flag_set_for_org_id(feature_flag, organization_id, override_system_default=None):
+    """Evaluate an organization-targeted flag without loading an organization owner.
+
+    Target rollout rules at the ``organization_id`` attribute; see ``get_user_repr_from_organization_id``.
+    """
+    if feature_flag in STALE_FEATURE_FLAGS:
+        return STALE_FEATURE_FLAGS[feature_flag]
+
+    context = get_user_repr_from_organization_id(organization_id)
+    return _evaluate_flag(feature_flag, context, override_system_default)
 
 
 def all_flags(user):
@@ -118,9 +172,9 @@ def all_flags(user):
     More on https://docs.launchdarkly.com/sdk/features/bootstrapping#javascript
     stale_feature_flags will override any client configuration
     """
-    user_dict = get_user_repr(user)
-    logger.debug(f'Resolve all flags state for user {user_dict}')
-    state = client.all_flags_state(user_dict)
+    context = get_user_repr(user)
+    logger.debug(f'Resolve all flags state for user {context}')
+    state = client.all_flags_state(context)
     flags = state.to_json_dict()
 
     env_ff = get_all_env_with_prefix('ff_', is_bool=True)

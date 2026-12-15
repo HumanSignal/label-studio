@@ -57,6 +57,41 @@ def test_action_delete_all_tasks(tasks_count, annotations_count, predictions_cou
     assert project.tasks.count() == 0
 
 
+@pytest.mark.django_db
+def test_action_delete_all_tasks_keeps_tabs(business_client, project_id):
+    filters = {
+        'conjunction': 'and',
+        'items': [{'filter': 'filter:tasks:id', 'operator': 'greater', 'type': 'Number', 'value': 1}],
+    }
+    view_ids = []
+    for title in ('Default', 'Filtered'):
+        response = business_client.post(
+            '/api/dm/views/',
+            data=json.dumps({'project': project_id, 'data': {'title': title, 'filters': filters}}),
+            content_type='application/json',
+        )
+        assert response.status_code == 201, response.content
+        view_ids.append(response.json()['id'])
+
+    project = Project.objects.get(pk=project_id)
+    for _ in range(3):
+        make_task({'data': {}}, project)
+
+    response = business_client.post(
+        f'/api/dm/actions?project={project_id}&id=delete_tasks',
+        json={'selectedItems': {'all': True, 'excluded': []}},
+    )
+    assert response.status_code == 200, response.content
+    assert project.tasks.count() == 0
+
+    response = business_client.get(f'/api/dm/views/?project={project_id}')
+    assert response.status_code == 200, response.content
+    views = sorted(response.json(), key=lambda view: view['id'])
+    assert [view['id'] for view in views] == view_ids
+    for view in views:
+        assert [item['filter'] for item in view['data']['filters']['items']] == ['filter:tasks:id']
+
+
 @pytest.mark.parametrize(
     'tasks_count, annotations_count, predictions_count',
     [
@@ -225,6 +260,16 @@ def test_action_remove_duplicates_with_annotations(business_client, project_id):
 
 
 @pytest.mark.django_db
+def test_action_unknown_id_returns_400(business_client, project_id):
+    response = business_client.post(
+        f'/api/dm/actions?project={project_id}&id=assign_annotators',
+        json={'selectedItems': {'all': True, 'excluded': []}},
+    )
+    assert response.status_code == 400, response.content
+    assert "Can't find 'assign_annotators' in registered actions" in response.content.decode()
+
+
+@pytest.mark.django_db
 def test_action_cache_labels(business_client, project_id):
     """This test checks that the "cache_labels" action works correctly
     when there are annotations distributed among multiple tasks.
@@ -311,3 +356,69 @@ def test_action_cache_labels(business_client, project_id):
     assert status.status_code == 200, 'status code wrong'
     assert tasks.get(id=task1.id).data.get('cache_label1') == 'Car', 'cache_label1 wrong for task 1'
     assert tasks.get(id=task2.id).data.get('cache_label1') == 'Airplane, Car', 'cache_label1 wrong for task 2'
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('ordering', (['-tasks:id'], ['-tasks:data.rank']))
+def test_next_task_as_displayed_skips_task_locked_by_another_user(business_client, project_id, ordering):
+    """UTC-1793: "Label Tasks As Displayed" sends the tab's ordering; the Data manager queue must skip
+    a task another user holds a lock on and serve the next one in the tab's order."""
+    from tasks.models import Task
+    from users.tests.factories import UserFactory
+
+    project = Project.objects.get(pk=project_id)
+    project.maximum_annotations = 1
+    project.save(update_fields=['maximum_annotations'])
+    # the tab shows task_ids[2], task_ids[1], task_ids[0] (by id, or by an annotated data column)
+    task_ids = [make_task({'data': {'text': f'task {i}', 'rank': i}}, project).id for i in range(3)]
+    Task.objects.get(pk=task_ids[2]).set_lock(UserFactory())
+
+    response = business_client.post(
+        f'/api/dm/actions?project={project_id}&id=next_task',
+        data=json.dumps({'ordering': ordering}),
+        content_type='application/json',
+    )
+
+    assert response.status_code == 200
+    assert response.json()['id'] == task_ids[1]
+    assert 'Data manager queue' in response.json()['queue']
+
+
+@pytest.mark.django_db
+def test_next_task_as_displayed_stays_in_filter_with_own_lock_outside(business_client, project_id):
+    """FIT-3976: "Label Tasks As Displayed" serves only tasks in the filter, even when the user holds a lock on
+    a task outside it, and ends when the filtered tasks are done."""
+    from tasks.models import Task
+
+    user = business_client.admin
+    project = Project.objects.get(pk=project_id)
+    project.maximum_annotations = 1
+    project.save(update_fields=['maximum_annotations'])
+    task_ids = [make_task({'data': {'text': f'task {i}'}}, project).id for i in range(6)]
+    # opened earlier in a Label All stream: still locked to the same user, outside the filter
+    Task.objects.get(pk=task_ids[0]).set_lock(user)
+    # labeled by the user, inside the filter
+    make_annotation({'result': [], 'completed_by': user}, task_ids[3])
+    body = {
+        'filters': {
+            'conjunction': 'and',
+            'items': [{'filter': 'filter:tasks:id', 'operator': 'greater', 'type': 'Number', 'value': task_ids[2]}],
+        },
+        'ordering': [],
+    }
+
+    served = []
+    for _ in range(4):
+        response = business_client.post(
+            f'/api/dm/actions?project={project_id}&id=next_task',
+            data=json.dumps(body),
+            content_type='application/json',
+        )
+        if response.status_code == 404:
+            break
+        assert response.status_code == 200, response.content
+        data = response.json()
+        served.append(data['id'])
+        make_annotation({'result': [], 'completed_by': user}, data['id'])
+
+    assert served == task_ids[4:]

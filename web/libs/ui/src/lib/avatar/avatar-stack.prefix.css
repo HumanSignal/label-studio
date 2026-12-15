@@ -1,0 +1,138 @@
+/* Global lsf-userpics classes: automation matches these class attributes exactly, so no other class goes on them. */
+.userpics[data-avatar-stack] {
+  --avatar-stack-overlap: var(--spacing-tight);
+  --avatar-stack-ring: var(--color-neutral-background);
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-tighter);
+  isolation: isolate;
+
+  /* Measured: the stack takes the width it is given and draws the avatars that fit in it. */
+  &[data-fit] {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+  }
+
+  & > [data-avatar-stack-item][role="button"] {
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--color-primary-border);
+      outline-offset: 2px;
+    }
+  }
+
+  & > [data-avatar-stack-item] {
+    position: relative;
+    z-index: var(--avatar-stack-layer, auto);
+    display: inline-flex;
+    flex: none;
+    border-radius: 50%;
+  }
+
+  /* The +N tile: same size as an avatar, a visible neutral fill and the count centred. */
+  & > [data-avatar-stack-item][data-overflow] [data-testid="userpic"] {
+    background: var(--color-neutral-emphasis);
+    border-color: var(--color-neutral-border);
+
+    & > span {
+      opacity: 1;
+      color: var(--color-neutral-content-subtle);
+    }
+  }
+}
+
+.userpics_overlay[data-avatar-stack] {
+  gap: 0;
+
+  & > [data-avatar-stack-item] + [data-avatar-stack-item] {
+    margin-left: calc(-1 * var(--avatar-stack-overlap));
+  }
+
+  & > [data-avatar-stack-item] {
+    transition:
+      transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1),
+      box-shadow 200ms ease-out;
+  }
+
+  & > [data-avatar-stack-item] [data-testid="userpic"] {
+    box-shadow: 0 0 0 2px var(--avatar-stack-ring);
+  }
+
+  /* Hover or keyboard focus brings an avatar to the front, where its whole face or count shows. */
+  & > [data-avatar-stack-item]:hover,
+  & > [data-avatar-stack-item]:focus-within {
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(var(--color-neutral-shadow-raw) / 25%);
+  }
+
+  /* Every avatar but the first slides right by half the overlap, out from under its neighbour; nothing grows,
+     so clipping containers keep it whole. */
+  & > [data-avatar-stack-item] + [data-avatar-stack-item]:hover,
+  & > [data-avatar-stack-item] + [data-avatar-stack-item]:focus-within {
+    transform: translateX(calc(var(--avatar-stack-overlap) / 2));
+  }
+
+  /* Reduced motion: it moves at once instead of sliding. */
+  @media (prefers-reduced-motion: reduce) {
+    & > [data-avatar-stack-item] {
+      transition: none;
+    }
+  }
+}
+
+.avatar-stack-tile-button {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  border-radius: 50%;
+  color: inherit;
+  font: inherit;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-border);
+    outline-offset: 2px;
+  }
+}
+
+/* The list of everyone is a Select panel: only what sits inside a row, and under the rows, is styled here. */
+.avatar-stack-list {
+  min-width: 15rem;
+  max-width: 20rem;
+
+  &__row {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-tight);
+    min-width: 0;
+  }
+
+  &__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__more {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-tight);
+    padding: 0 var(--spacing-tight);
+    color: var(--color-neutral-content-subtle);
+  }
+
+  &__loading {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--spacing-tight);
+    padding: 0 var(--spacing-tight);
+  }
+}

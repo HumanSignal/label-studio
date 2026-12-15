@@ -551,7 +551,7 @@
   --line-height-title-large: var(--line-height-28);
   --line-height-headline-small: var(--line-height-32);
   --line-height-headline-medium: var(--line-height-36);
-  --line-height-headline-large: var(--line-height-40);
+  --line-height-headline-large: var(--line-height-60);
   --line-height-display-small: var(--line-height-48);
   --line-height-display-medium: var(--line-height-56);
   --line-height-display-large: var(--line-height-72);
@@ -636,8 +636,8 @@
   --color-primary-content-raw: 109 135 241;
   --color-primary-content-hover: var(--color-grape-300);
   --color-primary-content-hover-raw: 153 171 245;
-  --color-primary-content-subtle: var(--color-grape-600);
-  --color-primary-content-subtle-raw: 87 108 193;
+  --color-primary-content-subtle: var(--color-grape-500);
+  --color-primary-content-subtle-raw: 97 122 218;
   --color-primary-icon: var(--color-grape-400);
   --color-primary-icon-raw: 109 135 241;
   --color-primary-background: var(--color-grape-950);
@@ -674,7 +674,7 @@
   --color-negative-surface-icon-raw: 255 214 205;
   --color-negative-content: var(--color-persimmon-400);
   --color-negative-content-hover: var(--color-persimmon-300);
-  --color-negative-content-subtle: var(--color-persimmon-700);
+  --color-negative-content-subtle: var(--color-persimmon-500);
   --color-negative-icon: var(--color-persimmon-400);
   --color-negative-background: var(--color-persimmon-950);
   --color-negative-background-raw: 38 18 13;
@@ -701,7 +701,7 @@
   --color-positive-surface-icon-raw: 212 241 235;
   --color-positive-content: var(--color-kale-400);
   --color-positive-content-hover: var(--color-kale-300);
-  --color-positive-content-subtle: var(--color-kale-700);
+  --color-positive-content-subtle: var(--color-kale-500);
   --color-positive-icon: var(--color-kale-400);
   --color-positive-background: var(--color-kale-950);
   --color-positive-background-raw: 18 38 37;
@@ -728,7 +728,7 @@
   --color-warning-surface-icon-raw: 255 228 208;
   --color-warning-content: var(--color-canteloupe-400);
   --color-warning-content-hover: var(--color-canteloupe-300);
-  --color-warning-content-subtle: var(--color-canteloupe-700);
+  --color-warning-content-subtle: var(--color-canteloupe-500);
   --color-warning-icon: var(--color-canteloupe-400);
   --color-warning-background: var(--color-canteloupe-950);
   --color-warning-background-raw: 51 28 20;
@@ -861,4 +861,31 @@
   --color-accent-sand-subtler-raw: 38 37 34;
   --color-accent-sand-subtlest: var(--color-sand-950);
   --color-accent-sand-subtlest-raw: 13 12 9;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --font-size-body-smaller: var(--font-size-11);
+    --font-size-body-small: var(--font-size-12);
+    --font-size-body-medium: var(--font-size-14);
+    --font-size-label-smallest: var(--font-size-10);
+    --font-size-label-smaller: var(--font-size-11);
+    --font-size-label-small: var(--font-size-12);
+    --font-size-label-medium: var(--font-size-14);
+    --font-size-title-small: var(--font-size-16);
+    --font-size-title-medium: var(--font-size-18);
+    --font-size-title-large: var(--font-size-22);
+    --font-size-headline-small: var(--font-size-24);
+    --font-size-headline-medium: var(--font-size-28);
+    --font-size-headline-large: var(--font-size-32);
+    --font-size-display-small: var(--font-size-36);
+    --font-size-display-medium: var(--font-size-48);
+    --font-size-display-large: var(--font-size-56);
+    --line-height-body-medium: var(--line-height-20);
+    --line-height-label-medium: var(--line-height-20);
+    --line-height-headline-large: var(--line-height-40);
+    --line-height-display-small: var(--line-height-40);
+    --line-height-display-medium: var(--line-height-52);
+    --line-height-display-large: var(--line-height-64);
+  }
 }

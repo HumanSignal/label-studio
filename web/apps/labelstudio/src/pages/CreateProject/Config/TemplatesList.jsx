@@ -1,10 +1,9 @@
 import React from "react";
-import { Spinner } from "../../../components";
 import { useAPI } from "../../../providers/ApiProvider";
 import { cn } from "../../../utils/bem";
 import "./Config.prefix.css";
 import { IconInfo } from "@humansignal/icons";
-import { Button, EnterpriseBadge } from "@humansignal/ui";
+import { Button, EnterpriseBadge, Spinner } from "@humansignal/ui";
 
 const listClass = cn("templates-list");
 
@@ -38,7 +37,14 @@ const TemplatesInGroup = ({ templates, group, onSelectRecipe, isEdition }) => {
           >
             <img src={recipe.image} alt={""} />
             <div className="flex flex-col items-center w-full">
-              <h3 className="flex flex-1 justify-center text-center w-full">{recipe.title}</h3>
+              <h3
+                className={cn(
+                  listClass.elem("template-title").toClassName(),
+                  "flex flex-1 justify-center text-center w-full",
+                )}
+              >
+                {recipe.title}
+              </h3>
               {isEnterpriseTemplate && isCommunityEdition && <EnterpriseBadge className="mb-base" />}
             </div>
           </li>
@@ -93,7 +99,7 @@ export const TemplatesList = ({ selectedGroup, selectedRecipe, onCustomTemplate,
         <Button
           type="button"
           align="left"
-          look="string"
+          look="ghost"
           size="small"
           onClick={onCustomTemplate}
           className="w-full"
@@ -103,7 +109,11 @@ export const TemplatesList = ({ selectedGroup, selectedRecipe, onCustomTemplate,
         </Button>
       </aside>
       <main>
-        {!templates && <Spinner style={{ width: "100%", height: 200 }} />}
+        {!templates && (
+          <div className="w-full h-[200px]">
+            <Spinner fill />
+          </div>
+        )}
         <TemplatesInGroup
           templates={templates || []}
           group={selected}
@@ -111,7 +121,7 @@ export const TemplatesList = ({ selectedGroup, selectedRecipe, onCustomTemplate,
           isEdition={isEdition}
         />
       </main>
-      <footer className="flex items-center justify-center gap-1">
+      <footer className="flex items-center justify-center gap-tighter">
         <IconInfo className={listClass.elem("info-icon").toClassName()} width="20" height="20" />
         <span>
           See the documentation to{" "}

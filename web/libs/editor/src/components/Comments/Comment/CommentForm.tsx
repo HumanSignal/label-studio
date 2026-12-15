@@ -3,13 +3,17 @@ import { observer } from "mobx-react";
 
 import { LINK_COMMENT_MODE } from "../../../stores/Annotation/LinkingModes";
 import { CommentBase } from "../../../stores/Comment/Comment";
-import { TextArea } from "../../../common/TextArea/TextArea";
-import type { ActionRefValue } from "../../../common/TextArea/TextArea";
+import { TextArea } from "@humansignal/ui";
 import { cn } from "../../../utils/bem";
 
 import { LinkState } from "./LinkState";
 import "./CommentForm.prefix.css";
-import { NewTaxonomy as Taxonomy, type TaxonomyPath } from "../../../components/NewTaxonomy/NewTaxonomy";
+import { NewTaxonomy } from "../../../components/NewTaxonomy/NewTaxonomy";
+import { TaxonomyEcho466 } from "../../../components/TaxonomyEcho466/TaxonomyEcho466";
+import type { TaxonomyPath } from "../../../components/NewTaxonomy/NewTaxonomy";
+import { FF_ECHO_466_TAXONOMY_ANTD_REMOVAL } from "@humansignal/core/lib/utils/feature-flags";
+import { isFF } from "../../../utils/feature-flags";
+import { isSubmitShortcut } from "../CommentFormBase";
 import { CommentFormButtons } from "./CommentFormButtons";
 import { taxonomyPathsToSelectedItems, COMMENT_TAXONOMY_OPTIONS } from "../../../utils/commentClassification";
 
@@ -20,11 +24,11 @@ export type CommentFormProps = {
 };
 
 const ROWS = 1;
-const MAX_ROWS = 4;
+const MAX_HEIGHT = 120;
 
 export const CommentForm: FC<CommentFormProps> = observer(({ commentStore, annotationStore, inline = true }) => {
   const formRef = useRef<HTMLFormElement>(null);
-  const actionRef = useRef<ActionRefValue>({});
+  const textAreaRef = useRef<HTMLTextAreaElement>(null);
   const clearTooltipMessage = () => commentStore.setTooltipMessage("");
   const globalLinking = annotationStore.selected && annotationStore.selected.linkingMode === LINK_COMMENT_MODE;
   const [linkingComment, setLinkingComment] = useState();
@@ -99,13 +103,13 @@ export const CommentForm: FC<CommentFormProps> = observer(({ commentStore, annot
   }, []);
 
   useEffect(() => {
-    commentStore.tooltipMessage && actionRef.current?.el?.current?.focus({ preventScroll: true });
+    commentStore.tooltipMessage && textAreaRef.current?.focus({ preventScroll: true });
   }, [commentStore.tooltipMessage]);
 
   useEffect(() => {
-    commentStore.setInputRef(actionRef.current?.el);
+    commentStore.setInputRef(textAreaRef);
     commentStore.setCommentFormSubmit(() => onSubmit());
-  }, [actionRef, commentStore]);
+  }, [commentStore]);
 
   const currentLinkingComment = annotationStore.selected.currentLinkingMode?.comment;
   const currentComment = getCurrentComment();
@@ -142,20 +146,24 @@ export const CommentForm: FC<CommentFormProps> = observer(({ commentStore, annot
 
   return (
     <form
-      ref={formRef as any}
+      ref={formRef}
       className={cn("comment-form-new").mod({ inline, linked: !!region }).toClassName()}
       onSubmit={onSubmit}
     >
       <div className={cn("comment-form-new").elem("text-row").toClassName()}>
         <TextArea
-          actionRef={actionRef}
+          ref={textAreaRef}
           name="comment"
           placeholder="Add a comment"
+          aria-label="TextArea Input"
+          data-testid="textarea-input"
           value={text}
           rows={ROWS}
-          maxRows={MAX_ROWS}
-          onInput={updateComment}
-          onSubmit={inline ? onSubmit : undefined}
+          autosize
+          maxHeight={MAX_HEIGHT}
+          wrapperClassName="min-w-0 flex-1"
+          onChange={(e) => updateComment(e.target.value)}
+          onKeyDown={inline ? (e) => isSubmitShortcut(e) && onSubmit() : undefined}
           onBlur={clearTooltipMessage}
         />
         {classificationsItems.length === 0 && (
@@ -165,12 +173,23 @@ export const CommentForm: FC<CommentFormProps> = observer(({ commentStore, annot
       {classificationsItems.length > 0 && (
         <div className={cn("comment-form-new").elem("classifications-row").toClassName()}>
           <div className={cn("comment-form-new").elem("category-selector").toClassName()}>
-            <Taxonomy
-              selected={selections}
-              items={classificationsItems}
-              onChange={taxonomyOnChange}
-              options={COMMENT_TAXONOMY_OPTIONS}
-            />
+            {isFF(FF_ECHO_466_TAXONOMY_ANTD_REMOVAL) ? (
+              <TaxonomyEcho466
+                selected={selections}
+                items={classificationsItems}
+                onChange={taxonomyOnChange}
+                options={COMMENT_TAXONOMY_OPTIONS}
+                isEditable
+              />
+            ) : (
+              <NewTaxonomy
+                selected={selections}
+                items={classificationsItems}
+                onChange={taxonomyOnChange}
+                options={COMMENT_TAXONOMY_OPTIONS}
+                isEditable
+              />
+            )}
           </div>
           <CommentFormButtons region={region} linking={linking} onLinkTo={linkToHandler} />
         </div>

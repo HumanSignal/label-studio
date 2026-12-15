@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { useState } from "react";
 import { Checkbox } from "./checkbox";
 import { action } from "storybook/actions";
 
 const meta: Meta<typeof Checkbox> = {
   component: Checkbox,
-  title: "UI/Checkbox",
+  title: "Inputs/Checkbox",
   argTypes: {
     checked: { control: "boolean" },
     indeterminate: { control: "boolean" },
@@ -22,6 +23,14 @@ export const Default: Story = {
   },
 };
 
+/** The box stays level with the label when there is a description, however long it is. */
+export const WithDescription: Story = {
+  args: {
+    label: "Send me a weekly summary",
+    description: "One email every Monday with the projects that changed and the tasks waiting for review.",
+  },
+};
+
 export const Checked: Story = {
   args: {
     children: "Checked Checkbox",
@@ -36,10 +45,36 @@ export const Unchecked: Story = {
   },
 };
 
+/** A "select all" box is indeterminate while only some of its items are checked. */
 export const Indeterminate: Story = {
-  args: {
-    children: "Indeterminate Checkbox",
-    indeterminate: true,
+  render: function SelectAll() {
+    const items = ["Images", "Audio", "Text"];
+    const [selected, setSelected] = useState<string[]>(["Images"]);
+    const all = selected.length === items.length;
+    return (
+      <div className="flex flex-col gap-tight">
+        <Checkbox
+          checked={all}
+          indeterminate={selected.length > 0 && !all}
+          onChange={() => setSelected(all ? [] : items)}
+        >
+          Select all
+        </Checkbox>
+        <div className="flex flex-col gap-tight pl-base">
+          {items.map((item) => (
+            <Checkbox
+              key={item}
+              checked={selected.includes(item)}
+              onChange={(event) =>
+                setSelected(event.target.checked ? [...selected, item] : selected.filter((other) => other !== item))
+              }
+            >
+              {item}
+            </Checkbox>
+          ))}
+        </div>
+      </div>
+    );
   },
 };
 

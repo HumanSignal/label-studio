@@ -8,6 +8,9 @@ export const APIConfig = {
     /** users list */
     users: "/../users",
 
+    /** Project-scoped users for Data Manager filter options */
+    projectUsers: "/projects/:project/user-options",
+
     /** user info */
     user: "/../users/:pk",
 
@@ -55,6 +58,9 @@ export const APIConfig = {
     /** List of task history */
     taskHistory: "/../projects/:projectId/label-stream-history",
 
+    /** "M of N" of a Data Manager label stream, over the tasks its query covers */
+    labelStreamCounts: "/../projects/:projectId/label-stream-counts",
+
     /** Per-task annotations (annotations, predictions) */
     annotations: "/views/:tabID/annotations",
 
@@ -91,6 +97,12 @@ export const APIConfig = {
     /** Delete annotation */
     deleteAnnotation: {
       path: "/../annotations/:annotationID",
+      method: "delete",
+    },
+
+    /** Delete prediction */
+    deletePrediction: {
+      path: "/../predictions/:predictionID",
       method: "delete",
     },
 

@@ -10,7 +10,7 @@ import {
 } from "react";
 import { cn } from "../../utils/bem";
 import { clamp, isDefined } from "../../utils/helpers";
-import { useValueTracker } from "../Form/Utils";
+import { useValueTracker } from "../../hooks/useValueTracker";
 import { Select } from "@humansignal/ui";
 import "./Pagination.prefix.css";
 import { useUpdateEffect } from "../../utils/hooks";
@@ -62,7 +62,7 @@ const setStoredPageSize = (name: string, pageSize: number) => {
 export const Pagination: FC<PaginationProps> = forwardRef(
   (
     { allowInput = true, allowRewind = true, disabled = false, size = "medium", pageSizeOptions = [], ...props },
-    ref,
+    _ref,
   ) => {
     const [inputMode, setInputMode] = useState(false);
     const [currentPage, setCurrentPage] = useValueTracker(props.page);

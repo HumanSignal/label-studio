@@ -2,7 +2,7 @@ import { forwardRef, useCallback } from "react";
 import { cn } from "../../../utils/bem";
 import { isDefined } from "../../../utils/utils";
 import { clamp } from "../../../utils/helpers";
-import { useValueTracker } from "../Form/Utils";
+import { useValueTracker } from "../../../hooks/useValueTracker";
 import "./Range.prefix.css";
 
 const arrayReverse = (array, reverse = false) => {

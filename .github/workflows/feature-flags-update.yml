@@ -24,11 +24,9 @@ env:
 jobs:
   commit-feature-flags:
     name: "Commit Feature Flags"
-
-    runs-on: ubuntu-latest
+    if: github.repository_owner == 'HumanSignal'
+    runs-on: ubuntu-slim
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Add Workflow link to chat ops command comment
         if: github.event.client_payload.github.payload.comment.id && github.event.client_payload.github.payload.repository.full_name
         uses: peter-evans/create-or-update-comment@v5
@@ -47,7 +45,7 @@ jobs:
           git config --global user.email 'robot-ci-heartex@users.noreply.github.com'
 
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           token: ${{ secrets.GIT_PAT }}
           fetch-depth: 1

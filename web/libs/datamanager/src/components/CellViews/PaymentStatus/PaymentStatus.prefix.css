@@ -1,0 +1,12 @@
+.payment-status {
+  &__item {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    border-radius: 100%;
+
+    &:hover {
+      z-index: 10;
+    }
+  }
+}

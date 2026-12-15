@@ -1,0 +1,93 @@
+/* The form owns the rhythm: its fields stack with one gap, which sections and field groups inside it reuse. */
+.form {
+  --form-gap: var(--spacing-wide);
+
+  --column-gap: var(--form-gap);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--column-gap);
+
+  &[data-gap="tight"] {
+    --form-gap: var(--spacing-tight);
+  }
+
+  &[data-gap="base"] {
+    --form-gap: var(--spacing-base);
+  }
+
+  &[data-gap="wider"] {
+    --form-gap: var(--spacing-wider);
+  }
+}
+
+/* A column of fields inside a form (a section's body, a fieldset) at the form's gap. */
+.stack {
+  --column-gap: var(--form-gap, var(--spacing-wide));
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--column-gap);
+}
+
+/* Sections are spaced wider than fields: a column that holds sections separates its children by the widest gap. */
+.form:has(> .section),
+.stack:has(> .section) {
+  --column-gap: var(--spacing-widest);
+}
+
+/* A section only spaces its own parts; the column it sits in spaces it from its neighbours. */
+.section {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Its own column gap, so a dependent field inside it measures from this gap, not the form's. */
+.nested {
+  --column-gap: var(--spacing-base);
+
+  gap: var(--column-gap);
+}
+
+/* Settings that depend on the toggle above them: indented by the toggle and its gap, so they sit under its text,
+   and close under it whatever the gap of the column: they belong to the same setting. */
+.dependent {
+  margin-top: calc(var(--spacing-base) - var(--column-gap, var(--form-gap, var(--spacing-wide))));
+  display: flex;
+  flex-direction: column;
+  gap: var(--form-gap, var(--spacing-wide));
+  padding-left: calc(42px + var(--spacing-tight));
+}
+
+/* The help icon after a section title, as a field's. */
+.info {
+  display: inline-flex;
+  margin-left: var(--spacing-tighter);
+  vertical-align: middle;
+  color: var(--color-neutral-content-subtlest);
+  cursor: help;
+  /* Centred on the capitals, not the line box: the line box keeps room for descenders below the letters. */
+  position: relative;
+  top: -0.1em;
+}
+
+/* The summary icon sits on the first line of its sentence. */
+.summary-primary,
+.summary-warning {
+  display: inline-flex;
+  flex: none;
+  padding-top: 1px;
+  color: var(--color-primary-icon);
+}
+
+.summary-warning {
+  color: var(--color-warning-icon);
+}
+
+/* A control with no label of its own beside a labelled field: as tall as that field's control, so the two line up. */
+.controlCell {
+  display: flex;
+  align-items: center;
+  align-self: end;
+  min-height: var(--spacing-1000);
+}

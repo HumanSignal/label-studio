@@ -7,6 +7,9 @@ on:
         required: true
         type: string
 
+permissions:
+  contents: read
+
 env:
   NODE: "22"
   FRONTEND_MONOREPO_DIR: "web"
@@ -14,15 +17,14 @@ env:
 jobs:
   main:
     name: "biomejs"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.head_sha }}
+          persist-credentials: false
 
       - name: Setup frontend environment
         uses: ./.github/actions/setup-frontend-environment
@@ -33,4 +35,4 @@ jobs:
       - name: Run biome
         working-directory: ${{ env.FRONTEND_MONOREPO_DIR }}
         run: |
-          yarn biome check . --diagnostic-level=error
+          bun run biome check . --diagnostic-level=error

@@ -13,7 +13,7 @@ const ToastStory = (props: ToastProps) => {
 };
 
 const meta: Meta<typeof Toast> = {
-  title: "UI/Toast",
+  title: "Feedback/Toast",
   component: ToastStory,
   argTypes: {
     type: {
@@ -56,5 +56,27 @@ export const AlertError: Story = {
     type: ToastType.alertError,
     children: "This is an alertError toast.",
     duration: 3000,
+  },
+};
+
+/**
+ * A toast the user can dismiss. The close control is the design-system `Button`
+ * (ghost, small), so it keeps the same size as other close buttons however long the message is.
+ */
+export const Closeable: Story = {
+  args: {
+    type: ToastType.info,
+    closeable: true,
+    children: "OCR is unavailable for this image. Reload to try again.",
+    duration: 600000,
+  },
+};
+
+export const CloseableError: Story = {
+  args: {
+    type: ToastType.error,
+    closeable: true,
+    children: "Image failed to load. Check the storage settings and retry.",
+    duration: 600000,
   },
 };

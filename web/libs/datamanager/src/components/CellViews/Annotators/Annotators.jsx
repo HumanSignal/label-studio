@@ -1,97 +1,92 @@
 import { inject } from "mobx-react";
-import clsx from "clsx";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useSDK } from "../../../providers/SDKProvider";
 import { cn } from "../../../utils/bem";
 import { isDefined } from "../../../utils/utils";
 import { Space } from "../../Common/Space/Space";
-import { IconCheckAlt, IconCrossAlt } from "@humansignal/icons";
-import { Tooltip, Userpic } from "@humansignal/ui";
+import { CheckIcon, XIcon } from "@humansignal/icons";
+import { Avatar, AvatarStack } from "@humansignal/ui";
 import { Common } from "../../Filters/types";
+import { keepOverflowClickInCell } from "../avatarStackCell";
 import "./Annotators.prefix.css";
-import { isActive, FF_DM_FILTER_MEMBERS } from "@humansignal/core/lib/utils/feature-flags";
-import { VariantSelect } from "../../Filters/types/List";
 import { UserSelect } from "../../Common/UserSelect";
 
-const isFilterMembers = isActive(FF_DM_FILTER_MEMBERS);
+export const REVIEW_BADGES = {
+  accepted: { variant: "kale", icon: <CheckIcon weight="bold" />, label: "Accepted review" },
+  rejected: { variant: "persimmon", icon: <XIcon weight="bold" />, label: "Rejected review" },
+  fixed: { variant: "grape", icon: <CheckIcon weight="bold" />, label: "Fixed review" },
+};
+
+const COUNT_FIELDS = {
+  annotators: "annotators_count",
+  reviewers: "reviewers_count",
+  comment_authors: "comment_authors_count",
+};
+
+const USER_FIELDS = ["firstName", "lastName", "first_name", "last_name", "username", "email", "avatar", "initials"];
+
+/** A cell entry or an API entry as a person of the stack; `entry` keeps what the cell was given. */
+export const toStackUser = (entry) => {
+  const user = entry.user ?? entry;
+  const person = { id: user.id ?? entry.user_id, entry };
+  for (const field of USER_FIELDS) if (isDefined(user[field])) person[field] = user[field];
+  const name = user.fullName || [user.firstName, user.lastName].filter(Boolean).join(" ");
+  if (name) person.displayName = name;
+  return person;
+};
 
 export const Annotators = (cell) => {
   const { value, column, original: task } = cell;
   const sdk = useSDK();
-  const maxUsersToDisplay = window.APP_SETTINGS.data_manager?.max_users_to_display ?? 0;
-  const userList = maxUsersToDisplay > 0 ? Array.from(value).slice(0, maxUsersToDisplay) : value;
-  const userPickBadge = cn("userpic-badge");
-  const annotatorsCN = cn("annotators");
   const isEnterprise = window.APP_SETTINGS.billing?.enterprise;
+  const suppressStats = column.alias === "comment_authors";
 
-  // Memoize the count field calculation
-  const extraCount = useMemo(() => {
-    const getCountField = () => {
-      switch (column.alias) {
-        case "annotators":
-          return task?.annotators_count || 0;
-        case "reviewers":
-          return task?.reviewers_count || 0;
-        case "comment_authors":
-          return task?.comment_authors_count || 0;
-        default:
-          return 0;
-      }
-    };
+  const users = useMemo(() => Array.from(value ?? []).map(toStackUser), [value]);
+  const count = Math.max(task?.[COUNT_FIELDS[column.alias]] ?? 0, users.length);
 
-    return getCountField() - maxUsersToDisplay;
-  }, [column.alias, task?.annotators_count, task?.reviewers_count, task?.comment_authors_count]);
+  const getAvatarProps = useCallback(
+    ({ entry }) => {
+      const { annotated, reviewed, review } = entry;
+      const faded =
+        (isDefined(annotated) && annotated === false) || (isDefined(reviewed) && reviewed === false && isEnterprise);
+      return { faded, badge: review ? REVIEW_BADGES[review] : null };
+    },
+    [isEnterprise],
+  );
+
+  const onAvatarClick = useCallback(
+    ({ entry }, _index, event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      sdk.invoke("userCellClick", event, column.alias, task, entry.user ?? entry, suppressStats);
+    },
+    [sdk, column.alias, task, suppressStats],
+  );
+
+  // The host knows how to fetch everyone behind a partial list; without it the list shows what the cell has.
+  const canLoadAll = sdk.hasHandler?.("userCellLoadAll");
+  const loadUsers = useCallback(
+    () =>
+      new Promise((resolve, reject) => sdk.invoke("userCellLoadAll", column.alias, task, resolve, reject)).then(
+        (entries) => entries.map(toStackUser),
+      ),
+    [sdk, column.alias, task],
+  );
 
   return (
-    <div className={annotatorsCN.toClassName()}>
-      {userList.map((item, index) => {
-        const user = item.user ?? item;
-        const { annotated, reviewed, review } = item;
-
-        const userpicIsFaded =
-          (isDefined(annotated) && annotated === false) || (isDefined(reviewed) && reviewed === false && isEnterprise);
-        const suppressStats = column.alias === "comment_authors";
-
-        return (
-          <div
-            key={`user-${user.id}-${index}`}
-            className={annotatorsCN.elem("item").toClassName()}
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              sdk.invoke("userCellClick", e, column.alias, task, user, suppressStats);
-            }}
-          >
-            <Tooltip title={user.fullName || user.email}>
-              <Userpic
-                user={user}
-                faded={userpicIsFaded}
-                badge={{
-                  bottomRight: review && (
-                    <div
-                      className={clsx(userPickBadge.toClassName(), userPickBadge.mod({ [review]: true }).toClassName())}
-                    >
-                      {review === "rejected" ? <IconCrossAlt /> : <IconCheckAlt />}
-                    </div>
-                  ),
-                }}
-              />
-            </Tooltip>
-          </div>
-        );
-      })}
-      {extraCount > 0 && (
-        <div
-          className={annotatorsCN.elem("item").toClassName()}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            sdk.invoke("userCellCounterClick", e, column.alias, task, userList);
-          }}
-        >
-          <Userpic addCount={`+${extraCount}`} />
-        </div>
-      )}
+    <div className={cn("annotators").toClassName()} onClick={keepOverflowClickInCell}>
+      <AvatarStack
+        users={users}
+        count={count}
+        max="auto"
+        size="large"
+        overflow="list"
+        showUsernameTooltip
+        itemClassName={cn("annotators").elem("item").toClassName()}
+        getAvatarProps={getAvatarProps}
+        onAvatarClick={onAvatarClick}
+        loadUsers={canLoadAll ? loadUsers : undefined}
+      />
     </div>
   );
 };
@@ -105,7 +100,7 @@ const UsersInjector = inject(({ store }) => {
 Annotators.filterItems = (items) => {
   return items.filter((userId) => {
     const user = DM.usersMap.get(userId);
-    return !(user?.firstName === "Deleted" && user?.lastName === "User");
+    return !(user?.firstName === "Deleted" && user?.lastName?.startsWith("User"));
   });
 };
 
@@ -114,7 +109,7 @@ Annotators.FilterItem = UsersInjector(({ item }) => {
 
   return user ? (
     <Space size="small">
-      <Userpic user={user} size={16} key={`user-${item}`} />
+      <Avatar user={user} size="smaller" key={`user-${item}`} />
       {user.displayName}
     </Space>
   ) : null;
@@ -134,19 +129,31 @@ Annotators.searchFilter = (option, queryString) => {
   );
 };
 
-Annotators.filterable = true;
-Annotators.customOperators = [
+const USER_LIST_OPERATORS = [
   {
     key: "contains",
     label: "contains",
     valueType: "list",
-    input: (props) => (isFilterMembers ? <UserSelect {...props} /> : <VariantSelect {...props} />),
+    input: (props) => <UserSelect {...props} />,
   },
   {
     key: "not_contains",
     label: "not contains",
     valueType: "list",
-    input: (props) => (isFilterMembers ? <UserSelect {...props} /> : <VariantSelect {...props} />),
+    input: (props) => <UserSelect {...props} />,
   },
-  ...Common,
 ];
+
+Annotators.filterable = true;
+Annotators.customOperators = [...USER_LIST_OPERATORS, ...Common];
+
+/**
+ * Filter-only column for cancelled annotations by a specific annotator (FIT-2435).
+ * Same user-select UX as Annotators, but without "is empty" (unsupported / 500s).
+ */
+export const SkippedByAnnotator = (cell) => Annotators(cell);
+SkippedByAnnotator.filterItems = Annotators.filterItems;
+SkippedByAnnotator.FilterItem = Annotators.FilterItem;
+SkippedByAnnotator.searchFilter = Annotators.searchFilter;
+SkippedByAnnotator.filterable = true;
+SkippedByAnnotator.customOperators = [...USER_LIST_OPERATORS];

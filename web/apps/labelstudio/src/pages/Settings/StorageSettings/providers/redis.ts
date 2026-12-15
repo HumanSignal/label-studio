@@ -47,7 +47,7 @@ export const redisProvider: ProviderConfig = {
       target: "export",
     },
   ],
-  layout: [{ fields: ["host", "port", "db", "password"] }, { fields: ["prefix"] }],
+  layout: [{ fields: ["host", "port", "db", "password"], spans: [4, 2, 3, 3] }, { fields: ["prefix"] }],
 };
 
 export default redisProvider;

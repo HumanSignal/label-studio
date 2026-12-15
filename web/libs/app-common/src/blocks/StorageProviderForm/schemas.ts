@@ -1,21 +1,14 @@
 import { z } from "zod";
-import type { FieldDefinition } from "./types/common";
-import { getProviderConfig } from "./providers";
+import type { FieldDefinition, ProviderConfig } from "./types/common";
 import { assembleSchema } from "./types/provider";
+import { type StorageTarget, type StorageValues, valueFields, withoutEmptySecrets } from "./values";
 
-// Step validation schemas
-export const step1Schema = z.object({
-  provider: z.string().min(1, "Please select a storage provider"),
-});
+export type StepKind = "provider" | "connection" | "preview" | "review";
 
-// Helper function to get provider-specific schema
-export const getProviderSchema = (provider: string, isEditMode = false, target?: "import" | "export") => {
-  const providerConfig = getProviderConfig(provider);
-  if (!providerConfig) {
-    return z.object({}); // Empty schema for unknown providers
-  }
+/** The schema of one provider's connection: its own fields plus the ones every storage has. */
+export const getProviderSchema = (config: ProviderConfig | undefined, isEditMode = false, target?: StorageTarget) => {
+  if (!config) return z.object({});
 
-  // Combine provider-specific fields with common fields like title
   const commonFields: FieldDefinition[] = [
     {
       name: "title",
@@ -26,7 +19,6 @@ export const getProviderSchema = (provider: string, isEditMode = false, target?:
     },
   ];
 
-  // Add export-specific common fields
   const exportFields: FieldDefinition[] =
     target === "export"
       ? [
@@ -34,36 +26,48 @@ export const getProviderSchema = (provider: string, isEditMode = false, target?:
             name: "can_delete_objects",
             type: "toggle",
             label: "Can delete objects from storage",
-            description: "If unchecked, annotations will not be deleted from storage",
             schema: z.boolean().default(false),
           },
         ]
       : [];
 
-  // Filter out message fields and combine with common fields
-  const providerFields = providerConfig.fields.filter(
-    (field): field is FieldDefinition => "type" in field && field.type !== "message",
-  );
+  const providerFields = valueFields(config).filter((field) => !target || !field.target || field.target === target);
 
-  // Filter fields based on target if specified
-  const filteredProviderFields = target
-    ? providerFields.filter((field) => !field.target || field.target === target)
-    : providerFields;
-
-  const allFields = [...commonFields, ...exportFields, ...filteredProviderFields];
-  return assembleSchema(allFields, isEditMode);
+  return assembleSchema([...commonFields, ...exportFields, ...providerFields], isEditMode);
 };
 
-// Helper function to format validation errors in human-friendly format
-export const formatValidationErrors = (zodError: z.ZodError): Record<string, string> => {
-  const errors: Record<string, string> = {};
+type WizardSchemaOptions = {
+  providers: Record<string, ProviderConfig>;
+  isEditMode: boolean;
+  target: StorageTarget;
+  /** The step on screen when the form is validated. */
+  step: () => StepKind;
+};
 
-  zodError.issues.forEach((issue) => {
-    const fieldName = issue.path.join(".");
-    if (fieldName) {
-      errors[fieldName] = issue.message;
+/**
+ * The wizard's schema. It reads the provider from the values it validates, so one form serves every provider:
+ * choosing a provider only needs one chosen, every later step needs the provider's connection to be valid.
+ * The values pass through as they are, so the request sends what the form holds.
+ */
+export const wizardSchema = ({ providers, isEditMode, target, step }: WizardSchemaOptions) =>
+  z.looseObject({}).superRefine((data, ctx) => {
+    const values = data as StorageValues;
+    if (!values.provider) {
+      ctx.addIssue({ code: "custom", path: ["provider"], message: "Please select a storage provider" });
+      return;
+    }
+    if (step() === "provider") return;
+
+    const config = providers[values.provider];
+    const checked = isEditMode ? withoutEmptySecrets(values, config) : values;
+    const result = getProviderSchema(config, isEditMode, target).safeParse(checked);
+    if (result.success) return;
+
+    const seen = new Set<string>();
+    for (const issue of result.error.issues) {
+      const path = issue.path.join(".");
+      if (seen.has(path)) continue;
+      seen.add(path);
+      ctx.addIssue({ code: "custom", path: issue.path as (string | number)[], message: issue.message });
     }
   });
-
-  return errors;
-};

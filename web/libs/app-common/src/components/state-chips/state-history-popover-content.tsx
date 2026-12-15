@@ -2,8 +2,8 @@
  * StateHistoryPopoverContent - Popover content for displaying state history as a timeline
  */
 
-import { Button, Typography } from "@humansignal/ui";
-import { IconSync, IconError, IconHistoryRewind, IconCross } from "@humansignal/icons";
+import { Button, Spinner, Typography } from "@humansignal/ui";
+import { IconError, IconHistoryRewind, IconCross } from "@humansignal/icons";
 import { useStateHistory, type StateHistoryItem } from "../../hooks/useStateHistory";
 import { StateHistoryTimeline } from "./StateHistoryTimeline";
 
@@ -29,9 +29,9 @@ export function StateHistoryPopoverContent({ entityType, entityId, isOpen, onClo
       onClick={(e) => e.stopPropagation()}
     >
       {/* Header */}
-      <div className="px-4 py-3 border-b border-neutral-border">
+      <div className="px-base py-base border-b border-neutral-border">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-tight">
             <IconHistoryRewind className="w-4 h-4" />
             <Typography variant="body" size="small" className="font-medium text-neutral-foreground">
               State History
@@ -44,7 +44,7 @@ export function StateHistoryPopoverContent({ entityType, entityId, isOpen, onClo
                 onClose();
               }}
               leading={<IconCross />}
-              look="string"
+              look="ghost"
               size="small"
               aria-label="Close"
             />
@@ -53,18 +53,15 @@ export function StateHistoryPopoverContent({ entityType, entityId, isOpen, onClo
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto p-4">
+      <div className="flex-1 overflow-y-auto p-base">
         {isLoading && (
-          <div className="flex flex-col items-center justify-center py-8 gap-3">
-            <IconSync className="w-8 h-8 text-primary-icon animate-spin" />
-            <Typography variant="body" size="small" className="text-neutral-content-subtle">
-              Loading...
-            </Typography>
+          <div className="py-wider">
+            <Spinner fill />
           </div>
         )}
 
         {isError && (
-          <div className="flex flex-col items-center justify-center py-8 gap-3">
+          <div className="flex flex-col items-center justify-center py-wider gap-base">
             <IconError className="w-8 h-8 text-negative-icon" />
             <Typography variant="body" size="small" className="text-neutral-foreground">
               Failed to load history
@@ -88,7 +85,7 @@ export function StateHistoryPopoverContent({ entityType, entityId, isOpen, onClo
         )}
 
         {!isLoading && !isError && history.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-8 gap-3">
+          <div className="flex flex-col items-center justify-center py-wider gap-base">
             <IconHistoryRewind className="w-8 h-8 text-neutral-content-subtler" />
             <Typography variant="body" size="small" className="text-neutral-content-subtle">
               No history available

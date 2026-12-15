@@ -27,7 +27,7 @@ class TokenAuthenticationPhaseout(TokenAuthentication):
         JWT_ACCESS_TOKEN_ENABLED = flag_set('fflag__feature_develop__prompts__dia_1829_jwt_token_auth')
         if JWT_ACCESS_TOKEN_ENABLED and (auth_result is not None):
             user, _ = auth_result
-            org = user.active_organization
+            org = self._get_organization(user)
             org_id = org.id if org else None
 
             # raise 401 if legacy API token auth disabled (i.e. this token is no longer valid)
@@ -41,6 +41,10 @@ class TokenAuthenticationPhaseout(TokenAuthentication):
                 extra={'user_id': user.id, 'organization_id': org_id, 'endpoint': request.path},
             )
         return auth_result
+
+    def _get_organization(self, user):
+        """Organization whose legacy token setting decides whether the token is accepted."""
+        return user.active_organization
 
 
 class JWTAuthScheme(OpenApiAuthenticationExtension):
