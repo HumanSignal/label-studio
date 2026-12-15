@@ -80,6 +80,9 @@ def _override_exceptions(exc):
     return exc
 
 
+UNHANDLED_ERROR_DETAIL = 'Internal server error. Share the error ID with your administrator or support team.'
+
+
 def custom_exception_handler(exc, context):
     """Make custom exception treatment in RestFramework
 
@@ -151,12 +154,19 @@ def custom_exception_handler(exc, context):
 
         exc_tb = tb.format_exc()
         logger.debug(exc_tb)
-        response_data['detail'] = str(exc)
+        # The exception text can name internal resources (cloud SDK errors name the calling identity and the
+        # resource), so clients get it only in debug setups. Otherwise the error id finds it in logs and Sentry.
+        if settings.DEBUG or settings.DEBUG_MODAL_EXCEPTIONS:
+            response_data['detail'] = str(exc)
+        else:
+            response_data['detail'] = UNHANDLED_ERROR_DETAIL
         if not settings.DEBUG_MODAL_EXCEPTIONS:
             exc_tb = None
         response_data['exc_info'] = exc_tb
         # Thrown by sdk when label config is invalid
         if isinstance(exc, LabelStudioXMLSyntaxErrorSentryIgnored):
+            # The label config error is for the user who wrote the config
+            response_data['detail'] = str(exc)
             response_data['status_code'] = status.HTTP_400_BAD_REQUEST
             response = Response(status=status.HTTP_400_BAD_REQUEST, data=response_data)
         elif isinstance(exc, TooManyFilesSent):
