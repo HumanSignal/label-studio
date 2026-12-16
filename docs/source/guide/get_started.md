@@ -26,7 +26,7 @@ Label Studio is an open source data labeling tool that supports multiple project
 
 <div class="opensource-only">
 
-Label Studio is also available an [Enterprise cloud service](https://humansignal.com/platform/) with enhanced security (SSO, RBAC, SOC2), team management features, data discovery, analytics and reporting, and support SLAs. A [free trial is available](https://humansignal.com/free-trial) to get started quickly and explore the enterprise cloud product.
+Label Studio is also available as an [Enterprise cloud service](https://humansignal.com/platform/) with enhanced security (SSO, RBAC, SOC2), team management features, data discovery, analytics and reporting, and support SLAs. You can [request a Starter Cloud trial](https://humansignal.com/pricing/) on the HumanSignal pricing page.
 
 </div>
 
