@@ -125,9 +125,7 @@
         "AvatarStack max is a number, or auto to draw the avatars the container width holds; never measure the width yourself",
         "AvatarStack with a partial users list and a count: pass loadUsers so the list behind +N can show everyone"
       ],
-      "replaces": [
-        "services/lse/web/apps/labelstudio/src/pages/Organization/Models/@components/RunHistory/RunHistory.tsx"
-      ],
+      "replaces": [],
       "dir": "lib/avatar"
     },
     "Badge": {

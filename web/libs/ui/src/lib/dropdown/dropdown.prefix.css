@@ -2,21 +2,21 @@
 /* These use implicit anchor references via position-anchor set in JS */
 @position-try --dropdown-bottom-left {
   bottom: auto;
-  top: anchor(bottom);
+  top: calc(anchor(bottom) + var(--dropdown-gap));
   left: anchor(left);
   right: auto;
 }
 
 @position-try --dropdown-bottom-right {
   bottom: auto;
-  top: anchor(bottom);
+  top: calc(anchor(bottom) + var(--dropdown-gap));
   right: anchor(right);
   left: auto;
 }
 
 @position-try --dropdown-bottom-center {
   bottom: auto;
-  top: anchor(bottom);
+  top: calc(anchor(bottom) + var(--dropdown-gap));
   left: anchor(center);
   right: auto;
   translate: -50% 0;
@@ -24,21 +24,21 @@
 
 @position-try --dropdown-top-left {
   top: auto;
-  bottom: anchor(top);
+  bottom: calc(anchor(top) + var(--dropdown-gap));
   left: anchor(left);
   right: auto;
 }
 
 @position-try --dropdown-top-right {
   top: auto;
-  bottom: anchor(top);
+  bottom: calc(anchor(top) + var(--dropdown-gap));
   right: anchor(right);
   left: auto;
 }
 
 @position-try --dropdown-top-center {
   top: auto;
-  bottom: anchor(top);
+  bottom: calc(anchor(top) + var(--dropdown-gap));
   left: anchor(center);
   right: auto;
   translate: -50% 0;
@@ -48,6 +48,7 @@
   --menu-animation-duration: 0.15s;
   --menu-animation-curve: cubic-bezier(0.21, 1.04, 0.68, 1);
   --menu-animation-start: -10px;
+  --dropdown-gap: 4px;
 
   /* Default positioning for fallback (no anchor support) */
   position: absolute;
@@ -76,7 +77,7 @@
 
     /* position-anchor is set dynamically via JavaScript for each dropdown instance */
     /* Default position - anchor() uses the position-anchor value when no name specified */
-    top: anchor(bottom);
+    top: calc(anchor(bottom) + var(--dropdown-gap));
     left: anchor(left);
     bottom: auto;
     right: auto;
