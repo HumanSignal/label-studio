@@ -15,7 +15,7 @@ from core.utils.common import collect_versions
 from core.utils.io import find_file
 from django.conf import settings
 from django.contrib.auth import logout
-from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect, render, reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
@@ -26,6 +26,10 @@ logger = logging.getLogger(__name__)
 
 
 _PARAGRAPH_SAMPLE = None
+
+# Upper bound on the value columns the time-series sample generates. Each column is a fixed number of
+# random values, so this bounds the work of one request; real previews use far fewer channels.
+MAX_TIME_SERIES_SAMPLE_COLUMNS = 1000
 
 
 def main(request):
@@ -95,6 +99,13 @@ def editor_files(request):
     return HttpResponse(json.dumps(response), status=200)
 
 
+def _bad_time_series_columns():
+    return HttpResponseBadRequest(
+        f'Value columns must be names or column numbers, at most {MAX_TIME_SERIES_SAMPLE_COLUMNS} of them',
+        content_type='text/plain',
+    )
+
+
 def samples_time_series(request):
     """Generate time series example for preview"""
     time_column = request.GET.get('time', '')
@@ -108,6 +119,9 @@ def samples_time_series(request):
     if separator in aliases:
         separator = aliases[separator]
 
+    if len(value_columns) > MAX_TIME_SERIES_SAMPLE_COLUMNS:
+        return _bad_time_series_columns()
+
     # check headless or not
     header = True
     if all(n.isdigit() for n in [time_column] + value_columns):
@@ -115,7 +129,12 @@ def samples_time_series(request):
 
     # generate all columns for headless csv
     if not header:
-        max_column_n = max([int(v) for v in value_columns] + [0])
+        try:
+            max_column_n = max([int(v) for v in value_columns] + [0])
+        except ValueError:
+            return _bad_time_series_columns()
+        if max_column_n > MAX_TIME_SERIES_SAMPLE_COLUMNS:
+            return _bad_time_series_columns()
         value_columns = range(1, max_column_n + 1)
 
     ts = generate_time_series_json(time_column, value_columns, time_format)
