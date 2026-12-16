@@ -1,3 +1,4 @@
+import { DataManagerGridSkeleton, DataManagerInlineProgressBar } from "@humansignal/app-common";
 import { QuestionIcon, SlidersHorizontalIcon } from "@humansignal/icons";
 import { Tooltip, Badge, EnterpriseBadge } from "@humansignal/ui";
 import { inject, observer } from "mobx-react";
@@ -6,7 +7,11 @@ import { useCallback, useMemo } from "react";
 import { useShortcut } from "../../../sdk/hotkeys";
 import { cn } from "../../../utils/bem";
 import { FF_DEV_2536, isFF } from "../../../utils/feature-flags";
-import { isActive, FF_UTC_428_CONSENSUS_CONTROL_TAG_AGREEMENT } from "@humansignal/core/lib/utils/feature-flags";
+import {
+  isActive,
+  FF_DM_FAST_LOAD,
+  FF_UTC_428_CONSENSUS_CONTROL_TAG_AGREEMENT,
+} from "@humansignal/core/lib/utils/feature-flags";
 import * as CellViews from "../../CellViews";
 import { Icon } from "../../Common/Icon/Icon";
 import { Spinner } from "../../Common/Spinner";
@@ -43,6 +48,7 @@ const injector = inject(({ store }) => {
     isLabeling: store.isLabeling ?? false,
     data: dataStore?.list ?? [],
     total: dataStore?.total ?? 0,
+    page: dataStore?.page ?? 0,
     isLoading: dataStore?.loading ?? true,
     isSavingView: currentView?.locked ?? false,
     isTabLocked: currentView?.isLockedByManager ?? false,
@@ -71,6 +77,7 @@ function DataViewInner({
   dataStore,
   viewType,
   total,
+  page,
   isLoading,
   isLabeling,
   hiddenColumns = [],
@@ -210,8 +217,19 @@ function DataViewInner({
     [view],
   );
 
+  const fastLoadEnabled = isActive(FF_DM_FAST_LOAD);
+  const isInitialSkeleton = fastLoadEnabled && isLoading && data.length === 0 && !isLabeling;
+  const isAppendingPage = fastLoadEnabled && isLoading && data.length > 0 && page > 1;
+  const isRefreshingInPlace = fastLoadEnabled && isLoading && data.length > 0 && page <= 1;
+
   const renderContent = useCallback(
     (content) => {
+      if (isInitialSkeleton) {
+        if (viewType === "grid") {
+          return <DataManagerGridSkeleton columnCount={view?.gridWidth ?? 4} />;
+        }
+        return content;
+      }
       if (isLoading && total === 0 && !isLabeling) {
         return (
           <div className={cn("fill-container").toClassName()}>
@@ -263,7 +281,7 @@ function DataViewInner({
 
       return content;
     },
-    [hasData, isLabeling, isLoading, total, role, project, hasFilters, canLabel],
+    [hasData, isLabeling, isLoading, isInitialSkeleton, viewType, view, total, role, project, hasFilters, canLabel],
   );
 
   const decorationContent = (col) => {
@@ -365,6 +383,8 @@ function DataViewInner({
         onViewAnalytics={onViewAnalytics}
         onViewReviewerAnalytics={onViewReviewerAnalytics}
         RowContextMenuComponent={RowContextMenuComponent}
+        isInitialSkeleton={isInitialSkeleton}
+        isLoadingMore={isAppendingPage}
       />
     ) : (
       <GridView
@@ -415,6 +435,7 @@ function DataViewInner({
       className={cn("data-view-dm").mix("dm-content").toClassName()}
       style={{ pointerEvents: isSavingView ? "none" : "auto" }}
     >
+      <DataManagerInlineProgressBar active={isRefreshingInPlace} />
       {renderContent(content)}
     </div>
   );

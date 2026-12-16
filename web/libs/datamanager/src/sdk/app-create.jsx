@@ -1,4 +1,6 @@
 import ReactDOM from "react-dom";
+import { DataManagerShellSkeleton } from "@humansignal/app-common";
+import { FF_DM_FAST_LOAD, isActive } from "@humansignal/core/lib/utils/feature-flags";
 import { App } from "../components/App/App";
 import { AppStore } from "../stores/AppStore";
 import * as DataStores from "../stores/DataStores";
@@ -35,6 +37,12 @@ const createDynamicModels = (columns) => {
  */
 export const createApp = async (rootNode, datamanager) => {
   const isLabelStream = datamanager.mode === "labelstream";
+
+  // Paint the progressive shell immediately inside rootNode while /api/dm/columns is still
+  // settling so neither LSO nor LSE flashes an empty white container between mount and render.
+  if (isActive(FF_DM_FAST_LOAD) && !isLabelStream && rootNode && typeof rootNode.nodeType === "number") {
+    ReactDOM.render(<DataManagerShellSkeleton />, rootNode);
+  }
 
   const preloadedColumns = datamanager.explorerPreload?.columns ?? null;
   if (datamanager.explorerPreload) datamanager.explorerPreload.columns = null;

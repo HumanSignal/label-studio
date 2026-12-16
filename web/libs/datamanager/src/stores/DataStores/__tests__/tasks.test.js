@@ -125,6 +125,81 @@ describe("tasks DataStore", () => {
     expect(task.reviewers_count).toBe(1);
   });
 
+  it("preserves DM annotation and prediction summary columns when quick view returns stub empty strings under FF_DM_FAST_LOAD", () => {
+    const isActiveSpy = spyOn(coreFf, "isActive").mockImplementation((flag) => flag === coreFf.FF_DM_FAST_LOAD);
+    try {
+      const SummaryTasksStore = tasksMod.create([
+        { id: "annotations_results", alias: "annotations_results", type: "String" },
+        { id: "annotations_ids", alias: "annotations_ids", type: "String" },
+        { id: "predictions_results", alias: "predictions_results", type: "String" },
+        { id: "predictions_model_versions", alias: "predictions_model_versions", type: "String" },
+        { id: "total_annotations", alias: "total_annotations", type: "Number" },
+        { id: "total_predictions", alias: "total_predictions", type: "Number" },
+      ]);
+      const rootModel = types
+        .model("RootSummary", {
+          taskStore: types.optional(SummaryTasksStore, {}),
+          annotationStore: types.optional(types.model({ selected: types.frozen() }), {}),
+          SDK: types.frozen({ mode: "explorer", invoke: jest.fn() }),
+        })
+        .actions(() => ({
+          apiCall: jest.fn(),
+          invokeAction: jest.fn(),
+        }));
+
+      const root = rootModel.create({ taskStore: { list: [] } });
+
+      root.taskStore.applyTaskSnapshot({
+        id: 20,
+        data: { text: "DM row" },
+        total_annotations: 1,
+        total_predictions: 1,
+        annotations_results: "[{type:choices, value:{choices:[Positive]}}]",
+        annotations_ids: "42",
+        predictions_results: "[{type:choices, value:{choices:[Positive]}}]",
+        predictions_model_versions: "ner-v3.5",
+        annotations: [],
+      });
+
+      // Quick View stub response omits DM aggregates and sends "" for summary fields
+      const taskAfterOpen = root.taskStore.applyTaskSnapshot({
+        id: 20,
+        data: { text: "DM row" },
+        total_annotations: 1,
+        total_predictions: 1,
+        annotations_results: "",
+        annotations_ids: "",
+        predictions_results: "",
+        predictions_model_versions: "",
+        annotations: [{ id: 42, is_stub: true }],
+      });
+
+      expect(taskAfterOpen.annotations_results).toBe("[{type:choices, value:{choices:[Positive]}}]");
+      expect(taskAfterOpen.annotations_ids).toBe("42");
+      expect(taskAfterOpen.predictions_results).toBe("[{type:choices, value:{choices:[Positive]}}]");
+      expect(taskAfterOpen.predictions_model_versions).toBe("ner-v3.5");
+
+      // Deleting the last annotation (total_annotations === 0) clears annotation summaries
+      const taskAfterDelete = root.taskStore.applyTaskSnapshot({
+        id: 20,
+        data: { text: "DM row" },
+        total_annotations: 0,
+        total_predictions: 1,
+        annotations_results: "",
+        annotations_ids: "",
+        predictions_results: "",
+        predictions_model_versions: "",
+        annotations: [],
+      });
+
+      expect(taskAfterDelete.annotations_results).toBe("");
+      expect(taskAfterDelete.annotations_ids).toBe("");
+      expect(taskAfterDelete.predictions_results).toBe("[{type:choices, value:{choices:[Positive]}}]");
+    } finally {
+      isActiveSpy.mockReturnValue(false);
+    }
+  });
+
   it("loadTask gracefully exits and doesn't crash when node is destroyed", async () => {
     // A mock root API that we can control resolution
     let resolveApiCall;

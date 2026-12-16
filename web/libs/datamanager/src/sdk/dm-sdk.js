@@ -241,6 +241,7 @@ export class DataManager {
 
     this.type = config.type ?? "dm";
     this.explorerPreload = config.explorerPreload ?? null;
+    this.projectPreloaded = Boolean(config.projectPreloaded);
 
     this.initApp();
   }

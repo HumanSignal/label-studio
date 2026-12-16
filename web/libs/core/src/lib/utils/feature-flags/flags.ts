@@ -341,3 +341,9 @@ export const FF_REVIEW_CHILD_FILTERS = "fflag_feat_utc_1368_review_child_filters
  * `--with-scheduler` (so `rq:scheduler-lock:workflows` is active for fair-share multiplexer backoff).
  */
 export const FF_WORKFLOWS = "fflag_feat_all_fit_workflows_automation";
+
+/**
+ * Progressive Data Manager shell, skeleton loading states, and parallelized fast-load boot path
+ * across LSO and LSE.
+ */
+export const FF_DM_FAST_LOAD = "fflag_feat_all_dm_fast_load";

@@ -468,20 +468,44 @@ def _set_prefilter_task_ids_for_agreement(request, queryset, prepare_params, pro
     request._dm_prefilter_task_ids = tuple(narrowed_queryset.values_list('id', flat=True))
 
 
+def _get_project_for_request(project_id, request=None):
+    """Reuse the Project already loaded on ``request._dm_project`` when fast-load is enabled."""
+    from data_manager.functions import is_dm_fast_load_enabled
+
+    if request is not None and is_dm_fast_load_enabled(request):
+        cached = getattr(request, '_dm_project', None)
+        if cached is not None and cached.id == project_id:
+            return cached
+    from projects.models import Project
+
+    return Project.objects.get(pk=project_id)
+
+
 def _get_all_project_columns(project_id, user, request=None):
     """GET_ALL_COLUMNS for one project, computed at most once per request.
 
     GET_ALL_COLUMNS can be expensive (LSE parses the label config and checks Dimension caches),
     and a task list request needs it for both field evaluation and visible data keys.
+    Only column ids and parent relationships are read here, so when ``fflag_feat_all_dm_fast_load``
+    is active, implementations that support ``include_filter_schemas=False`` skip filter-only
+    schema queries and XML parsing.
     """
+    from data_manager.functions import is_dm_fast_load_enabled
+
     cache = getattr(request, '_dm_all_columns', None) if request is not None else None
     if cache is not None and project_id in cache:
         return cache[project_id]
 
-    from projects.models import Project
-
+    project = _get_project_for_request(project_id, request)
     GET_ALL_COLUMNS = load_func(settings.DATA_MANAGER_GET_ALL_COLUMNS)
-    all_columns = GET_ALL_COLUMNS(Project.objects.get(id=project_id), user)
+    if (
+        request is not None
+        and is_dm_fast_load_enabled(request)
+        and getattr(GET_ALL_COLUMNS, '_supports_lightweight_columns', False)
+    ):
+        all_columns = GET_ALL_COLUMNS(project, user, include_filter_schemas=False)
+    else:
+        all_columns = GET_ALL_COLUMNS(project, user)
     if request is not None:
         if cache is None:
             cache = request._dm_all_columns = {}
@@ -1264,7 +1288,6 @@ class TaskQuerySet(FSMStateQuerySetMixin, models.QuerySet):
         configuration (label config, custom fields, etc.). This is backwards compatible
         with single-project queries.
         """
-        from projects.models import Project
 
         queryset = self
 
@@ -1273,14 +1296,14 @@ class TaskQuerySet(FSMStateQuerySetMixin, models.QuerySet):
 
         # Get the project for filter/ordering configuration
         # For multi-project queries, use the first project's configuration
+        request = prepare_params.request
         if prepare_params.is_multi_project:
-            project = Project.objects.get(pk=prepare_params.projects[0])
+            project = _get_project_for_request(prepare_params.projects[0], request)
         else:
             # Backwards compatible: prepare_params.project is an int
-            project = Project.objects.get(pk=prepare_params.project)
+            project = _get_project_for_request(prepare_params.project, request)
             queryset.project = project
 
-        request = prepare_params.request
         queryset = apply_filters(queryset, prepare_params.filters, project, request, exists_result_filters=True)
         queryset = apply_ordering(queryset, prepare_params.ordering, project, request, view_data=prepare_params.data)
 
@@ -1459,13 +1482,18 @@ def annotate_annotators(queryset):
 
 
 def annotate_predictions_score(queryset):
-    first_task = queryset.first()
-    if not first_task:
-        # No rows, so no model version to pick; still annotate so filters and ordering on
-        # predictions_score resolve on an empty project (FIT-3897).
-        return queryset.annotate(predictions_score=Avg('predictions__score'))
+    from data_manager.functions import is_dm_fast_load_enabled
 
-    project = first_task.project
+    project = (
+        getattr(queryset, 'project', None) if is_dm_fast_load_enabled(getattr(queryset, 'request', None)) else None
+    )
+    if project is None:
+        first_task = queryset.first()
+        if not first_task:
+            # No rows, so no model version to pick; still annotate so filters and ordering on
+            # predictions_score resolve on an empty project (FIT-3897).
+            return queryset.annotate(predictions_score=Avg('predictions__score'))
+        project = first_task.project
     model_version = project.model_version
     if model_version is not None:
         backend_exists_for_model_version = project.ml_backends.filter(model_version=model_version).exists()
@@ -1593,12 +1621,33 @@ class PreparedTaskManager(models.Manager):
     ):
         annotations_map = get_annotations_map()
         project = getattr(queryset, 'project', None)
+        from data_manager.functions import is_dm_fast_load_enabled
+
+        fast_load = is_dm_fast_load_enabled(request)
+        view_data = getattr(queryset, 'view_data', None)
+        if fields_for_evaluation is None:
+            fields_for_evaluation = []
+
+        if excluded_fields_for_evaluation is None:
+            excluded_fields_for_evaluation = []
+
+        # When fast-load is enabled, only invoke dynamic annotation hooks when all_fields=True
+        # or a requested field is outside the static map (e.g. dimension_agreement_<id>).
+        # Avoids Dimension queries on filter/ordering passes that only touch core columns.
+        needs_dynamic_annotations = (
+            not fast_load
+            or bool(all_fields)
+            or any(
+                field not in annotations_map and field not in excluded_fields_for_evaluation
+                for field in fields_for_evaluation
+            )
+        )
         # If configured, inject dynamic annotation fields without mutating the global map.
         # Do not pre-gate this with the Agreement V2 feature flag here: LSE uses this hook
         # for project-level Agreement V2 targeting, so the hook itself must decide whether
         # to return dynamic agreement fields for the current project.
         inject_path = getattr(settings, 'GET_DYNAMIC_DM_ANNOTATIONS', None)
-        if inject_path:
+        if inject_path and needs_dynamic_annotations:
             overlay_func = load_func(inject_path)
             # Expect a dict of {field_name: function that annotates the queryset}
             if project is None:
@@ -1621,18 +1670,16 @@ class PreparedTaskManager(models.Manager):
                         # Ensure they're in the list (they already are, but this makes it explicit)
                         fields_for_evaluation = list(set(fields_for_evaluation) | set(overlay_keys_in_request))
 
-        if fields_for_evaluation is None:
-            fields_for_evaluation = []
-
-        if excluded_fields_for_evaluation is None:
-            excluded_fields_for_evaluation = []
-
         if request is not None:
             # Expose the exact annotation fields requested in this pass so downstream
             # annotators can choose cheaper implementations when safe.
             request._dm_annotation_fields = tuple(fields_for_evaluation)
 
-        if project is None:
+        has_fields_to_annotate = not fast_load or any(
+            (field in fields_for_evaluation or all_fields) and field not in excluded_fields_for_evaluation
+            for field in annotations_map.keys()
+        )
+        if project is None and has_fields_to_annotate:
             first_task = queryset.first()
             project = None if first_task is None else first_task.project
             if project is not None:
@@ -1644,11 +1691,15 @@ class PreparedTaskManager(models.Manager):
             if (field in fields_for_evaluation or all_fields) and field not in excluded_fields_for_evaluation:
                 queryset.project = project
                 queryset.request = request
+                if fast_load and view_data is not None:
+                    queryset.view_data = view_data
                 function = annotations_map[field]
                 queryset = function(queryset)
 
         # Annotate functions return clones without the attribute; list prefetches read it
         queryset.project = project
+        if fast_load and view_data is not None:
+            queryset.view_data = view_data
         return queryset
 
     def get_queryset(
@@ -1684,19 +1735,17 @@ class PreparedTaskManager(models.Manager):
         )
 
     def only_filtered(self, prepare_params=None):
-        from projects.models import Project
-
         request = prepare_params.request
         if request is not None and hasattr(request, '_dm_prefilter_task_ids'):
             delattr(request, '_dm_prefilter_task_ids')
         # Support both single and multiple projects
         if prepare_params.is_multi_project:
             queryset = TaskQuerySet(self.model).filter(project__in=prepare_params.projects)
-            project = Project.objects.get(pk=prepare_params.projects[0])
+            project = _get_project_for_request(prepare_params.projects[0], request)
             queryset.project = project
         else:
             queryset = TaskQuerySet(self.model).filter(project=prepare_params.project)
-            project = Project.objects.get(pk=prepare_params.project)
+            project = _get_project_for_request(prepare_params.project, request)
             # Attach project before annotate_queryset so it does not call queryset.first().
             queryset.project = project
             _set_prefilter_task_ids_for_agreement(request, queryset, prepare_params, project)

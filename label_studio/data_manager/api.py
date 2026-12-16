@@ -8,9 +8,14 @@ from core.utils.common import int_from_request, load_func
 from core.utils.params import bool_from_request, cast_bool_from_str
 from data_manager.actions import get_action_form, get_all_actions, perform_action
 from data_manager.actions.data_columns import add_or_modify_columns_enabled, set_task_data_column_values
-from data_manager.functions import accessible_projects, evaluate_predictions, get_prepare_params
+from data_manager.functions import (
+    accessible_projects,
+    evaluate_predictions,
+    get_prepare_params,
+    is_dm_fast_load_enabled,
+)
 from data_manager.managers import get_fields_for_evaluation, get_visible_data_column_keys
-from data_manager.models import View
+from data_manager.models import Filter, View
 from data_manager.serializers import (
     DataManagerTaskSerializer,
     PrepareParamsRequestSerializer,
@@ -299,6 +304,18 @@ class ViewAPI(viewsets.ModelViewSet):
 
     def get_queryset(self):
         accessible_ids = accessible_projects(self.request.user).values('id')
+        if is_dm_fast_load_enabled(self.request):
+            root_filters = Prefetch(
+                'filter_group__filters',
+                queryset=Filter.objects.filter(parent__isnull=True).prefetch_related('children').order_by('index'),
+                to_attr='_prefetched_root_filters',
+            )
+            return (
+                View.objects.filter(project_id__in=accessible_ids)
+                .select_related('filter_group', 'locked_by')
+                .prefetch_related(root_filters)
+                .order_by('order', 'id')
+            )
         return View.objects.filter(project_id__in=accessible_ids).order_by('order', 'id')
 
 
@@ -457,8 +474,31 @@ class TaskListAPI(generics.ListCreateAPIView):
             fields_for_evaluation.append('state')
         return fields_for_evaluation
 
+    def get_project_queryset(self):
+        if is_dm_fast_load_enabled(getattr(self, 'request', None)):
+            return Project.objects.select_related('summary', 'organization')
+        return Project.objects.all()
+
+    def _get_users_map(self, queryset):
+        """Batch-load users referenced by the LSO ``annotators`` annotation to avoid per-task queries."""
+        if 'annotators' not in queryset.query.annotations:
+            return {}
+        user_ids = set()
+        for task in queryset:
+            annotators = getattr(task, 'annotators', None)
+            if not annotators:
+                continue
+            if isinstance(annotators, str):
+                user_ids.update(int(v) for v in annotators.split(',') if v)
+            else:
+                user_ids.update(a for a in annotators if a is not None)
+        if not user_ids:
+            return {}
+        return User.objects.in_bulk(list(user_ids), field_name='id')
+
     def get_task_serializer_context(self, request, project, queryset, prepare_params=None):
         all_fields = request.GET.get('fields', None) == 'all'  # false by default
+        fast_load = is_dm_fast_load_enabled(request)
 
         context = {
             'resolve_uri': bool_from_request(request.GET, 'resolve_uri', True),
@@ -468,7 +508,10 @@ class TaskListAPI(generics.ListCreateAPIView):
             'predictions': all_fields,
             'annotations': all_fields,
             'annotations_ordering': parse_annotations_ordering_request(request),
+            'dm_fast_load': fast_load,
         }
+        if fast_load:
+            context['users_map'] = self._get_users_map(queryset)
         if prepare_params is not None:
             visible_data_keys = get_visible_data_column_keys(prepare_params, request.user, request=request)
             if visible_data_keys is not None:
@@ -480,6 +523,16 @@ class TaskListAPI(generics.ListCreateAPIView):
 
     @staticmethod
     def prefetch(queryset, request=None):
+        if request is not None and is_dm_fast_load_enabled(request):
+            prefetches = list(get_import_storage_link_prefetches())
+            if getattr(queryset, 'project', None) is None:
+                prefetches.append('project')
+            if request.GET.get('fields', None) == 'all':
+                ordering = parse_annotations_ordering_request(request)
+                annotation_children, prediction_children = get_task_children_prefetch(ordering)
+                prefetches.extend([annotation_children, prediction_children, 'annotations__completed_by'])
+            return queryset.prefetch_related(*prefetches)
+
         common = (
             'annotations__completed_by',
             'project',
@@ -549,15 +602,22 @@ class TaskListAPI(generics.ListCreateAPIView):
         # get project
         view_pk = int_from_request(request.GET, 'view', 0) or int_from_request(request.data, 'view', 0)
         project_pk = int_from_request(request.GET, 'project', 0) or int_from_request(request.data, 'project', 0)
+        fast_load = is_dm_fast_load_enabled(request)
         if project_pk:
-            project = generics.get_object_or_404(Project, pk=project_pk)
+            project = generics.get_object_or_404(self.get_project_queryset(), pk=project_pk)
             self.check_object_permissions(request, project)
         elif view_pk:
-            view = generics.get_object_or_404(View, pk=view_pk)
-            project = view.project
+            if fast_load:
+                view = generics.get_object_or_404(View.objects.select_related('project'), pk=view_pk)
+                project = generics.get_object_or_404(self.get_project_queryset(), pk=view.project_id)
+            else:
+                view = generics.get_object_or_404(View, pk=view_pk)
+                project = view.project
             self.check_object_permissions(request, project)
         else:
             return Response({'detail': 'Neither project nor view id specified'}, status=404)
+        if fast_load:
+            request._dm_project = project
         preset = get_task_list_preset(request)
         if preset is not None:
             self.validate_preset_request(request, preset)
@@ -583,9 +643,14 @@ class TaskListAPI(generics.ListCreateAPIView):
         fields_for_evaluation = self._ensure_state_field_for_evaluation(fields_for_evaluation, request)
         if page is not None:
             ids = [task.id for task in page]  # page is a list already
+            page_qs = Task.objects.filter(id__in=ids)
+            if fast_load:
+                if not prepare_params.is_multi_project:
+                    page_qs.project = project
+                page_qs.view_data = getattr(prepare_params, 'data', None)
             tasks = self.prefetch(
                 Task.prepared.annotate_queryset(
-                    Task.objects.filter(id__in=ids),
+                    page_qs,
                     fields_for_evaluation=fields_for_evaluation,
                     all_fields=all_fields,
                     request=request,
@@ -593,7 +658,11 @@ class TaskListAPI(generics.ListCreateAPIView):
                 request,
             )
 
-            tasks_by_ids = {task.id: task for task in tasks}
+            tasks_by_ids = {}
+            for task in tasks:
+                if fast_load and task.project_id == project.id:
+                    task.project = project
+                tasks_by_ids[task.id] = task
             # keep ids ordering
             page = [tasks_by_ids[_id] for _id in ids]
 
@@ -685,7 +754,12 @@ class ProjectColumnsAPI(APIView):
 
     def get(self, request):
         pk = int_from_request(request.GET, 'project', 1)
-        project = generics.get_object_or_404(Project, pk=pk)
+        project_qs = (
+            Project.objects.select_related('summary', 'organization')
+            if is_dm_fast_load_enabled(request)
+            else Project.objects.all()
+        )
+        project = generics.get_object_or_404(project_qs, pk=pk)
         self.check_object_permissions(request, project)
         GET_ALL_COLUMNS = load_func(settings.DATA_MANAGER_GET_ALL_COLUMNS)
         data = GET_ALL_COLUMNS(project, request.user)
@@ -878,7 +952,12 @@ class ProjectActionsAPI(APIView):
 
     def get(self, request):
         pk = int_from_request(request.GET, 'project', 0)
-        project = generics.get_object_or_404(Project, pk=pk)
+        project_qs = (
+            Project.objects.select_related('organization')
+            if is_dm_fast_load_enabled(request)
+            else Project.objects.all()
+        )
+        project = generics.get_object_or_404(project_qs, pk=pk)
         self.check_object_permissions(request, project)
         return Response(get_all_actions(request.user, project))
 

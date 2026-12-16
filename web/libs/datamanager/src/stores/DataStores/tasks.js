@@ -6,6 +6,7 @@ import { Assignee } from "../Assignee";
 import { DynamicModel, registerModel } from "../DynamicModel";
 import { CustomJSON } from "../types";
 import { FF_DEV_2536, isFF } from "../../utils/feature-flags";
+import { FF_DM_FAST_LOAD, isActive } from "@humansignal/core/lib/utils/feature-flags";
 import { logLabelStreamDebug } from "@humansignal/core/lib/utils/streamDebugLog";
 
 const SIMILARITY_UPPER_LIMIT_PRECISION = 1000;
@@ -15,6 +16,8 @@ const DM_USER_CHIP_COUNT_FIELDS = {
   reviewers_count: "reviewers",
   comment_authors_count: "comment_authors",
 };
+const DM_ANNOTATION_SUMMARY_FIELDS = ["annotations_results", "annotations_ids"];
+const DM_PREDICTION_SUMMARY_FIELDS = ["predictions_results", "predictions_model_versions"];
 export const create = (columns) => {
   const TaskModelBase = DynamicModel("TaskModelBase", columns, {
     ...(isFF(FF_DEV_2536) ? { comment_authors: types.optional(types.array(Assignee), []) } : {}),
@@ -320,6 +323,58 @@ export const create = (columns) => {
               taskData?.[field] === 0
             ) {
               snapshot[field] = existingSnapshot[field];
+            }
+          }
+
+          // Quick View loads task detail with annotations_stub=true (FIT-2170), which omits
+          // DM list-level summary aggregates and returns empty strings for them. Preserve
+          // existing DM column values (or derive fresh annotation IDs from stub entries) so
+          // closing Quick View does not blank out Annotations Results / Annotation IDs / Predictions.
+          if (isActive(FF_DM_FAST_LOAD)) {
+            const hasAnnotations =
+              (taskData?.total_annotations ??
+                (Array.isArray(taskData?.annotations) ? taskData.annotations.length : undefined) ??
+                existingSnapshot.total_annotations ??
+                0) > 0;
+            if (hasAnnotations) {
+              for (const field of DM_ANNOTATION_SUMMARY_FIELDS) {
+                if (taskData?.[field] === "") {
+                  if (
+                    field === "annotations_ids" &&
+                    Array.isArray(taskData?.annotations) &&
+                    taskData.annotations.length > 0
+                  ) {
+                    const derivedIds = taskData.annotations
+                      .map((a) => a?.id)
+                      .filter(isDefined)
+                      .join(",");
+                    if (derivedIds) {
+                      snapshot[field] = derivedIds;
+                      continue;
+                    }
+                  }
+                  if (typeof existingSnapshot[field] === "string" && existingSnapshot[field].length > 0) {
+                    snapshot[field] = existingSnapshot[field];
+                  }
+                }
+              }
+            }
+
+            const hasPredictions =
+              (taskData?.total_predictions ??
+                (Array.isArray(taskData?.predictions) ? taskData.predictions.length : undefined) ??
+                existingSnapshot.total_predictions ??
+                0) > 0;
+            if (hasPredictions) {
+              for (const field of DM_PREDICTION_SUMMARY_FIELDS) {
+                if (
+                  taskData?.[field] === "" &&
+                  typeof existingSnapshot[field] === "string" &&
+                  existingSnapshot[field].length > 0
+                ) {
+                  snapshot[field] = existingSnapshot[field];
+                }
+              }
             }
           }
         }

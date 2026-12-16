@@ -1,3 +1,5 @@
+import { DataManagerShellSkeleton } from "@humansignal/app-common";
+import { ff } from "@humansignal/core";
 import { Button, buttonVariant, ModalWindow, ToastContext, ToastType, Spinner } from "@humansignal/ui";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { generatePath, useHistory } from "react-router";
@@ -13,12 +15,14 @@ import { ImportModal } from "../CreateProject/Import/ImportModal";
 import { ExportPage } from "../ExportPage/ExportPage";
 import { clearProjectHotkeysRuntime } from "@humansignal/app-common/pages/AccountSettings/hooks/useHotkeys";
 import { initializeDataManager } from "./initializeDataManager";
+import { consumeLsoExplorerPreload, loadLsoExplorerBundle, preloadLsoExplorerData } from "./explorer-preload";
 import { useReloadDataManagerOnProjectChange } from "./useReloadDataManagerOnProjectChange";
 import { sanitizeHtml } from "../../../../../libs/editor/src/utils/sanitizeHtml";
 
 import "./DataManager.prefix.css";
 
 const loadDependencies = () => [import("@humansignal/datamanager"), import("@humansignal/editor")];
+const loadEditorChunk = () => import("@humansignal/editor");
 
 export { initializeDataManager };
 
@@ -27,23 +31,33 @@ const buildLink = (path, params) => {
 };
 
 export const DataManagerPage = ({ ...props }) => {
-  const dependencies = useMemo(loadDependencies, []);
+  const fastLoad = ff.isActive(ff.FF_DM_FAST_LOAD);
+  const params = useParams();
+  const routeProjectId = params?.id;
+  const dependencies = useMemo(
+    () => (fastLoad ? [loadLsoExplorerBundle(routeProjectId)] : loadDependencies()),
+    [fastLoad, routeProjectId],
+  );
   const toast = useContext(ToastContext);
   const root = useRef();
-  const params = useParams();
   const history = useHistory();
   const api = useAPI();
   const { project } = useProject();
   const setContextProps = useContextProps();
   const [crashed, _setCrashed] = useState(false);
-  const [loading, setLoading] = useState(!window.DataManager || !window.LabelStudio);
+  const [loading, setLoading] = useState(() => (fastLoad ? true : !window.DataManager || !window.LabelStudio));
   const dataManagerRef = useRef();
   /** Bumped in destroyDM so in-flight init after unmount cannot construct a detached DM. */
   const initGenerationRef = useRef(0);
   const projectId = project?.id;
 
+  useEffect(() => {
+    if (!fastLoad || !routeProjectId) return;
+    preloadLsoExplorerData(routeProjectId);
+  }, [fastLoad, routeProjectId]);
+
   const init = useCallback(async () => {
-    if (!window.LabelStudio) return;
+    if (!fastLoad && !window.LabelStudio) return;
     if (!window.DataManager) return;
     if (!root.current) return;
     if (!project?.id) return;
@@ -51,9 +65,21 @@ export const DataManagerPage = ({ ...props }) => {
 
     const generation = initGenerationRef.current;
 
-    const mlBackends = await api.callApi("mlBackends", {
-      params: { project: project.id },
-    });
+    const explorerPreload = fastLoad ? consumeLsoExplorerPreload(project.id) : undefined;
+    let mlBackends;
+    if (explorerPreload?.mlBackends) {
+      try {
+        mlBackends = await explorerPreload.mlBackends;
+      } catch {
+        mlBackends = await api.callApi("mlBackends", {
+          params: { project: project.id },
+        });
+      }
+    } else {
+      mlBackends = await api.callApi("mlBackends", {
+        params: { project: project.id },
+      });
+    }
 
     if (generation !== initGenerationRef.current || dataManagerRef.current || !root.current) {
       return;
@@ -69,7 +95,12 @@ export const DataManagerPage = ({ ...props }) => {
         project,
         autoAnnotation: isDefined(interactiveBacked),
       },
-      { isCancelled: () => generation !== initGenerationRef.current },
+      {
+        isCancelled: () => generation !== initGenerationRef.current,
+        fastLoad,
+        explorerPreload,
+        loadEditor: fastLoad ? loadEditorChunk : undefined,
+      },
     );
 
     if (!created || generation !== initGenerationRef.current) {
@@ -79,6 +110,10 @@ export const DataManagerPage = ({ ...props }) => {
 
     dataManagerRef.current = created;
     const dataManager = created;
+
+    if (fastLoad) {
+      setLoading(false);
+    }
 
     Object.assign(window, { dataManager });
 
@@ -180,7 +215,7 @@ export const DataManagerPage = ({ ...props }) => {
     }
 
     setContextProps({ dmRef: dataManager });
-  }, [projectId]);
+  }, [projectId, fastLoad]);
 
   const destroyDM = useCallback(() => {
     initGenerationRef.current += 1;
@@ -201,9 +236,11 @@ export const DataManagerPage = ({ ...props }) => {
 
   useEffect(() => {
     Promise.all(dependencies)
-      .then(() => setLoading(false))
+      .then(() => {
+        if (!fastLoad) setLoading(false);
+      })
       .then(init);
-  }, [init]);
+  }, [init, dependencies, fastLoad]);
 
   useEffect(() => {
     // destroy the data manager when the component is unmounted
@@ -222,7 +259,7 @@ export const DataManagerPage = ({ ...props }) => {
     <>
       {loading && (
         <div className="flex-1 absolute inset-0">
-          <Spinner size="large" fill />
+          {fastLoad ? <DataManagerShellSkeleton /> : <Spinner size="large" fill />}
         </div>
       )}
       {/* Allow this to exist before the DataManager is initialized as the async app.fetchData call eventually calls startLabeling, and that requires the root element to exist */}

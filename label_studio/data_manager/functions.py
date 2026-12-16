@@ -6,6 +6,7 @@ from typing import Any, Iterable, Tuple
 from urllib.parse import unquote
 
 import ujson as json
+from core.feature_flags import flag_set
 from core.utils.common import int_from_request, load_func
 from data_manager.models import View
 from data_manager.prepare_params import PrepareParams
@@ -14,7 +15,39 @@ from rest_framework.generics import get_object_or_404
 from tasks.models import Task
 
 TASKS = 'tasks:'
+FF_DM_FAST_LOAD = 'fflag_feat_all_dm_fast_load'
 logger = logging.getLogger(__name__)
+
+
+def is_dm_fast_load_enabled(request=None, user=None, organization=None) -> bool:
+    """Return True when ``fflag_feat_all_dm_fast_load`` is active for the request/user/org.
+
+    Evaluates with ``override_system_default=False`` so existing customers (including on-prem /
+    LSO instances where ``FEATURE_FLAGS_DEFAULT_VALUE`` is True) see zero behavior change unless
+    explicitly targeted in LaunchDarkly or opted in via environment variable.
+    Caches the evaluated result on ``request._dm_fast_load_enabled`` per HTTP request.
+    """
+    if request is not None:
+        cached = getattr(request, '_dm_fast_load_enabled', None)
+        if cached is not None:
+            return cached
+        if user is None:
+            user = getattr(request, 'user', None)
+
+    if organization is None and user is None:
+        return False
+
+    enabled = bool(
+        flag_set(
+            FF_DM_FAST_LOAD,
+            user=user,
+            organization=organization,
+            override_system_default=False,
+        )
+    )
+    if request is not None:
+        request._dm_fast_load_enabled = enabled
+    return enabled
 
 
 class DataManagerException(Exception):
@@ -54,7 +87,7 @@ def run_column_ordering_sanitize(project, user, ordering):
     return load_func(path)(project, user, ordering)
 
 
-def get_all_columns(project, *_):
+def get_all_columns(project, *_, include_filter_schemas=True):
     """Make columns info for the frontend data manager"""
     result = {'columns': []}
 
@@ -225,7 +258,7 @@ def get_all_columns(project, *_):
             'type': 'List',
             'target': 'tasks',
             'help': 'Model versions aggregated over all predictions',
-            'schema': {'items': project.get_model_versions(), 'multiple': True},
+            'schema': {'items': project.get_model_versions() if include_filter_schemas else [], 'multiple': True},
             'visibility_defaults': {'explore': False, 'labeling': False},
             'project_defined': False,
         },
@@ -309,6 +342,9 @@ def get_all_columns(project, *_):
     return result
 
 
+get_all_columns._supports_lightweight_columns = True
+
+
 def get_prepare_params(request, project):
     """This function extract prepare_params from
     * view_id if it's inside of request data
@@ -317,9 +353,14 @@ def get_prepare_params(request, project):
     # use filters and selected items from view
     view_id = int_from_request(request.GET, 'view', 0) or int_from_request(request.data, 'view', 0)
     if view_id > 0:
-        view = get_object_or_404(View, pk=view_id)
-        if view.project.pk != project.pk:
-            raise DataManagerException('Project and View mismatch')
+        if is_dm_fast_load_enabled(request):
+            view = get_object_or_404(View.objects.select_related('filter_group'), pk=view_id)
+            if view.project_id != project.pk:
+                raise DataManagerException('Project and View mismatch')
+        else:
+            view = get_object_or_404(View, pk=view_id)
+            if view.project.pk != project.pk:
+                raise DataManagerException('Project and View mismatch')
         prepare_params = view.get_prepare_tasks_params(add_selected_items=True)
         prepare_params.request = request
 

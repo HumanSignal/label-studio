@@ -6,11 +6,21 @@ import { APIConfig } from "./api-config";
  * @param {HTMLElement} root
  * @param {object} props
  * @param {object} params
- * @param {{ isCancelled?: () => boolean }} [options] - When isCancelled() is true after the
+ * @param {{
+ *   isCancelled?: () => boolean,
+ *   fastLoad?: boolean,
+ *   explorerPreload?: import("./explorer-preload").LsoExplorerPreload,
+ *   loadEditor?: () => Promise<unknown>,
+ * }} [options] - When isCancelled() is true after the
  *   async hotkey load (e.g. unmount / destroy bumped a generation), skip constructing a DM.
  */
-export const initializeDataManager = async (root, props, params, { isCancelled } = {}) => {
-  if (!window.LabelStudio) throw Error("Label Studio Frontend doesn't exist on the page");
+export const initializeDataManager = async (
+  root,
+  props,
+  params,
+  { isCancelled, fastLoad = false, explorerPreload, loadEditor } = {},
+) => {
+  if (!loadEditor && !window.LabelStudio) throw Error("Label Studio Frontend doesn't exist on the page");
   if (!root || root.dataset.dmInitialized) return;
 
   // Lock before the async hotkey load so overlapping callers cannot both construct a DM.
@@ -18,8 +28,14 @@ export const initializeDataManager = async (root, props, params, { isCancelled }
 
   try {
     const projectId = params.project?.id ?? params.id;
+    let hotkeysReady;
     if (projectId != null) {
-      await loadAndApplyProjectHotkeys(projectId);
+      if (fastLoad) {
+        // Non-blocking under FF_DM_FAST_LOAD: hotkeys apply before labeling starts.
+        hotkeysReady = loadAndApplyProjectHotkeys(projectId);
+      } else {
+        await loadAndApplyProjectHotkeys(projectId);
+      }
     }
 
     // Do not clear dmInitialized here: destroyDM / a newer init may already own the flag.
@@ -38,6 +54,7 @@ export const initializeDataManager = async (root, props, params, { isCancelled }
       polling: window.APP_SETTINGS?.polling,
       showPreviews: false,
       apiEndpoints: APIConfig.endpoints,
+      ...(explorerPreload ? { explorerPreload } : null),
       interfaces: {
         import: true,
         export: true,
@@ -47,6 +64,8 @@ export const initializeDataManager = async (root, props, params, { isCancelled }
       },
       labelStudio: {
         keymap: window.APP_SETTINGS.editor_keymap,
+        ...(loadEditor ? { loadEditor } : null),
+        ...(hotkeysReady ? { beforeLabeling: () => hotkeysReady } : null),
       },
       ...props,
       ...settings,

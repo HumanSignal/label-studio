@@ -301,8 +301,10 @@ class FilterGroupSerializer(serializers.ModelSerializer):
 
             return item
 
-        # Only process root filters (ordered by index)
-        roots = instance.filters.filter(parent__isnull=True).prefetch_related('children').order_by('index')
+        # Use prefetched root filters when provided (e.g. ViewAPI) to avoid per-view N+1 queries.
+        roots = getattr(instance, '_prefetched_root_filters', None)
+        if roots is None:
+            roots = instance.filters.filter(parent__isnull=True).prefetch_related('children').order_by('index')
 
         return {'conjunction': instance.conjunction, 'items': [_build_filter_tree(f) for f in roots]}
 
@@ -834,6 +836,8 @@ class DataManagerTaskSerializer(TaskSerializer):
         return self._pretty_results(task, 'predictions_results')
 
     def get_predictions(self, task) -> list[dict[str, Any]]:
+        if self.context.get('dm_fast_load') and not self.context.get('predictions'):
+            return []
         ordering = self.context.get('annotations_ordering')
         predictions = get_task_predictions_queryset(task, ordering)
         return PredictionSerializer(predictions, many=True, default=[], read_only=True).data
@@ -899,13 +903,35 @@ class DataManagerTaskSerializer(TaskSerializer):
 
         ordered_ids = sorted(annotators)
 
-        users_by_id = User.objects.in_bulk(ordered_ids, field_name='id')
+        fast_load = self.context.get('dm_fast_load')
+        users_map = self.context.get('users_map') if fast_load else None
+        if users_map is not None:
+            missing_ids = [pk for pk in ordered_ids if pk not in users_map]
+            if missing_ids:
+                fetched = User.objects.in_bulk(missing_ids, field_name='id')
+                users_by_id = {**users_map, **fetched}
+            else:
+                users_by_id = users_map
+        else:
+            users_by_id = User.objects.in_bulk(ordered_ids, field_name='id')
+
+        user_serializer = None
+        if fast_load:
+            user_serializer = self.context.get('_dm_completed_by_serializer')
+            if user_serializer is None:
+                user_serializer = CompletedByDMSerializer(context=self.context)
+                self.context['_dm_completed_by_serializer'] = user_serializer
+
         out = []
         for pk in ordered_ids:
             user_obj = users_by_id.get(pk)
             if not user_obj:
                 continue
-            user_data = CompletedByDMSerializer(user_obj, context=self.context).data
+            user_data = (
+                user_serializer.to_representation(user_obj)
+                if user_serializer is not None
+                else CompletedByDMSerializer(user_obj, context=self.context).data
+            )
             out.append(
                 {
                     'user_id': pk,

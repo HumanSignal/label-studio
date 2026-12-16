@@ -1,4 +1,5 @@
 import { flow, getRoot, types, isAlive } from "mobx-state-tree";
+import { FF_DM_FAST_LOAD, isActive } from "@humansignal/core/lib/utils/feature-flags";
 import { guidGenerator } from "../../utils/random";
 import { isDefined } from "../../utils/utils";
 import { DEFAULT_PAGE_SIZE, getStoredPageSize } from "../../components/Common/Pagination/Pagination";
@@ -319,9 +320,9 @@ export const DataStore = (modelName, { listItemType, apiMethod, properties, asso
       }),
 
       // Public fetch function. The first reload paints the grid immediately.
-      // Later filter and search updates keep the debounce so typing does not
-      // fire a request per keystroke.
-      fetch({ id, query, pageNumber = null, reload = false, interaction, pageSize } = {}) {
+      // Under FF_DM_FAST_LOAD, explicit navigation interactions (tab switch, infinite scroll,
+      // refresh) also dispatch immediately instead of waiting on the 150ms typing debounce.
+      fetch({ id, query, pageNumber = null, reload = false, interaction, pageSize, immediate = false } = {}) {
         const params = { id, query, pageNumber, reload, interaction, pageSize };
 
         if (!self.initialFetchDispatched) {
@@ -329,12 +330,16 @@ export const DataStore = (modelName, { listItemType, apiMethod, properties, asso
           return self._performFetch(params);
         }
 
+        if (isActive(FF_DM_FAST_LOAD) && (immediate || interaction === "scroll")) {
+          return self._performFetch(params);
+        }
+
         self.initDebouncedFetch();
         return self.debouncedFetch(params);
       },
 
-      reload: flow(function* ({ id, query, interaction } = {}) {
-        yield self.fetch({ id, query, reload: true, interaction });
+      reload: flow(function* ({ id, query, interaction, immediate = false } = {}) {
+        yield self.fetch({ id, query, reload: true, interaction, immediate });
       }),
 
       focusPrev() {

@@ -1,0 +1,188 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--color-neutral-background);
+}
+
+.tabBar {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  height: 36px;
+  flex-shrink: 0;
+  padding: var(--spacing-tightest) var(--spacing-base) 0 var(--spacing-tightest);
+  background-color: var(--color-neutral-surface-inset);
+  border-bottom: 1px solid var(--color-neutral-border);
+}
+
+.tabGroup {
+  display: flex;
+  align-items: stretch;
+  gap: var(--spacing-tightest);
+}
+
+.tabActive {
+  display: flex;
+  align-items: center;
+  width: 150px;
+  padding: 0 var(--spacing-tight);
+  background-color: var(--color-neutral-background);
+  border-top: 1px solid var(--color-neutral-border);
+  border-left: 1px solid var(--color-neutral-border);
+  border-right: 1px solid var(--color-neutral-border);
+  border-top-left-radius: var(--corner-radius-small);
+  border-top-right-radius: var(--corner-radius-small);
+}
+
+.tabInactive {
+  display: flex;
+  align-items: center;
+  width: 128px;
+  padding: 0 var(--spacing-tight);
+  background-color: var(--color-neutral-surface);
+  border-top: 1px solid var(--color-neutral-border-subtle);
+  border-left: 1px solid var(--color-neutral-border-subtle);
+  border-right: 1px solid var(--color-neutral-border-subtle);
+  border-top-left-radius: var(--corner-radius-small);
+  border-top-right-radius: var(--corner-radius-small);
+  opacity: 0.7;
+}
+
+.summaryGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-base);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+  flex-shrink: 0;
+  padding: 0 var(--spacing-base);
+  background-color: var(--color-neutral-background);
+  border-bottom: 1px solid var(--color-neutral-border-subtle);
+}
+
+.toolbarSection {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-tight);
+}
+
+.tableHeader {
+  display: flex;
+  align-items: center;
+  height: 43px;
+  flex-shrink: 0;
+  background-color: var(--color-neutral-background);
+  border-bottom: 1px solid var(--color-neutral-border);
+  overflow: hidden;
+}
+
+.tableBody {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--color-neutral-background);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  box-sizing: border-box;
+  background-color: var(--color-neutral-background);
+}
+
+.rowEven {
+  background-color: var(--color-neutral-emphasis-subtle);
+}
+
+.cell {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 0 var(--spacing-tight);
+  overflow: hidden;
+}
+
+.cellCenter {
+  justify-content: center;
+}
+
+.avatarRow {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-tighter);
+}
+
+.gridBody {
+  display: grid;
+  gap: var(--spacing-base);
+  padding: var(--spacing-base);
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.gridCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-tight);
+  padding: var(--spacing-tight);
+  background-color: var(--color-neutral-surface);
+  border: 1px solid var(--color-neutral-border);
+  border-radius: var(--corner-radius-small);
+}
+
+.gridCardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-tight);
+}
+
+.progressTrack {
+  position: relative;
+  width: 100%;
+  height: 2px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background-color: var(--color-neutral-border-subtler);
+}
+
+.progressBar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 32%;
+  background-color: var(--color-primary-surface);
+  border-radius: var(--corner-radius-smallest);
+  animation: dmProgressSlide 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes dmProgressSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(420%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progressBar {
+    width: 100%;
+    opacity: 0.45;
+    animation: none;
+  }
+}

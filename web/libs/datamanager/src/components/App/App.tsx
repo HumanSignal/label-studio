@@ -1,6 +1,8 @@
 import { observer, Provider } from "mobx-react";
 import React from "react";
 import clsx from "clsx";
+import { DataManagerShellSkeleton } from "@humansignal/app-common";
+import { FF_DM_FAST_LOAD, isActive } from "@humansignal/core/lib/utils/feature-flags";
 import { SDKProvider } from "../../providers/SDKProvider";
 import { cn } from "../../utils/bem";
 import { Spinner } from "../Common/Spinner";
@@ -42,6 +44,7 @@ interface AppComponentProps {
     crashed: boolean;
     loading: boolean;
     isLabeling: boolean;
+    isLabelStreamMode?: boolean;
   };
 }
 
@@ -51,6 +54,7 @@ interface AppComponentProps {
 const AppComponent: React.FC<AppComponentProps> = ({ app }) => {
   const rootCN = cn("root");
   const rootClassName = rootCN.mod({ mode: app.SDK.mode }).toClassName();
+  const useFastLoadSkeleton = isActive(FF_DM_FAST_LOAD) && !app.isLabelStreamMode;
 
   return (
     <ErrorBoundary>
@@ -67,9 +71,13 @@ const AppComponent: React.FC<AppComponentProps> = ({ app }) => {
                     </span>
                   </div>
                 ) : app.loading ? (
-                  <div className={cn("app-loader").toClassName()}>
-                    <Spinner size="large" fill />
-                  </div>
+                  useFastLoadSkeleton ? (
+                    <DataManagerShellSkeleton />
+                  ) : (
+                    <div className={cn("app-loader").toClassName()}>
+                      <Spinner size="large" fill />
+                    </div>
+                  )
                 ) : app.isLabeling ? (
                   <Labeling />
                 ) : (
