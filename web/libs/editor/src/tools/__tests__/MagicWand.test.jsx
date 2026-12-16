@@ -97,6 +97,7 @@ function createMockImageObj(overrides = {}) {
     imageRef,
     overlayRef,
     canvasSize: { width: 100, height: 75 },
+    alignmentOffset: { x: 0, y: 0 },
     zoomScale: 1,
     zoomingPositionX: 0,
     zoomingPositionY: 0,
@@ -310,6 +311,36 @@ describe("MagicWand tool", () => {
       const ev = { offsetX: 10, offsetY: 20, screenX: 100, screenY: 200 };
       const coords = tool.getEventCoords(ev);
       expect(coords).toEqual([10, 20, 100, 200]);
+    });
+
+    it("measures the seed from the image's corner when the image is aligned away from the stage's corner", () => {
+      // A centered 100 px image in a 300 px wide stage starts 100 px in from the stage's left edge
+      obj.alignmentOffset = { x: 100, y: 0 };
+      const tool = createMagicWand();
+      const coords = tool.getEventCoords({ offsetX: 130, offsetY: 20, screenX: 100, screenY: 200 });
+      expect(coords).toEqual([30, 20, 100, 200]);
+    });
+
+    it("subtracts a vertical alignment offset too", () => {
+      obj.alignmentOffset = { x: 0, y: 40 };
+      const tool = createMagicWand();
+      const coords = tool.getEventCoords({ offsetX: 10, offsetY: 60, screenX: 100, screenY: 200 });
+      expect(coords).toEqual([10, 20, 100, 200]);
+    });
+
+    it("seeds the whole pixel under the pointer when the alignment offset is fractional", () => {
+      // e.g. a 544.5 px image centered in a 1106 px stage starts 280.75 px in; a fractional seed hangs the flood fill
+      obj.alignmentOffset = { x: 280.75, y: 0.5 };
+      const tool = createMagicWand();
+      const [x, y] = tool.getEventCoords({ offsetX: 300, offsetY: 20, screenX: 100, screenY: 200 });
+      expect([x, y]).toEqual([19, 19]);
+    });
+
+    it("keeps the seed inside the image when the pointer is on its far edges", () => {
+      // canvasSize is 100 x 75, so the last pixel is (99, 74)
+      const tool = createMagicWand();
+      expect(tool.getEventCoords({ offsetX: 100, offsetY: 75, screenX: 0, screenY: 0 }).slice(0, 2)).toEqual([99, 74]);
+      expect(tool.getEventCoords({ offsetX: -0.5, offsetY: -0.5, screenX: 0, screenY: 0 }).slice(0, 2)).toEqual([0, 0]);
     });
   });
 
