@@ -103,6 +103,13 @@ export const FF_LSE_PROJECT_DASHBOARDS_V3_MEMBERS = "fflag_feat_lse_project_dash
 export const FF_LSE_PROJECT_DASHBOARDS_V3_DATA_QUALITY = "fflag_feat_lse_project_dashboards_v3_data_quality_short";
 
 /**
+ * LSE project hub: Data Quality → Agreement Analysis → Agreement Over Time chart and endpoint.
+ * Fail-closed: defaults to OFF when absent even when `feature_flags_default_value` is `true`.
+ */
+export const FF_LSE_PROJECT_DASHBOARDS_V3_AGREEMENT_OVER_TIME =
+  "fflag_feat_lse_project_dashboards_v3_agreement_over_time_short";
+
+/**
  * Enables filtered Label Distribution reads and their Data Quality filter-state shell.
  */
 export const FF_FILTERED_LABEL_DISTRIBUTION = "fflag_feat_all_fit_2318_filtered_label_distribution";
