@@ -5,6 +5,7 @@
  * resetBeforeAnnotationSwitch, and TwoPointsDrawingTool / MultipleClicksDrawingTool / ThreePointsDrawingTool.
  */
 
+import Konva from "konva/lib/Core";
 import { getEnv, types } from "mobx-state-tree";
 import { DrawingTool, TwoPointsDrawingTool, MultipleClicksDrawingTool, ThreePointsDrawingTool } from "../DrawingTool";
 import { FF_DEV_3391 } from "../../utils/feature-flags";
@@ -209,16 +210,58 @@ describe("DrawingTool mixin", () => {
       expect(tool.isAllowedInteraction({ offsetX: 0, offsetY: 0 })).toBe(true);
     });
 
-    it("isAllowedInteraction returns false when offset exceeds canvas (segmentation)", () => {
-      const { tool, obj } = createStore({ group: "segmentation" });
-      obj.canvasSize = { width: 100, height: 100 };
-      expect(tool.isAllowedInteraction({ offsetX: 150, offsetY: 50 })).toBe(false);
-      expect(tool.isAllowedInteraction({ offsetX: 50, offsetY: 150 })).toBe(false);
-    });
+    describe("isAllowedInteraction for segmentation tools (400x300 image)", () => {
+      // A Konva node placed the way ImageView places the stage, so the test uses the real transform.
+      const stageAt = ({ x = 0, y = 0, scale = 1, rotation = 0, offsetX = 0, offsetY = 0 } = {}) =>
+        new Konva.Group({ x, y, scaleX: scale, scaleY: scale, rotation, offsetX, offsetY });
 
-    it("isAllowedInteraction returns true when within canvas (segmentation)", () => {
-      const { tool } = createStore({ group: "segmentation" });
-      expect(tool.isAllowedInteraction({ offsetX: 50, offsetY: 50 })).toBe(true);
+      const createSegmentationTool = (stage) => {
+        const { tool, obj } = createStore({ group: "segmentation" });
+        Object.assign(obj, { stageWidth: 400, stageHeight: 300, canvasSize: { width: 400, height: 300 } });
+        obj.stageRef = stage;
+        return (offsetX, offsetY) => tool.isAllowedInteraction({ offsetX, offsetY });
+      };
+
+      it("allows clicks on the image, up to its edges", () => {
+        const isAllowed = createSegmentationTool(stageAt());
+        expect(isAllowed(50, 50)).toBe(true);
+        expect(isAllowed(0, 0)).toBe(true);
+        expect(isAllowed(400, 300)).toBe(true);
+      });
+
+      it("rejects clicks outside the image", () => {
+        const isAllowed = createSegmentationTool(stageAt());
+        expect(isAllowed(450, 50)).toBe(false);
+        expect(isAllowed(50, 350)).toBe(false);
+        expect(isAllowed(-1, 50)).toBe(false);
+      });
+
+      it("follows a centered image in a wider container", () => {
+        // 1000px container, so the stage moves the image right by alignmentOffset.x = 300
+        const isAllowed = createSegmentationTool(stageAt({ x: 300 }));
+        expect(isAllowed(650, 50)).toBe(true); // right part of the image
+        expect(isAllowed(100, 50)).toBe(false); // whitespace left of the image
+        expect(isAllowed(750, 50)).toBe(false); // whitespace right of the image
+      });
+
+      it("follows zoom and pan", () => {
+        // zoomed 2x and panned so the image's top-left corner is at (-100, -50)
+        const isAllowed = createSegmentationTool(stageAt({ x: -100, y: -50, scale: 2 }));
+        expect(isAllowed(700, 500)).toBe(true); // image point (400, 275)
+        expect(isAllowed(750, 100)).toBe(false); // image point (425, 75)
+      });
+
+      it("follows rotation", () => {
+        // rotated 90°, with the stage offset ImageView uses for that angle (stageTranslate)
+        const isAllowed = createSegmentationTool(stageAt({ rotation: 90, offsetY: 300 }));
+        expect(isAllowed(290, 390)).toBe(true); // image point (390, 10)
+        expect(isAllowed(310, 50)).toBe(false); // image point (50, -10)
+      });
+
+      it("allows the interaction before the stage is mounted", () => {
+        const isAllowed = createSegmentationTool(undefined);
+        expect(isAllowed(50, 50)).toBe(true);
+      });
     });
 
     it("isAllowedInteraction returns false when FF_DEV_3391 and !annotation.editable", () => {

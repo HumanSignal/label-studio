@@ -1,6 +1,7 @@
 /**
  * Unit tests for Erase tool (tools/Erase.jsx)
  */
+import { Transform } from "konva/lib/Util";
 import { Erase } from "../Erase";
 
 const stageContent = {};
@@ -14,7 +15,7 @@ const mockBrush = {
 
 function makeMockObj() {
   return {
-    stageRef: { content: stageContent },
+    stageRef: { content: stageContent, getAbsoluteTransform: () => new Transform() },
     name: "Image",
     canvasSize: { width: 800, height: 600 },
     stageScale: 1,
