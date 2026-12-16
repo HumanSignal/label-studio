@@ -113,4 +113,15 @@ def login(request, *args, **kwargs):
     # last_login and make the session timeout middleware log the new user straight out.
     result = auth.login(request, *args, **kwargs)
     request.session['last_login'] = time()
+    # FIT-2969: stamp the org this session was created against (a no-op attribute on
+    # installs without the LSE host-domains app -- ``request.organization`` is only set
+    # by ``OrganizationHostMiddleware``). The binding middleware rejects a session used
+    # on a *different* host's org later, independent of whatever home_organization says
+    # at that point -- see lse_organizations/domains/binding.py.
+    # Read the id OrganizationHostMiddleware stamped beside the lazy organization: touching
+    # ``.id`` on the lazy object would load the Organization row on every login.
+    host_organization = getattr(request, 'organization', None)
+    if host_organization is not None:
+        host_organization_id = getattr(request, '_org_domain_organization_id', None)
+        request.session['org_id'] = host_organization_id if host_organization_id is not None else host_organization.id
     return result
