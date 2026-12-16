@@ -86,17 +86,20 @@ class TestUploader:
 
             message = self._load_with_resolved_ip(project, '127.0.0.1')
 
-            assert 'URL resolves to a reserved network address (block: 127.0.0.0/8)' in message
+            assert 'URL resolves to a reserved network address' in message
+            assert '127.0.0.0/8' not in message
 
         def test_user_specified_block(self, project, settings):
             settings.SSRF_PROTECTION_ENABLED = True
             settings.USER_ADDITIONAL_BANNED_SUBNETS = ['1.2.3.4']
 
             message = self._load_with_resolved_ip(project, '1.2.3.4')
-            assert 'URL resolves to a reserved network address (block: 1.2.3.4)' in message
+            assert 'URL resolves to a reserved network address' in message
+            assert '1.2.3.4' not in message
 
             message = self._load_with_resolved_ip(project, '198.51.100.0')
-            assert 'URL resolves to a reserved network address (block: 198.51.100.0/24)' in message
+            assert 'URL resolves to a reserved network address' in message
+            assert '198.51.100.0/24' not in message
 
         def test_user_specified_block_without_default(self, project, settings):
             settings.SSRF_PROTECTION_ENABLED = True
@@ -104,7 +107,7 @@ class TestUploader:
             settings.USE_DEFAULT_BANNED_SUBNETS = False
 
             message = self._load_with_resolved_ip(project, '1.2.3.4')
-            assert 'URL resolves to a reserved network address (block: 1.2.3.4)' in message
+            assert 'URL resolves to a reserved network address' in message
 
             # Allowed once the default subnets are off: it fails on the connection instead.
             message = self._load_with_resolved_ip(project, '198.51.100.0')

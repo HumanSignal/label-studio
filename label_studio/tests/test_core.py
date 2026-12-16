@@ -5,11 +5,18 @@ import threading
 import types
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import MagicMock, patch
+from urllib.parse import urlsplit
 
 import pytest
 from core.utils.common import int_from_request
 from core.utils.exceptions import LabelStudioAPIException, SsrfBlockedUrlError
-from core.utils.io import SsrfSafeHTTPAdapter, ssrf_safe_request, ssrf_safe_session, validate_upload_url
+from core.utils.io import (
+    SsrfSafeHTTPAdapter,
+    resolve_host_for_ssrf,
+    ssrf_safe_request,
+    ssrf_safe_session,
+    validate_upload_url,
+)
 from core.utils.params import bool_from_request
 from django.test import override_settings
 from rest_framework.exceptions import ValidationError
@@ -243,9 +250,17 @@ class _SsrfTestHandler(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
 
     def do_GET(self):
-        if self.path == '/redirect-to-banned':
+        # A proxied request carries the absolute URL
+        path = urlsplit(self.path).path
+        if path == '/redirect-to-banned':
             self.send_response(302)
             self.send_header('Location', f'http://{_BANNED_IP}/ok')
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return
+        if path == '/redirect-to-banned-domain':
+            self.send_response(302)
+            self.send_header('Location', 'http://grafana.banned.example/ok')
             self.send_header('Content-Length', '0')
             self.end_headers()
             return
@@ -315,3 +330,91 @@ def test_ssrf_safe_session_blocks_banned_address_without_streaming():
     with ssrf_safe_session() as session:
         with pytest.raises(SsrfBlockedUrlError):
             session.get(f'http://{_BANNED_IP}/ok', stream=False, timeout=1)
+
+
+_SSRF_BLOCKED_DETAIL = 'URL resolves to a reserved network address'
+_PUBLIC_IP = '93.184.216.34'
+_banned_domains = override_settings(USER_ADDITIONAL_BANNED_DOMAINS=['banned.example'])
+
+
+def test_validate_ip_does_not_disclose_the_banned_subnet():
+    with pytest.raises(SsrfBlockedUrlError) as blocked:
+        validate_upload_url('https://10.0.0.1', block_local_urls=True)
+
+    assert str(blocked.value.detail) == _SSRF_BLOCKED_DETAIL
+
+
+@_banned_domains
+@pytest.mark.parametrize(
+    'url',
+    [
+        'https://banned.example/hook',
+        'https://API.Banned.Example./hook',
+        'http://a.b.banned.example:8443/x',
+        'https://user:password@banned.example/',  # trufflehog:ignore
+    ],
+)
+def test_validate_url_blocks_banned_domains_before_resolving(url):
+    with patch('core.utils.io.socket.gethostbyname', side_effect=AssertionError('Unexpected DNS lookup')):
+        with pytest.raises(SsrfBlockedUrlError) as blocked:
+            validate_upload_url(url, block_local_urls=True)
+
+    assert str(blocked.value.detail) == _SSRF_BLOCKED_DETAIL
+
+
+@_banned_domains
+@pytest.mark.parametrize('url', ['https://banned.example.evil.org/', 'https://notbanned.example/'])
+def test_validate_url_allows_hosts_outside_banned_domains(url):
+    with patch('core.utils.io.socket.gethostbyname', return_value=_PUBLIC_IP):
+        assert validate_upload_url(url, block_local_urls=True) is None
+
+
+@_banned_domains
+def test_validate_url_skips_banned_domains_without_ssrf_protection():
+    with patch('core.utils.io.socket.gethostbyname', return_value=_PUBLIC_IP):
+        assert validate_upload_url('https://banned.example/', block_local_urls=False) is None
+
+
+@_banned_domains
+@pytest.mark.parametrize('host', ['banned.example', 'Grafana.Banned.Example.', 'grafana。banned。example'])
+def test_resolve_host_blocks_banned_domains_before_resolving(host):
+    with patch('core.utils.io.socket.getaddrinfo', side_effect=AssertionError('Unexpected DNS lookup')):
+        with pytest.raises(SsrfBlockedUrlError):
+            resolve_host_for_ssrf(host, 443)
+
+
+@_banned_domains
+def test_ssrf_safe_session_blocks_banned_domain_on_connect():
+    with patch('core.utils.io.socket.getaddrinfo', side_effect=AssertionError('Unexpected DNS lookup')):
+        with ssrf_safe_session() as session:
+            with pytest.raises(SsrfBlockedUrlError):
+                session.get('https://grafana.banned.example/login', timeout=1)
+
+
+@_ssrf_test_subnets
+@_banned_domains
+def test_ssrf_safe_request_blocks_redirect_to_banned_domain(ssrf_test_server):
+    with pytest.raises(SsrfBlockedUrlError):
+        ssrf_safe_request('GET', f'{ssrf_test_server}/redirect-to-banned-domain', block_local_urls=True, timeout=1)
+
+
+@_banned_domains
+def test_ssrf_safe_request_blocks_redirect_to_banned_domain_through_proxy(ssrf_test_server):
+    # The test server is the proxy: without the check it would answer 200 for the banned host
+    with patch('core.utils.io.socket.gethostbyname', return_value=_PUBLIC_IP):
+        with pytest.raises(SsrfBlockedUrlError):
+            ssrf_safe_request(
+                'GET',
+                'http://allowed.example/redirect-to-banned-domain',
+                block_local_urls=True,
+                proxies={'http': ssrf_test_server},
+                timeout=1,
+            )
+
+
+@override_settings(USER_ADDITIONAL_BANNED_DOMAINS=[' Bücher.Example. '])
+@pytest.mark.parametrize('url', ['https://bücher.example/resource', 'https://www.xn--bcher-kva.example/'])
+def test_validate_url_blocks_unicode_banned_domain_entry(url):
+    with patch('core.utils.io.socket.gethostbyname', side_effect=AssertionError('Unexpected DNS lookup')):
+        with pytest.raises(SsrfBlockedUrlError):
+            validate_upload_url(url, block_local_urls=True)

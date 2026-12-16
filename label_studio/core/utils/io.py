@@ -30,6 +30,7 @@ from urllib3.util import parse_url
 from .exceptions import SsrfBlockedUrlError
 
 _DIR_APP_NAME = 'label-studio'
+_SSRF_BLOCKED_DETAIL = 'URL resolves to a reserved network address'
 
 
 def good_path(path):
@@ -185,7 +186,7 @@ class SerializableGenerator(list):
 def validate_url_for_ssrf(url, block_local_urls=True):
     """Utility function for defending against SSRF attacks. Raises
         - SsrfBlockedUrlError if the url is not HTTP[S], or if block_local_urls is enabled
-          and the URL resolves to a local address.
+          and the URL resolves to a local address or its host is under a banned domain.
         - LabelStudioApiException if the hostname cannot be resolved
 
     :param url: Url to be checked for validity/safety,
@@ -201,6 +202,9 @@ def validate_url_for_ssrf(url, block_local_urls=True):
         raise SsrfBlockedUrlError
 
     domain = parsed_url.host
+    if block_local_urls:
+        # Before the lookup, so a banned name is never resolved
+        validate_host_for_ssrf(domain)
     try:
         ip = socket.gethostbyname(domain)
     except socket.error:
@@ -223,6 +227,7 @@ def resolve_host_for_ssrf(host: str, port=None) -> str:
     The caller must connect to the returned address, not to the hostname, so no second
     DNS lookup can redirect the connection to a banned network.
     """
+    validate_host_for_ssrf(host)
     try:
         addr_infos = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
     except socket.gaierror:
@@ -292,7 +297,35 @@ def validate_ip(ip: str) -> None:
 
     for subnet in banned_subnets:
         if ipaddress.ip_address(ip) in ipaddress.ip_network(subnet):
-            raise SsrfBlockedUrlError(f'URL resolves to a reserved network address (block: {subnet})')
+            # The subnet stays out of the message: it would disclose the deployment's banned networks
+            raise SsrfBlockedUrlError(_SSRF_BLOCKED_DETAIL)
+
+
+def _normalize_domain(name: str) -> str:
+    """Return a hostname or banned-domain entry in the lowercase ASCII form it has in DNS."""
+    name = name.strip()
+    try:
+        # Unicode labels and dots reach DNS in their IDNA form
+        name = name.encode('idna').decode('ascii')
+    except UnicodeError:
+        pass
+    return name.lower().rstrip('.')
+
+
+def validate_host_for_ssrf(host) -> None:
+    """Raise SsrfBlockedUrlError if host is an entry of settings.USER_ADDITIONAL_BANNED_DOMAINS or its subdomain.
+
+    :param host: Hostname or IP literal to be checked.
+    """
+    banned_domains = settings.USER_ADDITIONAL_BANNED_DOMAINS
+    if not banned_domains or not host:
+        return
+
+    host = _normalize_domain(host)
+    # Entries go through the same normalization as the host, so a Unicode entry matches its IDNA form
+    for domain in map(_normalize_domain, banned_domains):
+        if domain and (host == domain or host.endswith('.' + domain)):
+            raise SsrfBlockedUrlError(_SSRF_BLOCKED_DETAIL)
 
 
 class _SsrfGuardedConnectionMixin:
@@ -303,6 +336,8 @@ class _SsrfGuardedConnectionMixin:
         if getattr(self, 'proxy', None) is not None:
             return super()._new_conn()
 
+        # botocore connections never pass through SsrfSafeHTTPAdapter.send
+        validate_host_for_ssrf(self.host)
         try:
             addr_infos = socket.getaddrinfo(self._dns_host, self.port, 0, socket.SOCK_STREAM)
         except socket.gaierror as e:
@@ -358,11 +393,16 @@ _SSRF_GUARDED_POOL_CLASSES = {
 
 
 class SsrfSafeHTTPAdapter(HTTPAdapter):
-    """requests adapter that blocks banned addresses before any bytes are sent."""
+    """requests adapter that blocks banned domains and addresses before any bytes are sent."""
 
     def init_poolmanager(self, *args, **kwargs):
         super().init_poolmanager(*args, **kwargs)
         self.poolmanager.pool_classes_by_scheme = _SSRF_GUARDED_POOL_CLASSES
+
+    def send(self, request, *args, **kwargs):
+        # Every redirect hop comes through here, and proxied requests never reach the guarded connection
+        validate_host_for_ssrf(parse_url(request.url).host)
+        return super().send(request, *args, **kwargs)
 
 
 def ssrf_safe_session(max_retries=0, trusted_origin=None) -> requests.Session:
