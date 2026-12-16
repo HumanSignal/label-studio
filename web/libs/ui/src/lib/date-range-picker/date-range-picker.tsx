@@ -64,7 +64,7 @@ const isStartAfterEnd = (range: Selected | undefined, useTime: boolean) => {
   return toTimestamp(range.start, useTime) > toTimestamp(range.end, useTime);
 };
 
-let canApply = {
+const initialValidity = {
   [Side.start]: { [Field.date]: true, [Field.time]: true },
   [Side.end]: { [Field.date]: true, [Field.time]: true },
 };
@@ -168,7 +168,8 @@ export const DateRangePicker = ({
   const [timeMode, setTimeMode] = useState<boolean>(hasInitialTime);
   const timeModeChanged = hasInitialTime !== timeMode;
   const dateChanged = JSON.stringify(initialFormDates) !== JSON.stringify(formValuesDate);
-  const validDates = Object.values(canApply).every((side) => Object.values(side).every((field) => field));
+  const [canApply, setCanApply] = useState(initialValidity);
+  const validDates = Object.values(canApply).every((side) => side[Field.date] && (!timeMode || side[Field.time]));
   const validOrder = !isStartAfterEnd(selectedDates, timeMode);
   const [resetTime, setTimeReset] = useState<boolean>(false);
   const [startOrEnd, setStartOrEnd] = useState<0 | 1 | undefined>();
@@ -193,13 +194,13 @@ export const DateRangePicker = ({
     if (body) body.inert = pendingNull;
   }, [pendingNull]);
 
-  const updateFocusToggle = (select?: 0 | 1) => {
-    const inputs = dateInputIds.map((id) => inputsRef.current?.querySelector(id));
-
-    const input = inputs?.[select === undefined ? 1 : select];
-
-    (input as HTMLInputElement)?.focus();
-  };
+  // Focus while the picker owns the interaction. A delayed callback can
+  // otherwise dismiss the next menu while this picker is animating out.
+  useEffect(() => {
+    if (rangePending && startOrEnd === undefined) {
+      inputsRef.current?.querySelector<HTMLInputElement>(dateInputIds[0])?.focus();
+    }
+  }, [rangePending, startOrEnd]);
 
   const handleCalenderSelectionChange = (newSelected: DateOrDateTimeByNumbers, suppressFocusSwitch?: boolean) => {
     const selectionSelection = startOrEnd ? { end: newSelected } : { start: newSelected };
@@ -207,12 +208,13 @@ export const DateRangePicker = ({
     const newSelectedNormalized = normalizeSelection(newSelectedState, newSelected, selectedDates);
 
     handleDateSelection(newSelectedNormalized);
-    !suppressFocusSwitch && updateFocusToggle();
+    if (!suppressFocusSwitch) inputsRef.current?.querySelector<HTMLInputElement>(dateInputIds[1])?.focus();
     setFloatingRangeKey(undefined);
   };
 
   const handleDateSelection = (range: DateOrDateTimeRange) => {
     setPendingNull(false);
+    setCanApply(initialValidity);
     setFormValuesDate({ ...formatDateByNumbers(range as DateTimeRange) });
     const mergedWithExisting = selectedDates
       ? {
@@ -258,24 +260,8 @@ export const DateRangePicker = ({
     dropdown?.close();
   };
 
-  const focusListener = () => {
-    dateInputIds.forEach((id, index) => {
-      const input = inputsRef.current?.querySelector(id);
-
-      input?.addEventListener("focus", () => setStartOrEnd(index as 1 | 0));
-    });
-    setTimeout(() => updateFocusToggle(0), 30);
-  };
-
-  useEffect(() => {
-    if (inputsRef.current && startOrEnd === undefined && rangePending) {
-      focusListener();
-      return focusListener();
-    }
-  }, [inputsRef, startOrEnd, rangePending]);
-
   const handleSetCanApply = (side: Side, field: Field, value: boolean) => {
-    canApply = { ...canApply, [side]: { ...canApply[side], [field]: value } };
+    setCanApply((current) => ({ ...current, [side]: { ...current[side], [field]: value } }));
   };
 
   const { value: numberOfDaysValue, text: numberOfDaysText } = getNumberOfDaysBetweenDatesToDisplay(selectedDates);
@@ -300,7 +286,14 @@ export const DateRangePicker = ({
           ref={calendarBodyRef}
           className={`${styles.mainContentWrapper} ${rangePending ? "" : styles.mainContentInert}`}
         >
-          <div className={styles.inputsWrapper} ref={inputsRef}>
+          <div
+            className={styles.inputsWrapper}
+            ref={inputsRef}
+            onFocusCapture={(event) => {
+              if (event.target.matches(dateInputIds[0])) setStartOrEnd(0);
+              if (event.target.matches(dateInputIds[1])) setStartOrEnd(1);
+            }}
+          >
             <DateTimeInput
               timeMode={timeMode}
               handleCalenderSelectionChange={handleCalenderSelectionChange}
@@ -412,6 +405,7 @@ export const DateRangePicker = ({
             className="reset"
             disabled={!dateChanged && !modeChanged}
             onClick={() => {
+              setCanApply(initialValidity);
               setTimeReset(true);
               if (initialDates) handleDateSelection(initialDates);
               else {

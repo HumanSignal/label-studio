@@ -2,19 +2,14 @@
  * Unit tests for AppStore (stores/AppStore.js).
  * Target: coverage parity 56.44%.
  */
+import InfoModal from "../../components/Infomodal/Infomodal";
+import keymaster from "keymaster";
 if (typeof globalThis.structuredClone === "undefined") {
   globalThis.structuredClone = (obj) => JSON.parse(JSON.stringify(obj));
 }
 
-mockModule("keymaster", () => {
-  let scope = "all";
-  const keymaster = () => {};
-  keymaster.unbind = () => {};
-  keymaster.setScope = (nextScope) => {
-    scope = nextScope ?? scope;
-  };
-  keymaster.getScope = () => scope;
-  return { __esModule: true, default: keymaster };
+afterEach(() => {
+  keymaster.setScope("all");
 });
 
 const HOTKEY_MODULE_ABS = require.resolve("../../core/Hotkey");
@@ -87,14 +82,10 @@ mockModule(HELPERS_MODULE_URL, helpersActualFactory);
 const mockInvoke = mock();
 const mockInvokeFirst = mock();
 const mockHasEvent = mock(() => false);
-mockModule("../../components/Infomodal/Infomodal", () => ({
-  __esModule: true,
-  __skipMerge: true,
-  default: {
-    warning: mock(),
-    error: mock(),
-  },
-}));
+beforeEach(() => {
+  spyOn(InfoModal, "warning").mockImplementation(() => {});
+  spyOn(InfoModal, "error").mockImplementation(() => {});
+});
 
 import { reaction } from "mobx";
 import "../../tags/visual/View";
@@ -560,8 +551,6 @@ describe("AppStore", () => {
 
   describe("showModal", () => {
     it("calls InfoModal with message and type", async () => {
-      const infoModalModule = require("../../components/Infomodal/Infomodal");
-      const InfoModal = infoModalModule.default ?? infoModalModule;
       const store = createStore();
       store.showModal("Test message", "warning");
       expect(InfoModal.warning).toHaveBeenCalledWith("Test message");

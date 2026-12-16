@@ -9,8 +9,9 @@ mockModule("react-konva", () => {
   const React = require("react");
   return {
     Rect: (props) => {
-      rectPropsRef.current = props;
-      return React.createElement("div", { "data-testid": "konva-rect", ...props });
+      // React can call the function without props while building a component stack.
+      if (props) rectPropsRef.current = props;
+      return React.createElement("div", { "data-testid": "konva-rect" });
     },
   };
 });

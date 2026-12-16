@@ -528,7 +528,7 @@ export function inScope(file: string): boolean {
   return SOURCE_EXT.test(file) || STYLE_EXT.test(file);
 }
 
-export function listScanFiles(webRoot: string): string[] {
+export function listScanFiles(webRoot: string, roots = ["apps", "libs"]): string[] {
   const out: string[] = [];
   const walk = (dir: string) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -541,6 +541,6 @@ export function listScanFiles(webRoot: string): string[] {
       }
     }
   };
-  for (const root of ["apps", "libs"]) if (fs.existsSync(path.join(webRoot, root))) walk(path.join(webRoot, root));
+  for (const root of roots) if (fs.existsSync(path.join(webRoot, root))) walk(path.join(webRoot, root));
   return out.sort();
 }

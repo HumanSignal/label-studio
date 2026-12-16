@@ -148,7 +148,7 @@ describe("Data Manager action dialog", () => {
     ]);
     open({ store: actions });
 
-    expect(await screen.findByLabelText("New label name")).toHaveValue("cat");
+    await waitFor(() => expect(screen.getByLabelText("New label name")).toHaveValue("cat"));
     ok();
 
     await waitFor(() =>

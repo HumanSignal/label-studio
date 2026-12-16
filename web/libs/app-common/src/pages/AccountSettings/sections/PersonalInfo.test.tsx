@@ -1,3 +1,5 @@
+import * as auth from "@humansignal/core/providers/AuthProvider";
+import * as ui from "@humansignal/ui";
 import { act, fireEvent, render as renderBare, screen, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
 
@@ -9,9 +11,9 @@ const mockToastShow = mock();
 const mockToast = { show: mockToastShow };
 const mockUseAccountSettingsExtension = mock(() => ({ requiredProfileFields: [] as string[] }));
 
-mockModule("@humansignal/core/providers/AuthProvider", () => ({
-  useAuth: () => mockUseAuth(),
-}));
+beforeEach(() => {
+  spyOn(auth, "useAuth").mockImplementation(mockUseAuth);
+});
 
 mockModule("../extensions", () => ({
   useAccountSettingsExtension: () => mockUseAccountSettingsExtension(),
@@ -30,10 +32,9 @@ mockModule("jotai-tanstack-query", () => ({
   atomWithMutation: () => requireActual("jotai").atom({ mutateAsync: mockAvatarMutation }),
 }));
 
-mockModule("@humansignal/ui", () => ({
-  ...requireActual("@humansignal/ui"),
-  useToast: () => mockToast,
-}));
+beforeEach(() => {
+  spyOn(ui, "useToast").mockReturnValue(mockToast as ReturnType<typeof ui.useToast>);
+});
 
 import { ApiContext } from "@humansignal/core";
 import { PersonalInfo } from "./PersonalInfo";

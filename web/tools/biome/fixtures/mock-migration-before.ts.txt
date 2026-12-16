@@ -1,0 +1,3 @@
+jest.mock("same", factory);
+jest.mock("old", factory);
+jest.mock("inline", () => Bun.sleep(50));

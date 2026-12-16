@@ -1,3 +1,5 @@
+// Initialize the dropdown barrel before its circular trigger dependency.
+import "../lib/dropdown/dropdown";
 import { describe, expect, it } from "bun:test";
 import { render } from "@testing-library/react";
 import registry from "../../components.manifest.json";

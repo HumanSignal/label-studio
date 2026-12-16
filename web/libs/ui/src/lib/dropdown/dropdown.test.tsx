@@ -1,9 +1,33 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, useLayoutEffect } from "react";
 import { Dropdown, type DropdownRef } from "./dropdown";
 import { DropdownContext, type DropdownContextValue } from "./dropdown-context";
 import * as domUtils from "@humansignal/core/lib/utils/dom";
 import * as transitionUtils from "@humansignal/core/lib/utils/transition";
+
+it("handles the first click as soon as the trigger mounts and the next click closes it", async () => {
+  function ImmediateTrigger() {
+    const button = useRef<HTMLButtonElement>(null);
+    // Reproduce a click after the DOM commit, before passive effects can run.
+    useLayoutEffect(() => {
+      button.current?.click();
+    }, []);
+    return (
+      <Dropdown.Trigger animated={false} content={<span>Preview</span>}>
+        <button ref={button} type="button">
+          Actions
+        </button>
+      </Dropdown.Trigger>
+    );
+  }
+
+  render(<ImmediateTrigger />);
+  expect(screen.getByText("Preview")).toBeInTheDocument();
+  await act(async () => {
+    fireEvent.click(screen.getByText("Actions"));
+  });
+  expect(screen.queryByText("Preview")).not.toBeInTheDocument();
+});
 
 // Mock CSS.supports for anchor positioning tests
 const originalCSSSupports = CSS.supports;

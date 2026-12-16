@@ -204,7 +204,7 @@ describe("Select Component", () => {
       });
 
       // With 20 options, height should be capped at 300px (CommandList max)
-      const lastCall = mockVariableSizeList.mock.calls[mockVariableSizeList.mock.calls.length - 1][0];
+      const lastCall = getLastVirtualListProps();
       expect(lastCall.height).toBe(MAX_LIST_HEIGHT);
     });
 
@@ -226,7 +226,7 @@ describe("Select Component", () => {
 
       // With 6 flattened items (3 + 3), height should be 6 * 40 = 240 (under the 300px cap)
       // NOT 2 * 40 = 80 (which would be wrong if using renderedOptions.length)
-      const lastCall = mockVariableSizeList.mock.calls[mockVariableSizeList.mock.calls.length - 1][0];
+      const lastCall = getLastVirtualListProps();
       expect(lastCall.height).toBe(6 * ITEM_HEIGHT);
     });
 
@@ -245,7 +245,7 @@ describe("Select Component", () => {
 
       // With 2 flattened items, height should be 2 * 40 = 80
       // NOT 1 * 40 = 40 (which was the bug - only counting the group element)
-      const lastCall = mockVariableSizeList.mock.calls[mockVariableSizeList.mock.calls.length - 1][0];
+      const lastCall = getLastVirtualListProps();
       expect(lastCall.height).toBe(2 * ITEM_HEIGHT);
     });
 
@@ -262,7 +262,7 @@ describe("Select Component", () => {
 
       await waitFor(() => {
         // Should filter to Apple and Apricot (2 items)
-        const lastCall = mockVariableSizeList.mock.calls[mockVariableSizeList.mock.calls.length - 1][0];
+        const lastCall = getLastVirtualListProps();
         expect(lastCall.height).toBe(2 * ITEM_HEIGHT);
       });
     });
@@ -284,7 +284,7 @@ describe("Select Component", () => {
       await waitFor(() => {
         // When searching, options are flattened and filtered
         // "Ap" matches: Apple, Apricot = 2 items
-        const lastCall = mockVariableSizeList.mock.calls[mockVariableSizeList.mock.calls.length - 1][0];
+        const lastCall = getLastVirtualListProps();
         expect(lastCall.height).toBe(2 * ITEM_HEIGHT);
       });
     });
@@ -414,7 +414,7 @@ describe("Select Component", () => {
       });
 
       // Height should be based on loaded items (10 * 40 = 400), capped at 300
-      const lastCall = mockVariableSizeList.mock.calls[mockVariableSizeList.mock.calls.length - 1][0];
+      const lastCall = getLastVirtualListProps();
       expect(lastCall.height).toBe(300);
     });
   });

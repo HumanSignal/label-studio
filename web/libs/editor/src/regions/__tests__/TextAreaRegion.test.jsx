@@ -10,6 +10,7 @@ const mockCountTime = mock();
 mockModule("../../tags/control/TextArea/TextArea", () => {
   const { types: t } = require("mobx-state-tree");
   return {
+    __skipMerge: true,
     TextAreaModel: t
       .model("TextAreaModel", {
         id: t.identifier,
@@ -31,8 +32,9 @@ mockModule("../../tags/control/TextArea/TextArea", () => {
   };
 });
 
-import { HtxTextAreaRegion } from "../TextAreaRegion";
-import { TextAreaModel } from "../../tags/control/TextArea/TextArea";
+// Load both sides of the model cycle only after registering the test model.
+const { TextAreaModel } = await import("../../tags/control/TextArea/TextArea");
+const { HtxTextAreaRegion } = await import("../TextAreaRegion");
 
 const TestRoot = types
   .model("TestRoot", {

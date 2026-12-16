@@ -7,9 +7,6 @@ if (typeof globalThis.structuredClone === "undefined") {
 }
 
 let AppStore;
-const RESULT_MODULE_ABS = require.resolve("../../regions/Result");
-const RESULT_MODULE_URL = require("node:url").pathToFileURL(RESULT_MODULE_ABS).href;
-
 const _RELATIONS_CONTROL = {
   type: "relations",
   values: ["parent", "child"],
@@ -17,23 +14,6 @@ const _RELATIONS_CONTROL = {
 };
 const CONFIG_IMAGE_RECT_RELATIONS =
   '<View><Image name="img" value="$img" /><Labels name="lbl" toName="img"><Label value="A" /><Label value="B" /></Labels><Relations toName="img"><Relation value="parent" /><Relation value="child" /></Relations></View>';
-
-const ensureRealResultModule = () => {
-  const factory = () => {
-    const actual = requireActual("../../regions/Result");
-    return {
-      __esModule: true,
-      __skipMerge: true,
-      ...(actual ?? {}),
-      default: actual.default ?? actual,
-    };
-  };
-
-  mockModule("../../regions/Result", factory);
-  mockModule("../regions/Result", factory);
-  mockModule(RESULT_MODULE_ABS, factory);
-  mockModule(RESULT_MODULE_URL, factory);
-};
 
 function createStoreWithTwoRectRegionsAndRelations() {
   const utilsModule = require("../../utils");
@@ -107,9 +87,7 @@ describe("RelationStore", () => {
   let setItemSpy;
 
   beforeEach(() => {
-    resetAllMocks();
-    resetModules();
-    ensureRealResultModule();
+    clearAllMocks();
     require("../../tags/visual/View");
     require("../../tags/object/Image/Image.js");
     require("../../tags/control/Labels/Labels.jsx");
@@ -369,9 +347,7 @@ describe("Relation (model)", () => {
   let setItemSpy;
 
   beforeEach(() => {
-    resetAllMocks();
-    resetModules();
-    ensureRealResultModule();
+    clearAllMocks();
     require("../../tags/visual/View");
     require("../../tags/object/Image/Image.js");
     require("../../tags/control/Labels/Labels.jsx");

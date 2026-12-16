@@ -14,7 +14,7 @@ const intersectionObserverMock = () => ({
 
 window.IntersectionObserver = mock().mockImplementation(intersectionObserverMock);
 
-const _origScrollIntoView = HTMLElement.prototype.scrollIntoView;
+const originalScroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
 const _origFocus = HTMLElement.prototype.focus;
 
 describe("Phrases Component", () => {
@@ -32,11 +32,8 @@ describe("Phrases Component", () => {
   });
 
   afterEach(() => {
-    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
-      value: _origScrollIntoView,
-      writable: true,
-      configurable: true,
-    });
+    if (originalScroll) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", originalScroll);
+    else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
     Object.defineProperty(HTMLElement.prototype, "focus", {
       value: _origFocus,
       writable: true,

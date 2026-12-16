@@ -3,6 +3,7 @@ import ImageView, { splitRegions } from "../ImageView";
 import { FF_LSDV_4930, FF_DEV_1442 } from "../../../utils/feature-flags";
 
 const ff = mockFF();
+afterEach(() => ff.reset());
 
 mockModule("react-konva", () => {
   const React = require("react");

@@ -1,3 +1,5 @@
+// Initialize the dropdown barrel before its circular trigger dependency.
+import "../dropdown/dropdown";
 import * as transitionUtils from "@humansignal/core/lib/utils/transition";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { DateRangePickerTrigger } from "./date-range-picker-trigger";

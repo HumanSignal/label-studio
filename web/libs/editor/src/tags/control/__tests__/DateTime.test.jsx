@@ -11,11 +11,10 @@ import "../../object/RichText/index";
 import InfoModal from "../../../components/Infomodal/Infomodal";
 import { HtxDateTime } from "../DateTime";
 
-mockModule("../../../components/Infomodal/Infomodal", () => ({
-  __esModule: true,
-  __skipMerge: true,
-  default: { error: mock(), warning: mock(), success: mock(), info: mock() },
-}));
+beforeEach(() => {
+  spyOn(InfoModal, "warning").mockImplementation(() => {});
+  spyOn(InfoModal, "error").mockImplementation(() => {});
+});
 
 import { getRoot } from "mobx-state-tree";
 let mockRoot;

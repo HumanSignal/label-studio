@@ -1,5 +1,5 @@
 import * as transitionUtils from "@humansignal/core/lib/utils/transition";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { DateRangePicker } from "./date-range-picker";
 import { DateRangePickerTrigger } from "./date-range-picker-trigger";
 import type { DateOrDateTimeRange } from "./date-utils";
@@ -33,6 +33,38 @@ beforeEach(() => {
   spyOn(transitionUtils, "aroundTransition").mockImplementation(
     runTransitionSync as typeof transitionUtils.aroundTransition,
   );
+});
+
+describe("DateRangePicker lifecycle", () => {
+  it("leaves focus on the next control while the picker closes", () => {
+    useFakeTimers();
+    try {
+      render(
+        <>
+          <DateRangePicker initialDates={initialDates} setAppliedDates={mock()} />
+          <button type="button">Next action</button>
+        </>,
+      );
+      const next = screen.getByRole("button", { name: "Next action" });
+      act(() => next.focus());
+      act(() => advanceTimersByTime(100));
+      expect(next).toHaveFocus();
+    } finally {
+      useRealTimers();
+    }
+  });
+
+  it("does not carry invalid input into a new picker", () => {
+    const picker = <DateRangePicker initialDates={initialDates} setAppliedDates={mock()} hasSelection={false} />;
+    const first = render(picker);
+    const start = screen.getAllByTestId("date-input")[0];
+    fireEvent.change(start, { target: { value: "invalid" } });
+    fireEvent.blur(start);
+    expect(screen.getByRole("button", { name: "Apply date" })).toBeDisabled();
+    first.unmount();
+    render(picker);
+    expect(screen.getByRole("button", { name: "Apply date" })).toBeEnabled();
+  });
 });
 
 describe("DateRangePicker nullMode", () => {

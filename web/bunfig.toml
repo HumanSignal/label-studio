@@ -5,6 +5,4 @@ minimumReleaseAgeExcludes = ["@types/bun", "typescript", "@humansignal/audio-fil
 
 [test]
 preload = ["./test/bun/preload.ts"]
-coverage = true
 coverageReporter = ["lcov"]
-coverageDir = "./coverage"

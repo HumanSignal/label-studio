@@ -35,8 +35,8 @@ mockModule("../../core/Hotkey", () => {
   };
 });
 
-import { TimeSeriesRegionModel } from "../TimeSeriesRegion";
-import { TimeSeriesModel } from "../../tags/object/TimeSeries";
+const { TimeSeriesRegionModel } = await import("../TimeSeriesRegion");
+const { TimeSeriesModel } = await import("../../tags/object/TimeSeries");
 
 const TestRoot = types
   .model("TestRoot", {

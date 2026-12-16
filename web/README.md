@@ -67,6 +67,54 @@ To start the development server with HMR:
     - `bun run lint`: Run biome linter across all files with autofix.
     - `bun run lint-css`: Run Biome CSS linter across all CSS files with autofix.
 
+### Keeping unit tests fast and independent
+
+Use a scoped spy or a provider for each dependency. Replacing a module makes Bun load a separate
+environment for the file. Keep UI and core package entry points out of browser setup. Import the specific
+provider or helper needed by the preload.
+
+Wait for an observable result. For a debounce or poll, start fake timers in the test or `beforeEach`,
+advance the deadline, then restore real timers in `finally` or `afterEach`. A clock installed in
+`beforeAll` disappears after the first case. Biome flags these patterns in test files. CI rejects new
+module replacements and positive fixed waits on changed lines. Check a committed branch locally with
+`bun ./tools/biome/check-unit-changes.ts "$(git rev-parse origin/main)"`.
+
+### Reproducing a unit test failure
+
+Run commands in the web workspace with the pinned Bun version. Use `bun run test:unit:coverage` for the
+full suite. One CI job runs it on one machine. The runner reuses the browser and module cache within
+a package for files with the same preload. Files that replace modules use Bun’s `--isolate` to reset the registry
+and globals for each file. The runner recycles these processes after eight files to bound memory use. Coverage runs write one report per process under `test-output/` and `coverage/`.
+
+For a pull request, the runner compares committed changes with the merge base. It follows imports,
+re-exports, literal lazy imports and module mocks back to the tests that use them. It also keeps tests
+that can load additional inputs through filesystem reads, subprocesses and computed imports.
+PR coverage reports describe this selection. Reproduce the selection on a clean branch with
+`bun run test:unit:coverage --affected-base=$(git rev-parse origin/main)`.
+
+The runner traces CSS imports and literal `Bun.file(import.meta.dir + "/Widget.module.css")` reads.
+It follows imports inside Bun preload mock factories, including `requireActual`. Registering a stub
+alone does not load the module it replaces. Deleted frontend files, shared preload changes, unknown
+inputs and analysis failures trigger a full run. Backend Python edits and generated SDK previews
+alongside frontend changes leave filesystem checks enabled. Pushes, manual runs and the weekly check always run the full suite.
+
+PRs use the default order. The weekly check rotates through seeds 1783–1787, one per run. Use the
+printed command to replay the same group and seed, then pass one file to narrow down a failure.
+
+```bash
+bun run test:unit tools/unit-runner.test.ts
+bun run test:unit --randomize --seed=1783 tools/unit-runner.test.ts
+```
+
+A file that fails only under a particular seed often shares state between cases. Recreate mutable fixtures
+in `beforeEach`, release resources in `afterEach`, and wait for an observable result. Drive clock-dependent
+assertions with fake timers. Use a scoped spy or a provider fixture for new dependencies.
+
+A watchdog timeout means the parent saw no test start or finish during the inactivity window.
+Check imports if no test started, then inspect the last completed case, setup, and teardown.
+Console output alone cannot reset the watchdog. The runner reports every failed group and exits with a
+failure even if the remaining files pass.
+
 ### Git Hooks
 This project uses python `pre-commit` hooks to ensure code quality. To install the hooks, run `make configure-hooks` in the project root directory.
 This will install the hooks and run them on every pre-push to ensure pull requests will be aligned with linting for both python and javascript/typescript code.

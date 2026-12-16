@@ -381,28 +381,30 @@ describe("TimeSeries fractional seconds padding", () => {
 });
 
 describe("TimeSeries playback", () => {
-  const store = MockStore.create(
-    {
-      timeseries: {
-        name: "timeseries",
-        value: "$timeseries",
-        sync: "video1",
-        timeformat: "",
-        defaultwidth: "100%",
-        timecolumn: "time", // This is important for keyColumn
-        children: [],
+  let model;
+  beforeEach(() => {
+    const store = MockStore.create(
+      {
+        timeseries: {
+          name: "timeseries",
+          value: "$timeseries",
+          sync: "video1",
+          timeformat: "",
+          defaultwidth: "100%",
+          timecolumn: "time", // This is important for keyColumn
+          children: [],
+        },
       },
-    },
-    mockEnv,
-  );
-  const model = store.timeseries;
-
+      mockEnv,
+    );
+    model = store.timeseries;
+  });
   // Store original window functions
   const originalRequestAnimationFrame = global.requestAnimationFrame;
   const originalCancelAnimationFrame = global.cancelAnimationFrame;
   const originalPerformanceNow = performance.now;
 
-  beforeAll(() => {
+  beforeEach(() => {
     // Ensure performance.now mock is in place
     spyOn(performance, "now").mockImplementation(() => 1000);
   });
