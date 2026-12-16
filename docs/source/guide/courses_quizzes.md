@@ -47,7 +47,7 @@ Select the type of each question from the type list on the question card. There 
       <td>Selects one choice.</td>
     </tr>
     <tr>
-      <td><b>Multiple choice</b></td>
+      <td><b>Multi-select</b></td>
       <td>Under <b>Choices</b>, select the checkbox next to every correct choice. <b>Randomize order</b> is available.</td>
       <td>Selects any number of choices. The answer is correct only if the selection matches the correct set exactly.</td>
     </tr>
@@ -70,7 +70,7 @@ Each question also has these options:
 - A **Question actions** menu with **Duplicate** and **Delete**. You can't delete the last question in a quiz.
 - **Add question**, at the bottom of the quiz, to add another question.
 
-A single choice or multiple choice question must have at least one correct answer. The editor shows "Mark at least one correct answer for this question." until you set one.
+A single choice or multi-select question must have at least one correct answer. The editor shows "Mark at least one correct answer for this question." until you set one.
 
 Questions are always answered by selecting or arranging options. Free-text answers are not supported.
 
