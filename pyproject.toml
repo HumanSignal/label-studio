@@ -117,7 +117,7 @@ build-backend = "uv_build"
 [tool.uv]
 required-version = ">=0.13.5"
 exclude-newer = "4 days"
-exclude-newer-package = { certifi = false }
+exclude-newer-package = { certifi = false, urllib3 = false }
 
 [tool.uv.build-backend]
 module-name = "label_studio"
