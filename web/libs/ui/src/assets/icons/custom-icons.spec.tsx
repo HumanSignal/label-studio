@@ -1,6 +1,7 @@
 import { render } from "@testing-library/react";
 import type { IconWeight } from "./icons";
 import {
+  AnnotationDraftIcon,
   AnnotationPredictionIcon,
   AnnotationPropagatedIcon,
   AnnotationSubmittedIcon,
@@ -10,6 +11,7 @@ import {
 
 const CUSTOM_ICONS = {
   AnnotationSubmittedIcon,
+  AnnotationDraftIcon,
   AnnotationUpdatedIcon,
   AnnotationPropagatedIcon,
   AnnotationPredictionIcon,

@@ -26,7 +26,7 @@ import "../../tags/Custom";
  */
 import { Space } from "../../common/Space/Space";
 import { Button, EmptyState, Spinner } from "@humansignal/ui";
-import { IconCheck } from "@humansignal/icons";
+import { AnnotationSubmittedIcon, IconCheck } from "@humansignal/icons";
 import { isStarterCloudPlan, ff } from "@humansignal/core";
 import { cn } from "../../utils/bem";
 import { guidGenerator } from "../../utils/unique";
@@ -89,7 +89,7 @@ class App extends Component {
       <div className={cn("editor").toClassName()}>
         <EmptyState
           variant="positive"
-          icon={<IconCheck />}
+          icon={<AnnotationSubmittedIcon />}
           title={messages.DONE}
           description="Your annotation has been submitted."
         />

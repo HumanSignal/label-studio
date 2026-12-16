@@ -7,7 +7,7 @@ import { observer } from "mobx-react";
 
 import { userDisplayName } from "@humansignal/core";
 import { cnm, Skeleton, Avatar } from "@humansignal/ui";
-import { IconSparks } from "@humansignal/icons";
+import { AnnotationPredictionIcon } from "@humansignal/icons";
 import type { MSTAnnotation, MSTResult, RawResult } from "../../stores/types";
 import { AggregationTableRow } from "./Aggregation";
 import { Chip } from "./Chip";
@@ -425,9 +425,9 @@ export const LabelingSummary = observer(({ hideInfo, annotations: all, controls,
             <Avatar
               size="large"
               user={annotation.user}
-              className={annotation.type === "prediction" ? "!bg-accent-plum-subtle text-accent-plum-bold" : ""}
+              className={annotation.type === "prediction" ? "!bg-accent-fig-subtle text-accent-fig-bold" : ""}
             >
-              {annotation.type === "prediction" && <IconSparks size={18} />}
+              {annotation.type === "prediction" && <AnnotationPredictionIcon size={18} />}
             </Avatar>
             <div className="flex flex-col items-start">
               <span className="text-sm font-medium">{annotation.createdBy}</span>

@@ -87,9 +87,9 @@
 
   &__userpic {
     &_prediction {
-      color: var(--color-accent-plum-bold);
-      background-color: var(--color-accent-plum-subtlest);
-      box-shadow: inset 0 0 0 1px rgb(148 75 255 / 15%);
+      color: var(--color-accent-fig-bold);
+      background-color: var(--color-accent-fig-subtlest);
+      box-shadow: inset 0 0 0 1px rgb(var(--color-accent-fig-base-raw) / 15%);
     }
   }
 

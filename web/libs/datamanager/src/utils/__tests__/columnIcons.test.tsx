@@ -37,7 +37,7 @@ describe("getColumnIconByAlias", () => {
     const svg = container.querySelector("svg");
     expect(svg?.getAttribute("width")).toBe("16");
     expect(svg?.getAttribute("height")).toBe("16");
-    expect(svg?.getAttribute("class")).toContain("text-negative-icon");
+    expect(svg?.getAttribute("class")).toContain("text-accent-persimmon-base");
   });
 
   it("returns null for columns without a header icon", () => {

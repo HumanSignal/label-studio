@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 import { useMemo } from "react";
 import { flexRender, getCoreRowModel, useReactTable, createColumnHelper } from "@tanstack/react-table";
 import { cnm, Tooltip, Avatar } from "@humansignal/ui";
-import { CheckIcon, IconAnnotationGroundTruth, IconInfoOutline, IconSparks, XIcon } from "@humansignal/icons";
+import { AnnotationPredictionIcon, CheckIcon, IconInfoOutline, StarIcon, XIcon } from "@humansignal/icons";
 import { formatMetricType } from "./agreement-utils";
 import { DistributionRow } from "./distribution-row";
 import { GroundTruthRow, MajorityVoteRow } from "./ground-truth-row";
@@ -273,15 +273,15 @@ export const AnnotatorsDimensionsTable = ({
                         size="large"
                         user={annotator.user}
                         badge={reviewBadge}
-                        className={annotator.isPrediction ? "!bg-accent-plum-subtle text-accent-plum-bold" : undefined}
+                        className={annotator.isPrediction ? "!bg-accent-fig-subtle text-accent-fig-bold" : undefined}
                       >
-                        {annotator.isPrediction && <IconSparks size={18} />}
+                        {annotator.isPrediction && <AnnotationPredictionIcon size={18} />}
                       </Avatar>
                       <span className="text-label-small font-medium flex-1 truncate">{annotator.displayName}</span>
                       {ann?.ground_truth && (
                         <Tooltip title="Ground Truth">
-                          <span className="flex-shrink-0" style={{ color: "var(--canteloupe_400)" }}>
-                            <IconAnnotationGroundTruth />
+                          <span className="flex-shrink-0 text-accent-canteloupe-base">
+                            <StarIcon className="text-accent-canteloupe-base" />
                           </span>
                         </Tooltip>
                       )}

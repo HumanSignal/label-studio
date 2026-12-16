@@ -11,7 +11,7 @@
 
 import { useCallback, useMemo } from "react";
 import { cnm, Tooltip, Select, Badge, Button } from "@humansignal/ui";
-import { IconAnnotationGroundTruth } from "@humansignal/icons";
+import { StarIcon } from "@humansignal/icons";
 import type { DimensionInfo, GroundTruthCell, GroundTruthSource } from "./types";
 import type { ValueCount } from "./use-ground-truth";
 import { ValueChips, VALUE_CHIP_CLASS } from "./value-chips";
@@ -315,11 +315,7 @@ export const GroundTruthRow = ({
         <div className="flex items-start gap-tight">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-tighter font-medium">
-              <IconAnnotationGroundTruth
-                width={16}
-                height={16}
-                style={{ flexShrink: 0, color: "var(--canteloupe_400)" }}
-              />
+              <StarIcon size={16} className="flex-shrink-0 text-accent-canteloupe-base" />
               <span className="mr-tighter">Ground Truth</span>
               {status === "draft" ? (
                 <Badge variant="neutral" shape="square">

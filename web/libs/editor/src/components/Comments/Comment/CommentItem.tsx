@@ -2,7 +2,7 @@ import { observer } from "mobx-react";
 import type React from "react";
 import { type FC, useCallback, useContext, useMemo, useState } from "react";
 import { Tooltip, Avatar } from "@humansignal/ui";
-import { IconCheck, IconEllipsis } from "@humansignal/icons";
+import { CheckIcon, IconEllipsis } from "@humansignal/icons";
 import { Button } from "@humansignal/ui";
 import { Dropdown } from "@humansignal/ui";
 import { Menu } from "../../../common/Menu/Menu";
@@ -190,7 +190,7 @@ export const CommentItem: FC<CommentItemProps> = observer(
           </Space>
 
           <Space size="small">
-            <IconCheck className={cn("comment-item").elem("resolved").toClassName()} />
+            <CheckIcon className={cn("comment-item").elem("resolved").toClassName()} role="img" aria-label="Resolved" />
             <div className={cn("comment-item").elem("saving").mod({ hide: isPersisted }).toClassName()}>
               <div className={cn("comment-item").elem("dot").toClassName()} />
             </div>

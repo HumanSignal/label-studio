@@ -210,7 +210,12 @@
       justify-content: space-between;
 
       .outliner-item__control_type_predict {
-        width: 14px;
+        width: 20px;
+
+        & svg {
+          min-width: 20px;
+          min-height: 20px;
+        }
       }
 
       .outliner-item__control_type_score {
