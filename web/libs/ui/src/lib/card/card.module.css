@@ -7,6 +7,10 @@
   line-height: var(--line-height-headline-small);
 }
 
+.card[data-variant="negative"] .title {
+  color: var(--color-negative-content);
+}
+
 .description {
   color: var(--color-neutral-content-subtler);
   font-family: var(--font-family-body);

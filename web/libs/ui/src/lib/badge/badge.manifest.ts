@@ -25,7 +25,6 @@ export default defineManifest({
     "services/lso/web/libs/editor/src/components/SimpleBadge/SimpleBadge.jsx",
     "services/lso/web/libs/editor/src/components/TaskSummary/Chip.tsx",
     "services/lse/web/apps/labelstudio/src/components/Form/Elements/ChipInput/ChipInput.tsx",
-    "services/lse/web/apps/labelstudio/src/pages/Settings/PaymentsSettings/CopyToOtherProjects.tsx",
     "services/lse/web/apps/labelstudio/src/pages/Organization/OrganizationSettings/sections/SupportReportsTable.tsx",
   ],
 });

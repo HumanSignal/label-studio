@@ -21,9 +21,11 @@ const AccountSettingsSection = () => {
   const { extraSections = [] } = useAccountSettingsExtension();
   const { sectionId } = useParams<{ sectionId: string }>();
   const settings = useAtomValue(settingsAtom);
-  const contentClassName = clsx(styles.accountSettings__content, {
-    [styles.accountSettingsPadding]: window.APP_SETTINGS.billing !== undefined,
+  // The same page padding as organization settings, with the cards in a centred column inside it.
+  const shellClassName = clsx("flex min-h-full flex-1 flex-col p-wide", {
+    "pl-wider": window.APP_SETTINGS.billing !== undefined,
   });
+  const contentClassName = styles.accountSettings__content;
 
   const resolvedSections = useMemo(() => {
     return settings.data && !("error" in settings.data)
@@ -59,33 +61,37 @@ const AccountSettingsSection = () => {
 
   if (currentSection?.rendersOwnCards) {
     return (
-      <div className={contentClassName}>
-        <currentSection.component />
+      <div className={shellClassName}>
+        <div className={contentClassName}>
+          <currentSection.component />
+        </div>
       </div>
     );
   }
 
   return currentSection ? (
-    <div className={contentClassName}>
-      <Card className="w-full" key={currentSection.id}>
-        <CardHeader>
-          <div className="flex flex-col gap-tight">
-            <CardTitle>{currentSection.title}</CardTitle>
-            {currentSection.description && (
-              <CardDescription>
-                {isValidElement(currentSection.description) ? (
-                  currentSection.description
-                ) : (
-                  <currentSection.description />
-                )}
-              </CardDescription>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent>
-          <currentSection.component />
-        </CardContent>
-      </Card>
+    <div className={shellClassName}>
+      <div className={contentClassName}>
+        <Card className="w-full" key={currentSection.id}>
+          <CardHeader>
+            <div className="flex flex-col gap-tight">
+              <CardTitle>{currentSection.title}</CardTitle>
+              {currentSection.description && (
+                <CardDescription>
+                  {isValidElement(currentSection.description) ? (
+                    currentSection.description
+                  ) : (
+                    <currentSection.description />
+                  )}
+                </CardDescription>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent>
+            <currentSection.component />
+          </CardContent>
+        </Card>
+      </div>
     </div>
   ) : null;
 };

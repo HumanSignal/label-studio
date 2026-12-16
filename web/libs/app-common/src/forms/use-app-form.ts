@@ -204,6 +204,8 @@ export function useAppForm<TIn extends FormValues, TOut = TIn>(options: AppFormO
   const [status, setStatus] = useState<FormStatus>("idle");
   const isSubmitting = status === "saving";
   const [formError, setFormError] = useState<string | null>(null);
+  // True while the form's message comes from a rule with no field on screen: the next change clears it.
+  const invalidError = useRef(false);
   const onScreen = useRef(new Set<string>()).current;
   const savedTimer = useRef<ReturnType<typeof setTimeout>>();
   const saved = useRef(false);
@@ -237,6 +239,7 @@ export function useAppForm<TIn extends FormValues, TOut = TIn>(options: AppFormO
           const sent = form.getValues();
           auto.current.changed = false;
           clearTimeout(savedTimer.current);
+          invalidError.current = false;
           setFormError(null);
           setStatus("saving");
           let next: FormStatus = "idle";
@@ -290,7 +293,8 @@ export function useAppForm<TIn extends FormValues, TOut = TIn>(options: AppFormO
         (invalid) => {
           // An invalid value with no field on screen has nowhere to show its message: say it for the form.
           const hidden = invalidMessages(invalid as FieldErrors).filter(([name]) => !onScreen.has(name));
-          setFormError(hidden.length > 0 ? hidden.map(([, message]) => message).join(" ") : null);
+          invalidError.current = hidden.length > 0;
+          setFormError(invalidError.current ? hidden.map(([, message]) => message).join(" ") : null);
         },
       ),
     [api, form, showServerErrors, toast, onScreen, resetQuietly],
@@ -319,6 +323,10 @@ export function useAppForm<TIn extends FormValues, TOut = TIn>(options: AppFormO
           // Without a name, or while the form follows its record, the change is not the user's.
           if (!name || following.current) return;
           setStatus((current) => (current === "saving" ? current : "idle"));
+          if (invalidError.current) {
+            invalidError.current = false;
+            setFormError(null);
+          }
           if (!autosaveDelay) return;
           auto.current.changed = true;
           clearTimeout(auto.current.timer);

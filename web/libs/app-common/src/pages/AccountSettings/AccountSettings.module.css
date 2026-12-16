@@ -27,18 +27,12 @@
     gap: var(--spacing-wide);
     width: min(56rem, 100%);
     margin-inline: auto;
-    padding-block: var(--spacing-wide);
 
     & h1 {
       font-size: var(--font-size-headline-small);
       margin: 0;
     }
   }
-}
-
-.accountSettingsPadding {
-  padding-left: 0;
-  padding-right: 0;
 }
 
 .section {
