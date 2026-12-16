@@ -265,6 +265,13 @@ class _SsrfTestHandler(BaseHTTPRequestHandler):
             self.end_headers()
             return
 
+        if path == '/redirect-to-allowlisted':
+            self.send_response(302)
+            self.send_header('Location', 'http://easyocr-ml-backend.appx.humansignal.com/ok')
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return
+
         body = b'{"ok": true}'
         self.send_response(200)
         self.send_header('Content-Type', 'application/json')
@@ -418,3 +425,186 @@ def test_validate_url_blocks_unicode_banned_domain_entry(url):
     with patch('core.utils.io.socket.gethostbyname', side_effect=AssertionError('Unexpected DNS lookup')):
         with pytest.raises(SsrfBlockedUrlError):
             validate_upload_url(url, block_local_urls=True)
+
+
+_ML_BACKEND_ALLOWLIST = override_settings(
+    USER_ADDITIONAL_BANNED_DOMAINS=['humansignal.com'],
+    USER_ADDITIONAL_ALLOWED_DOMAINS=['*-ml-backend.appx.humansignal.com'],
+)
+
+
+@_ML_BACKEND_ALLOWLIST
+@pytest.mark.parametrize(
+    'url',
+    [
+        'https://easyocr-ml-backend.appx.humansignal.com/predict',
+        'https://SKLEARN-TEXT-CLASSIFIER-ML-BACKEND.Appx.HumanSignal.Com./predict',
+    ],
+)
+def test_validate_url_allows_allowlisted_domain_pattern(url):
+    with patch('core.utils.io.socket.gethostbyname', return_value=_PUBLIC_IP):
+        assert validate_upload_url(url, block_local_urls=True) is None
+
+
+@_ML_BACKEND_ALLOWLIST
+@pytest.mark.parametrize(
+    'url',
+    [
+        'https://ml-backend.appx.humansignal.com/predict',
+        'https://a.easyocr-ml-backend.appx.humansignal.com/predict',
+        'https://easyocr-ml-backend.humansignal.com/predict',
+    ],
+)
+def test_validate_url_blocks_hosts_outside_allowlist_pattern(url):
+    with patch('core.utils.io.socket.gethostbyname', return_value=_PUBLIC_IP):
+        with pytest.raises(SsrfBlockedUrlError):
+            validate_upload_url(url, block_local_urls=True)
+
+
+@override_settings(
+    USER_ADDITIONAL_BANNED_DOMAINS=['humansignal.com'],
+    USER_ADDITIONAL_ALLOWED_DOMAINS=['*-ml-backend.appx.humansignal.com'],
+)
+def test_resolve_host_blocks_hosts_outside_allowlist_pattern():
+    with patch('core.utils.io.socket.getaddrinfo', side_effect=AssertionError('Unexpected DNS lookup')):
+        with pytest.raises(SsrfBlockedUrlError):
+            resolve_host_for_ssrf('ml-backend.appx.humansignal.com', 443)
+
+
+@override_settings(
+    USE_DEFAULT_BANNED_SUBNETS=False,
+    USER_ADDITIONAL_BANNED_SUBNETS=[f'{_BANNED_IP}/32'],
+    USER_ADDITIONAL_BANNED_DOMAINS=['humansignal.com'],
+    USER_ADDITIONAL_ALLOWED_DOMAINS=['*-ml-backend.appx.humansignal.com'],
+)
+def test_validate_url_allows_additional_banned_subnet_for_allowlisted_host():
+    with patch('core.utils.io.socket.gethostbyname', return_value=_BANNED_IP):
+        assert validate_upload_url('https://easyocr-ml-backend.appx.humansignal.com/', block_local_urls=True) is None
+
+
+@override_settings(
+    USE_DEFAULT_BANNED_SUBNETS=False,
+    USER_ADDITIONAL_BANNED_SUBNETS=[f'{_BANNED_IP}/32'],
+    USER_ADDITIONAL_BANNED_DOMAINS=['humansignal.com'],
+    USER_ADDITIONAL_ALLOWED_DOMAINS=['*-ml-backend.appx.humansignal.com'],
+)
+def test_validate_url_blocks_additional_banned_subnet_for_other_hosts():
+    with patch('core.utils.io.socket.gethostbyname', return_value=_BANNED_IP):
+        with pytest.raises(SsrfBlockedUrlError):
+            validate_upload_url('https://appx.humansignal.com/', block_local_urls=True)
+
+
+@override_settings(
+    USE_DEFAULT_BANNED_SUBNETS=False,
+    USER_ADDITIONAL_BANNED_SUBNETS=[f'{_BANNED_IP}/32'],
+    USER_ADDITIONAL_ALLOWED_DOMAINS=['*-ml-backend.appx.humansignal.com'],
+)
+def test_resolve_host_allows_additional_banned_subnet_for_allowlisted_host():
+    records = [(socket.AF_INET, socket.SOCK_STREAM, 6, '', (_BANNED_IP, 443))]
+
+    with patch('core.utils.io.socket.getaddrinfo', return_value=records):
+        assert resolve_host_for_ssrf('easyocr-ml-backend.appx.humansignal.com', 443) == _BANNED_IP
+
+
+@override_settings(
+    USER_ADDITIONAL_BANNED_DOMAINS=['humansignal.com'],
+    USER_ADDITIONAL_ALLOWED_DOMAINS=['*-ml-backend.appx.humansignal.com'],
+)
+def test_validate_url_blocks_default_subnet_for_allowlisted_host():
+    with patch('core.utils.io.socket.gethostbyname', return_value='127.0.0.1'):
+        with pytest.raises(SsrfBlockedUrlError):
+            validate_upload_url('https://easyocr-ml-backend.appx.humansignal.com/', block_local_urls=True)
+
+
+@_ML_BACKEND_ALLOWLIST
+@pytest.mark.parametrize(
+    'host_header',
+    [
+        'main.appx.humansignal.com',
+        'other-ml-backend.appx.humansignal.com',
+        'localhost:8080',
+        '',
+        'easyocr-ml-backend.appx.humansignal.com:invalid',
+        'other.example@easyocr-ml-backend.appx.humansignal.com',
+        'easyocr-ml-backend.appx.humansignal.com/path',
+    ],
+)
+def test_ssrf_safe_request_blocks_allowlisted_host_with_mismatched_host_header(ssrf_test_server, host_header):
+    with (
+        patch('core.utils.io.socket.gethostbyname', return_value=_PUBLIC_IP),
+        patch.object(_SsrfTestHandler, 'do_GET', autospec=True, side_effect=_SsrfTestHandler.do_GET) as handle_request,
+    ):
+        with pytest.raises(SsrfBlockedUrlError) as blocked:
+            ssrf_safe_request(
+                'GET',
+                'http://easyocr-ml-backend.appx.humansignal.com/ok',
+                headers={'hOsT': host_header},
+                block_local_urls=True,
+                proxies={'http': ssrf_test_server},
+                timeout=1,
+            )
+
+    assert str(blocked.value.detail) == _SSRF_BLOCKED_DETAIL
+    handle_request.assert_not_called()
+
+
+@_ML_BACKEND_ALLOWLIST
+def test_ssrf_safe_request_checks_host_header_on_redirect_to_allowlisted_host(ssrf_test_server):
+    with (
+        patch('core.utils.io.socket.gethostbyname', return_value=_PUBLIC_IP),
+        patch.object(_SsrfTestHandler, 'do_GET', autospec=True, side_effect=_SsrfTestHandler.do_GET) as handle_request,
+    ):
+        with pytest.raises(SsrfBlockedUrlError):
+            ssrf_safe_request(
+                'GET',
+                'http://allowed.example/redirect-to-allowlisted',
+                headers={'Host': 'allowed.example'},
+                block_local_urls=True,
+                proxies={'http': ssrf_test_server},
+                timeout=1,
+            )
+
+    handle_request.assert_called_once()
+
+
+@_ML_BACKEND_ALLOWLIST
+@pytest.mark.parametrize(
+    'host_header',
+    [
+        None,
+        'easyocr-ml-backend.appx.humansignal.com',
+        'EASYOCR-ML-BACKEND.APPX.HUMANSIGNAL.COM.:80',
+    ],
+)
+def test_ssrf_safe_request_allows_allowlisted_host_with_matching_host_header(ssrf_test_server, host_header):
+    with patch('core.utils.io.socket.gethostbyname', return_value=_PUBLIC_IP):
+        response = ssrf_safe_request(
+            'GET',
+            'http://easyocr-ml-backend.appx.humansignal.com/ok',
+            headers={} if host_header is None else {'Host': host_header},
+            block_local_urls=True,
+            proxies={'http': ssrf_test_server},
+            timeout=1,
+        )
+
+    assert response.status_code == 200
+
+
+@_ssrf_test_subnets
+def test_ssrf_safe_request_keeps_custom_host_for_non_allowlisted_url(ssrf_test_server):
+    response = ssrf_safe_request(
+        'GET', f'{ssrf_test_server}/ok', headers={'Host': 'other.example'}, block_local_urls=True, timeout=1
+    )
+
+    assert response.status_code == 200
+
+
+@override_settings(
+    USE_DEFAULT_BANNED_SUBNETS=False,
+    USER_ADDITIONAL_BANNED_SUBNETS=['127.0.0.0/8'],
+    USER_ADDITIONAL_ALLOWED_DOMAINS=['127.0.0.1'],
+)
+def test_ssrf_safe_request_allows_allowlisted_host_on_additional_banned_subnet(ssrf_test_server):
+    response = ssrf_safe_request('GET', f'{ssrf_test_server}/ok', block_local_urls=True)
+
+    assert response.status_code == 200
