@@ -32,7 +32,7 @@ Click **Create Service Account** and complete the following fields:
 | Field | Description |
 |---|---|
 | **Name** | The name of the service account. This cannot be changed once the service account is created. |
-| **Organization role** | The role determines the level of programmatic access the service account has within the organization. For more information, see [User roles and permissions](admin_roles). <br><br>**Note:** You can later upgrade or downgrade the service account's role as needed. |
+| **Organization role** | The role determines the level of programmatic access the service account has within the organization. For more information, see [User roles and permissions](admin_roles). <br><br>**Note:** You can later upgrade or downgrade the service account's role as needed. <br><br>**Tip:** Give the service account the lowest role it needs. Avoid the Administrator role unless the integration manages members or organization settings. |
 | **Workspaces and projects** | For a service account with a role of Annotator, Reviewer, or Manager, assign it to one or more workspaces and/or projects. <br><br>**Note:** You can later change the workspaces/projects by assigning or removing the service account the same way you would with a standard user. Service accounts will appear in the user list when managing project and workspace members. |
 
 When you create the service account, you are provided an API token to use with it. You will have one chance to copy the token, so be sure to copy it to a secure location. 
@@ -52,7 +52,7 @@ Click the overflow menu next to the service account to view the following action
 
 ## Create a service account with the API
 
-Owners and Administrators can also create service accounts with the [Label Studio API](https://api.labelstud.io/api-reference/api-reference/organizations/service-accounts/create). A service account cannot create other service accounts.
+Owners and Administrators can also create service accounts with the [Label Studio API](https://api.labelstud.io/api-reference/api-reference/organizations/service-accounts/create). A service account cannot create other service accounts or reset service account tokens, even with the Administrator role.
 
 Send a `POST` request to `/api/organizations/<organization-id>/service-accounts/`, authenticated with your own [access token](access_tokens):
 
@@ -101,7 +101,7 @@ If you have reached your service account limit, the request returns a `403` erro
 | Action | Request |
 |---|---|
 | **List service accounts** | `GET /api/organizations/<organization-id>/memberships?user_type=service&is_deleted=false` <br><br>Without `is_deleted=false`, the list also includes deleted service accounts. <br><br>See [Get organization members](https://api.labelstud.io/api-reference/api-reference/organizations/members/list). |
-| **Reset token** | `POST /api/organizations/<organization-id>/service-accounts/<service-account-id>/token/reset/` <br><br>Revokes the service account's tokens and returns a new personal access token and access token. An access token issued before the reset can continue to work until it expires (around 5 minutes). <br><br>See [Reset service account token](https://api.labelstud.io/api-reference/api-reference/organizations/service-accounts/reset-token). |
+| **Reset token** | `POST /api/organizations/<organization-id>/service-accounts/<service-account-id>/token/reset/` <br><br>Revokes the service account's tokens and returns a new personal access token and access token. An access token issued before the reset can continue to work until it expires (around 5 minutes). <br><br>Only Owners and Administrators can reset a token. To rotate its own token, a service account can use [Rotate token](https://api.labelstud.io/api-reference/api-reference/tokens/rotate). <br><br>Every reset is recorded in the [activity logs](admin_logs), including who reset the token. <br><br>See [Reset service account token](https://api.labelstud.io/api-reference/api-reference/organizations/service-accounts/reset-token). |
 | **Delete** | `DELETE /api/organizations/<organization-id>/memberships/<service-account-id>/` <br><br>Removes the service account from the organization and revokes its tokens. <br><br>See [Soft delete an organization member](https://api.labelstud.io/api-reference/api-reference/organizations/members/delete). |
 
 The `<service-account-id>` is the `id` returned when you created the service account. It is also the `user` ID in the list of organization members.
