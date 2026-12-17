@@ -1,5 +1,4 @@
 import { observer } from "mobx-react";
-import { FF_DM_FAST_LOAD, isActive } from "@humansignal/core/lib/utils/feature-flags";
 import { useCallback, useContext, useMemo, useEffect, useRef } from "react";
 import AutoSizer from "react-virtualized-auto-sizer";
 import { FixedSizeGrid } from "react-window";
@@ -317,11 +316,7 @@ export const GridView = observer(({ data, view, loadMore, fields, onChange, hidd
                   width={width}
                   height={height}
                   rowHeight={finalRowHeight}
-                  overscanRowCount={
-                    isActive(FF_DM_FAST_LOAD)
-                      ? Math.min(4, Math.max(2, Math.floor(view.dataStore.pageSize / 4)))
-                      : Math.max(2, Math.floor(view.dataStore.pageSize / 2))
-                  }
+                  overscanRowCount={Math.max(2, Math.floor(view.dataStore.pageSize / 2))}
                   columnCount={columnCount}
                   rowCount={loadedRows}
                   columnWidth={width / columnCount - 9.5}

@@ -8,7 +8,7 @@ import { TabColumn } from "./tab_column";
 import { TabFilterType } from "./tab_filter_type";
 import { TabHiddenColumns } from "./tab_hidden_columns";
 import { serializeJsonForUrl, deserializeJsonFromUrl } from "@humansignal/core";
-import { FF_DM_FAST_LOAD, FF_PROJECT_DM_COLUMN_DEFAULTS, isActive } from "@humansignal/core/lib/utils/feature-flags";
+import { FF_PROJECT_DM_COLUMN_DEFAULTS, isActive } from "@humansignal/core/lib/utils/feature-flags";
 import { isEmpty } from "../../utils/helpers";
 import { projectDefaultsForNewTab } from "./project_column_defaults";
 import { resolvePreloaded } from "../../sdk/resolve-preloaded";
@@ -278,17 +278,9 @@ export const TabStore = types
         // Virtual-tab reload strips denied filters before the tasks request
         // (same policy as RefreshButton / initial apply).
         const queryBefore = selected.query;
-        const reloadOptions = isActive(FF_DM_FAST_LOAD) ? { immediate: true } : undefined;
-        let tasksPromise = selected.reload(reloadOptions);
+        let tasksPromise = selected.reload();
 
-        const finalizeSelection = () => {
-          if (!isAlive(self)) return;
-          notifyUnavailableOrdering(selected);
-          root.SDK.invoke("tabChanged", selected);
-          selected.selected._invokeChangeEvent();
-        };
-
-        if (selected.saved && selected.id && !options.skipTabRefresh) {
+        if (selected.saved && selected.id) {
           const latest = yield root.apiCall("tab", { tabId: selected.id });
           // Navigating away destroys the store while this request is in flight.
           if (!isAlive(self)) return;
@@ -297,20 +289,16 @@ export const TabStore = types
             // View-list payload can be stale on later tab switches. If the
             // single-view refresh changed filters/ordering, fetch tasks again.
             if (self.selected === selected && selected.query !== queryBefore) {
-              tasksPromise = selected.reload(reloadOptions);
+              tasksPromise = selected.reload();
             }
           }
         }
 
-        if (options.awaitTasks === false) {
-          Promise.resolve(tasksPromise)
-            .then(finalizeSelection)
-            .catch(() => {});
-          return;
-        }
-
         yield tasksPromise;
-        finalizeSelection();
+        if (!isAlive(self)) return;
+        notifyUnavailableOrdering(selected);
+        root.SDK.invoke("tabChanged", selected);
+        selected.selected._invokeChangeEvent();
       }
     }),
 
@@ -790,20 +778,11 @@ export const TabStore = types
 
       self.views.push(...snapshots);
 
-      const fastLoadProgressive = isActive(FF_DM_FAST_LOAD) && !labeling && !isDefined(taskID);
-
       yield self.setSelected(Number.isNaN(tabId) ? tab : tabId, {
         pushState: tab === undefined,
-        ...(fastLoadProgressive ? { skipTabRefresh: true, awaitTasks: false } : null),
       });
 
-      if (fastLoadProgressive) {
-        // Save any unsaved/normalized tab state in the background so the real DM shell +
-        // column-aligned row skeletons paint immediately without waiting on an extra round trip.
-        Promise.resolve(self.selected?.save?.()).catch(() => {});
-      } else {
-        yield self.selected?.save();
-      }
+      yield self.selected?.save();
 
       if (labeling) {
         getRoot(self).startLabelStream({

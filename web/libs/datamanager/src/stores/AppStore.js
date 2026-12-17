@@ -5,8 +5,7 @@ import {
   emitDatamanagerTabEvent,
   labelingDisplayViewFromLsf,
 } from "../utils/datamanagerTelemetry";
-import { FF_DM_FAST_LOAD, FF_PROJECT_DM_COLUMN_DEFAULTS, isActive } from "@humansignal/core/lib/utils/feature-flags";
-import { resolvePreloaded } from "../sdk/resolve-preloaded";
+import { FF_PROJECT_DM_COLUMN_DEFAULTS, isActive } from "@humansignal/core/lib/utils/feature-flags";
 import { History } from "../utils/history";
 import { isDefined } from "../utils/utils";
 import { Action } from "./Action";
@@ -609,16 +608,7 @@ export const AppStore = types
           : null;
 
       try {
-        const preloadedProject =
-          !options.force && !options.interaction && isActive(FF_DM_FAST_LOAD)
-            ? (self.SDK?.explorerPreload?.project ?? null)
-            : null;
-        if (preloadedProject && self.SDK?.explorerPreload) {
-          self.SDK.explorerPreload.project = null;
-        }
-        const newProject = preloadedProject
-          ? yield resolvePreloaded(preloadedProject, () => self.apiCall("project", params))
-          : yield self.apiCall("project", params);
+        const newProject = yield self.apiCall("project", params);
         const hasExistingProjectData = Object.entries(self.project ?? {}).length > 0;
         const hasNewProjectData = Object.entries(newProject ?? {}).length > 0;
 
@@ -692,15 +682,12 @@ export const AppStore = types
 
       self.viewsStore.fetchColumns();
 
-      const fastLoadEnabled = isActive(FF_DM_FAST_LOAD);
-      const skipInitialProjectFetch =
-        fastLoadEnabled && Boolean(self.SDK?.projectPreloaded) && isDefined(self.project?.id);
       const applyProjectDefaultsFirst = isActive(FF_PROJECT_DM_COLUMN_DEFAULTS);
 
       // FIT-2846: when project soft defaults are enabled, finish fetchProject before constructing
       // the first Default / virtual tab so defaults are available. Flag-off keeps parallel fetch.
       let projectFetched = true;
-      if (applyProjectDefaultsFirst && !skipInitialProjectFetch) {
+      if (applyProjectDefaultsFirst) {
         projectFetched = yield self.fetchProject();
       }
 
@@ -740,7 +727,7 @@ export const AppStore = types
         tabRequests.push(self.viewsStore.fetchSingleTab(tab, selectedItems ?? {}));
       }
 
-      if (applyProjectDefaultsFirst || skipInitialProjectFetch) {
+      if (applyProjectDefaultsFirst) {
         if (tabRequests.length) {
           yield Promise.all(tabRequests);
         }

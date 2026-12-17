@@ -1,5 +1,4 @@
 import {
-  FF_DM_FAST_LOAD,
   FF_FIT_ANNOTATIONS_VERTICAL_LAYOUT,
   FF_INTERFACE_AGENT_SESSIONS,
   FF_INTERFACES,
@@ -15,7 +14,7 @@ import {
  * (on-prem / LSO offline defaults), so existing customers see zero behavior change unless
  * explicitly targeted in LaunchDarkly or enabled via environment variable.
  */
-const FAIL_CLOSED_FLAGS = new Set<string>([FF_DM_FAST_LOAD, FF_LSE_PROJECT_DASHBOARDS_V3_AGREEMENT_OVER_TIME]);
+const FAIL_CLOSED_FLAGS = new Set<string>([FF_LSE_PROJECT_DASHBOARDS_V3_AGREEMENT_OVER_TIME]);
 
 const FLAGS_OVERRIDE: Record<string, boolean> = {
   // While it's safe to have overrides living here forever,

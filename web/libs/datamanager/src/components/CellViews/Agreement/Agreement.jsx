@@ -1,4 +1,3 @@
-import { getRoot } from "mobx-state-tree";
 import { useSDK } from "../../../providers/SDKProvider";
 import { isDefined } from "../../../utils/utils";
 import { useState } from "react";
