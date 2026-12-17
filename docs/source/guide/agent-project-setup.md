@@ -27,7 +27,7 @@ Coding agents change that. You describe what you want in plain English, and Clau
 A few things get better when you work this way:
 
 - Anyone on the team can drive it, because the instructions are sentences, not syntax.
-- Interfaces and prompts are versioned in Label Studio, so you can always see what was live and when.
+- Interfaces and Prompts are versioned in Label Studio, so you can always see what was live and when.
 - Every change the agent makes is a script you can read, rerun on the next project and roll back.
 
 We'll walk through one example, a contract extraction workflow, from setup to a project that pre-labels documents, routes work to reviewers and reports on quality.
