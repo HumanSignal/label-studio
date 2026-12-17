@@ -38,7 +38,7 @@ You can also select the checkboxes next to specific tasks and then click **Label
 When labeling a task, annotation information is contained within multiple side panels. You can rearrange the position of these panels by dragging and dropping them to your desired location. You can also collapse individual panels or the entire group of panels with the **Collapse** and **Collapse Group** buttons.
 
 <center>
-    <img src="../images/label-interface-panels.png" class="gif-border">
+    <img src="/images/label-interface-panels.png" class="gif-border">
     <i>Labeling interface example</i>
 </center>
 
@@ -61,7 +61,7 @@ This panel allows you to create and view [comments](https://docs.humansignal.com
 A list of updates made to the annotation. This includes when an annotation is submitted, updated, reviewed, or when a draft is created. A draft is only visible to the user that created it. You can click an entry to see the state of the annotation at that time. This action does not overwrite the current state of the annotation.
 
 <center>
-    <img src="../images/history-panel.png" style="width:50%" class="gif-border">
+    <img src="/images/history-panel.png" style="width:50%" class="gif-border">
     <i>View an annotation's history</i>
 </center>
 
@@ -148,7 +148,7 @@ You can create relations between two regions with both directions and labels. To
 3. Select the second region for the annotation to complete the relation.
 
 <center>
-    <img src="../images/relation.png" class="gif-border">
+    <img src="/images/relation.png" class="gif-border">
     <i>Add relations between regions</i>
 </center>
 
@@ -165,7 +165,7 @@ When annotators want to submit their current annotation but would like to exit t
 If they are not ready to submit their annotation, they can check to make sure their draft was saved in the **History** panel and then navigate to the **Projects** page to stop the [lead time](https://docs.humansignal.com/guide/dashboard_annotator#Annotation-performance-summaries) calculation from running. 
 
 <center>
-    <img src="../images/submit-and-exit.png" style="width: 80%" class="gif-border">
+    <img src="/images/submit-and-exit.png" style="width: 80%" class="gif-border">
     <i>Exit the labeling stream</i>
 </center>
 
@@ -204,7 +204,7 @@ Click the settings icon when labeling to configure the labeling interface to sui
 For example, keep a label selected after creating a region, display labels on bounding boxes, polygons and other regions while labeling, and show line numbers for text labeling.
 
 
-<center><img style="width: 50%" src='../images/lsf-settings.png' class="gif-border">
+<center><img style="width: 50%" src='/images/lsf-settings.png' class="gif-border">
 <i>Customize the labeling interface</i></center>
 
 You can also change the position of the annotation tabs (for **Quick View**), hide or show various controls and buttons, and review hotkey settings.
