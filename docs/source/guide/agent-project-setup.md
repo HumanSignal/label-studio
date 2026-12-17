@@ -1,11 +1,11 @@
 ---
-title: Guide to setting up a Label Studio project with a coding agent
+title: Agent-first project setup for Managers
 short: Agent-first project setup for Managers
 type: guide
 tier: enterprise
 order: 0
 order_enterprise: 499
-meta_title: Set up Label Studio Enterprise with a coding agent
+meta_title: Agent-first project setup for Managers
 meta_description: Use a coding agent such as Claude Code, Cursor or Codex to build a Label Studio Enterprise workflow with the SDK, from an empty account to pre-labeling, review and quality reporting.
 section: "Guides by role"
 ---
