@@ -313,7 +313,7 @@ function ModalForm() {
 
 /**
  * A form in a dialog: the modal gives the title, the form has none. Save and Cancel sit in the modal footer, and
- * Save stays disabled until something changes.
+ * Save is always enabled: an empty or invalid field shows its error on Save.
  */
 export const InAModal: Story = {
   render: () => <ModalForm />,

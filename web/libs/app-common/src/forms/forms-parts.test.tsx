@@ -79,12 +79,21 @@ afterEach(() => {
 
 const settingsSchema = z.object({ title: requiredText("Enter a name"), url: url() });
 
-function SettingsForm({ savedMessage }: { savedMessage?: string }) {
+function SettingsForm({
+  savedMessage,
+  allowUnchanged,
+  onUnchanged,
+}: {
+  savedMessage?: string;
+  allowUnchanged?: boolean;
+  onUnchanged?: () => void;
+}) {
   const form = useAppForm({
     schema: settingsSchema,
     values: { title: "Sentiment", url: "https://ml.example.com" },
     action: "updateProject",
     savedMessage,
+    onUnchanged,
   });
   return (
     <Form form={form}>
@@ -92,9 +101,12 @@ function SettingsForm({ savedMessage }: { savedMessage?: string }) {
         <FormInput form={form} name="title" label="Name" />
         <FormInput form={form} name="url" label="Backend URL" />
         <FormMessage />
-        <FormActions start={<span>2 fields</span>}>
+        <FormActions start={<span>2 fields</span>} allowUnchanged={allowUnchanged}>
           <Button type="button" look="outlined">
             Cancel
+          </Button>
+          <Button type="button" look="outlined" onClick={() => void form.submit()}>
+            Submit From Code
           </Button>
         </FormActions>
       </FormSection>
@@ -102,12 +114,27 @@ function SettingsForm({ savedMessage }: { savedMessage?: string }) {
   );
 }
 
+function EmptyForm({ disabledReason }: { disabledReason?: string }) {
+  const form = useAppForm({
+    schema: settingsSchema,
+    defaultValues: { title: "", url: "" },
+    action: "createProject",
+  });
+  return (
+    <Form form={form}>
+      <FormInput form={form} name="title" label="Name" />
+      <FormInput form={form} name="url" label="Backend URL" />
+      {disabledReason ? <FormActions disabled disabledReason={disabledReason} /> : <FormActions />}
+    </Form>
+  );
+}
+
 describe("FormActions", () => {
-  it("is disabled with nothing to save, waits while saving and shows Saved for a moment", async () => {
+  it("is enabled with nothing changed, waits while saving and shows Saved for a moment", async () => {
     const { callApi, settle } = manualApi();
     const { show } = withApi(<SettingsForm savedMessage="Settings saved successfully" />, callApi);
 
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).not.toBeDisabled();
 
     type("Name", "Sentiment v2");
     expect(screen.getByRole("button", { name: "Save" })).not.toBeDisabled();
@@ -136,6 +163,86 @@ describe("FormActions", () => {
     expect(button).not.toBeDisabled();
     expect(show).not.toHaveBeenCalled();
     expect(screen.getByText("A model with this name already exists")).toBeInTheDocument();
+  });
+
+  it("shows the field errors on Save instead of waiting for a change", async () => {
+    const callApi = mock();
+    withApi(<EmptyForm />, callApi);
+
+    await click("Save");
+
+    expect(screen.getByText("Enter a name")).toBeInTheDocument();
+    expect(screen.getByLabelText("Name")).toHaveAttribute("aria-invalid", "true");
+    expect(callApi).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing on Save with valid values and nothing changed, and says so in a toast", async () => {
+    const callApi = mock();
+    const { show } = withApi(<SettingsForm savedMessage="Settings saved successfully" />, callApi);
+
+    await click("Save");
+
+    await waitFor(() => expect(show).toHaveBeenCalledWith({ message: "No changes to save", type: "info" }));
+    expect(show).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Saved" })).not.toBeInTheDocument();
+    expect(callApi).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing on Enter with nothing changed either", async () => {
+    const callApi = mock();
+    const { show } = withApi(<SettingsForm />, callApi);
+
+    await act(async () => {
+      fireEvent.submit(screen.getByLabelText("Name").closest("form") as HTMLFormElement);
+    });
+
+    await waitFor(() => expect(show).toHaveBeenCalledWith({ message: "No changes to save", type: "info" }));
+    expect(callApi).not.toHaveBeenCalled();
+  });
+
+  it("runs onUnchanged instead of a request, so a modal can close", async () => {
+    const callApi = mock();
+    const onUnchanged = mock();
+    const { show } = withApi(<SettingsForm onUnchanged={onUnchanged} />, callApi);
+
+    await click("Save");
+
+    await waitFor(() => expect(onUnchanged).toHaveBeenCalledTimes(1));
+    expect(callApi).not.toHaveBeenCalled();
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  it("sends unchanged values when the form allows it", async () => {
+    const { callApi, settle } = manualApi();
+    withApi(<SettingsForm allowUnchanged />, callApi);
+
+    await click("Save");
+
+    expect(callApi).toHaveBeenCalledTimes(1);
+    expect(bodyOf(callApi)).toEqual({ title: "Sentiment", url: "https://ml.example.com" });
+    await settle();
+    expect(screen.getByRole("button", { name: "Saved" })).toBeInTheDocument();
+  });
+
+  it("sends unchanged values when the form submits itself from code", async () => {
+    const { callApi } = manualApi();
+    withApi(<SettingsForm />, callApi);
+
+    await click("Submit From Code");
+
+    expect(callApi).toHaveBeenCalledTimes(1);
+  });
+
+  it("explains a disabled Save in a tooltip", async () => {
+    withApi(<EmptyForm disabledReason="Only the organization owner can change this." />, mock());
+
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toBeDisabled();
+    await act(async () => {
+      fireEvent.mouseEnter(save.parentElement ?? save);
+    });
+    expect(await screen.findByText("Only the organization owner can change this.")).toBeInTheDocument();
   });
 
   it("renders the section header, the extra buttons and the start slot", () => {
@@ -213,7 +320,7 @@ describe("FormModal", () => {
     const { callApi, settle } = manualApi();
     withApi(<ModalForm />, callApi);
 
-    expect(screen.getByRole("button", { name: "Save Model" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save Model" })).not.toBeDisabled();
     type("Name", "Sentiment v2");
     await click("Save Model");
 
@@ -572,7 +679,7 @@ function MetricForm({ onFieldsChange }: { onFieldsChange: () => void }) {
   return (
     <Form form={form}>
       <ServerFields form={form} groups={metricGroups("iou")} onFieldsChange={onFieldsChange} />
-      <FormActions allowUnchanged />
+      <FormActions />
     </Form>
   );
 }
@@ -683,7 +790,7 @@ describe("review fixes", () => {
           Fix
         </Button>
         <FormMessage />
-        <FormActions allowUnchanged />
+        <FormActions />
       </Form>
     );
   }
@@ -905,7 +1012,7 @@ describe("second review fixes", () => {
         <FormInput form={form} name="a" label="A" />
         <FormInput form={form} name="b" label="B" />
         <FormMessage />
-        <FormActions allowUnchanged />
+        <FormActions />
       </Form>
     );
   }
@@ -981,7 +1088,7 @@ describe("second review fixes", () => {
           description="HTTP verb"
           options={[{ value: "POST", label: "POST" }]}
         />
-        <FormActions allowUnchanged />
+        <FormActions />
       </Form>
     );
   }
@@ -1063,7 +1170,7 @@ describe("errorToast", () => {
       <Form form={form}>
         <FormInput form={form} name="name" label="Name" />
         <FormMessage />
-        <FormActions allowUnchanged />
+        <FormActions />
       </Form>
     );
   }

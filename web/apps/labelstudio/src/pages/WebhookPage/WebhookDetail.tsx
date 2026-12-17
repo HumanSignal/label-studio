@@ -94,6 +94,7 @@ const WebhookDetail = ({ webhook, webhooksInfo, fetchWebhooks, onBack, onSelectA
   const values = useMemo(() => toValues(webhook), [webhook]);
 
   const form = useAppForm({
+    onUnchanged: onBack,
     schema,
     values,
     action: webhook === null ? "createWebhook" : "updateWebhook",
