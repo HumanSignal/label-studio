@@ -63,13 +63,21 @@ Check whether Python 3 and Node.js are installed on this computer. If either is 
 
 The agent should report version numbers for Python, Node.js and the SDK, and confirm the skill is installed. Installers may ask for your computer's password; type it yourself when prompted. On Windows, open a new terminal afterwards so the new tools are found. Restart the agent afterwards so it picks up the skill.
 
-#### Manually
+#### Install manually
+
+You can also install these tools manually.
+
+<details>
+<summary>Install without an agent </summary>
+<br>
 
 1. Open a terminal. On a Mac, press Cmd+Space, type Terminal and press Return. On Windows, open the Start menu, type PowerShell and press Enter.
 2. Check what you have: type `python3 --version` (on Windows, `python --version`) and `node --version`, pressing Return after each. If both print a version number, skip to step 5.
 3. If you need Python, download it from [python.org/downloads](https://www.python.org/downloads/) and run the installer with the default settings. On Windows, tick **Add python.exe to PATH** first.
 4. If you need Node.js, download the LTS version from [nodejs.org](https://nodejs.org/) and run the installer.
 5. Open a new terminal and run `pip install label-studio-sdk` (on a Mac you may need `pip3`), then `npx skills add humansignal/create-interface-skill --skill create-interface-skill -g -a claude-code` (swap `claude-code` for `cursor` or `codex`). Restart your agent.
+
+</details>
 
 ### Setting up the SDK and your agent
 
