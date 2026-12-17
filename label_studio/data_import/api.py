@@ -1018,6 +1018,8 @@ class UploadedFileResponse(generics.RetrieveAPIView):
         file = settings.UPLOAD_DIR + ('/' if not settings.UPLOAD_DIR.endswith('/') else '') + filename
         logger.debug(f'Fetch uploaded file by user {request.user.id} => {file}')
         file_upload = FileUpload.objects.filter(file=file).last()
+        if file_upload is None:
+            return Response(status=status.HTTP_404_NOT_FOUND)
 
         if not file_upload.has_permission(request.user):
             return Response(status=status.HTTP_403_FORBIDDEN)
