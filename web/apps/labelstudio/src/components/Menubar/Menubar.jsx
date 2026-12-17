@@ -2,14 +2,14 @@ import { createContext, useCallback, useEffect, useMemo, useRef, useState } from
 import { StaticContent } from "../../app/StaticContent/StaticContent";
 import {
   IconBook,
-  IconFolder,
-  IconHome,
+  LsProjectIcon,
+  LsHomeIcon,
   IconHotkeys,
-  IconPeople,
+  LsPeopleIcon,
   IconPersonInCircle,
   IconPin,
   IconTerminal,
-  IconDoor,
+  LsLogOutIcon,
   IconGithub,
   IconSlack,
 } from "@humansignal/icons";
@@ -193,7 +193,7 @@ export const Menubar = ({ enabled, defaultOpened, defaultPinned, children, onSid
                 />
                 {/* <Menu.Item label="Dark Mode"/> */}
                 <Menu.Item
-                  icon={<IconDoor />}
+                  icon={<LsLogOutIcon aria-hidden />}
                   label="Log Out"
                   href={absoluteURL("/logout")}
                   data-external
@@ -254,9 +254,9 @@ export const Menubar = ({ enabled, defaultOpened, defaultPinned, children, onSid
               style={{ width: 240 }}
             >
               <Menu>
-                <Menu.Item label="Home" to="/" icon={<IconHome />} data-external exact />
-                <Menu.Item label="Projects" to="/projects" icon={<IconFolder />} data-external exact />
-                <Menu.Item label="Organization" to="/organization" icon={<IconPeople />} data-external exact />
+                <Menu.Item label="Home" to="/" icon={<LsHomeIcon />} data-external exact />
+                <Menu.Item label="Projects" to="/projects" icon={<LsProjectIcon />} data-external exact />
+                <Menu.Item label="Organization" to="/organization" icon={<LsPeopleIcon />} data-external exact />
 
                 <Menu.Spacer />
 

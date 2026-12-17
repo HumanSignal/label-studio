@@ -1,6 +1,9 @@
 export * from "./icons";
 // HumanSignal icons drawn in the Phosphor style (FIT-3911).
 export * from "./custom-icons";
+export * from "./product-icons";
+export { ReactComponent as AnnotationCountIcon } from "./annotation.svg";
+export { ReactComponent as PredictionCountIcon } from "./spark-square.svg";
 
 export { ReactComponent as IconAIAssistant } from "./ai-assistant.svg";
 export { ReactComponent as IconAllProjects } from "./all-projects.svg";

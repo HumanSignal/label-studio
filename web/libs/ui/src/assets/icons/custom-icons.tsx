@@ -8,24 +8,10 @@
  *
  * Name them `<Thing>Icon`, never `Icon<Thing>`: the design-system check treats `Icon*` names as legacy icons.
  */
-import { forwardRef, type ReactElement, type ReactNode } from "react";
-import { IconBase, type IconProps, type IconWeight } from "./icons";
-
-const SCALE = 256 / 24;
-const WEIGHTS: IconWeight[] = ["thin", "light", "regular", "bold", "fill", "duotone"];
+import { customIcon } from "./create-custom-icon";
 
 const stroke = { stroke: "currentColor", strokeWidth: 1.5, fill: "none" } as const;
 const roundStroke = { ...stroke, strokeLinecap: "round", strokeLinejoin: "round" } as const;
-
-function customIcon(displayName: string, drawing: ReactNode) {
-  const glyph: ReactElement = <g transform={`scale(${SCALE})`}>{drawing}</g>;
-  const weights = new Map<IconWeight, ReactElement>(WEIGHTS.map((weight) => [weight, glyph]));
-  const Icon = forwardRef<SVGSVGElement, IconProps>((props, ref) => (
-    <IconBase ref={ref} {...props} weights={weights} />
-  ));
-  Icon.displayName = displayName;
-  return Icon;
-}
 
 /** A box with corner handles: the frame shared by the annotation icons. */
 const boxFrame = (
@@ -38,7 +24,7 @@ const boxFrame = (
   </>
 );
 
-/** An annotation was submitted; also the annotation count in the Data Manager. */
+/** An annotation was submitted. */
 export const AnnotationSubmittedIcon = customIcon("AnnotationSubmittedIcon", boxFrame);
 
 /** An annotation draft: an incomplete box (the Annotating task state). */
@@ -84,7 +70,7 @@ export const AnnotationPropagatedIcon = customIcon(
   </>,
 );
 
-/** A model prediction: the sparkles. Also the prediction count in the Data Manager. */
+/** A model prediction. */
 export const AnnotationPredictionIcon = customIcon(
   "AnnotationPredictionIcon",
   <>

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useParams as useRouterParams } from "react-router";
 import { Redirect } from "react-router-dom";
+import { LsCreateProjectIcon } from "@humansignal/icons";
 import { Button, Spinner } from "@humansignal/ui";
 import { Oneof } from "../../components/Oneof/Oneof";
 import { ApiContext } from "../../providers/ApiProvider";
@@ -162,7 +163,7 @@ ProjectsPage.routes = ({ store }) => [
 ProjectsPage.context = ({ openModal, showButton }) => {
   if (!showButton) return null;
   return (
-    <Button onClick={openModal} size="small" aria-label="Create new project">
+    <Button onClick={openModal} size="small" leading={<LsCreateProjectIcon />} aria-label="Create new project">
       Create
     </Button>
   );

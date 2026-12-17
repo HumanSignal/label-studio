@@ -1,6 +1,6 @@
 import { SampleDatasetSelect } from "@humansignal/app-common/blocks/SampleDatasetSelect/SampleDatasetSelect";
 import { ff, formatFileSize } from "@humansignal/core";
-import { FileArrowUpIcon, InfoIcon, TrashIcon, UploadSimpleIcon, WarningCircleIcon } from "@humansignal/icons";
+import { FileArrowUpIcon, InfoIcon, TrashIcon, LsImportIcon, WarningCircleIcon } from "@humansignal/icons";
 import { cn as scn, Card } from "@humansignal/ui";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { useAPI } from "../../../providers/ApiProvider";
@@ -377,7 +377,7 @@ export const ImportPage = ({
           look="outlined"
           type="button"
           onClick={() => document.getElementById("file-input").click()}
-          leading={<UploadSimpleIcon size={18} weight="bold" />}
+          leading={<LsImportIcon size={18} />}
           aria-label="Upload file"
         >
           Upload {files.uploaded.length ? "More " : ""}Files

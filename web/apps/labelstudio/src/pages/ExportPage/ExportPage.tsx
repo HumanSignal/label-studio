@@ -2,7 +2,14 @@ import { useEffect, useState } from "react";
 import { useHistory } from "react-router";
 import { z } from "zod";
 import { Badge, Button, CodeBlock, Message, ModalWindow, Radio, Typography } from "@humansignal/ui";
-import { ArrowSquareOutIcon, BookOpenIcon, CodeIcon, TerminalIcon, WarningCircleIcon } from "@humansignal/icons";
+import {
+  LsExportIcon,
+  ArrowSquareOutIcon,
+  BookOpenIcon,
+  CodeIcon,
+  TerminalIcon,
+  WarningCircleIcon,
+} from "@humansignal/icons";
 import { Form, FormMessage, FormRadioGroup, useAppForm, useFormValue } from "@humansignal/app-common/forms";
 import { useAPI } from "../../providers/ApiProvider";
 import { useFixedLocation, useParams } from "../../providers/RoutesProvider";
@@ -162,6 +169,7 @@ export const ExportPage = () => {
             form={EXPORT_FORM_ID}
             className="w-[135px]"
             waiting={downloading}
+            leading={<LsExportIcon />}
             aria-label="Export data"
           >
             Export
