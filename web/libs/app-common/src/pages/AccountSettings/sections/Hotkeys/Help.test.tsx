@@ -12,6 +12,7 @@ describe("Hotkey Help customization link", () => {
   const originalUser = window.APP_SETTINGS.user;
   const originalLookupHotkey = window.APP_SETTINGS.lookupHotkey;
   const originalEditorKeymap = window.APP_SETTINGS.editor_keymap;
+  const originalHostname = window.APP_SETTINGS.hostname;
   let aroundTransitionSpy: ReturnType<typeof spyOn> | null = null;
 
   beforeEach(() => {
@@ -34,6 +35,7 @@ describe("Hotkey Help customization link", () => {
     window.APP_SETTINGS.user = originalUser;
     window.APP_SETTINGS.lookupHotkey = originalLookupHotkey;
     window.APP_SETTINGS.editor_keymap = originalEditorKeymap;
+    window.APP_SETTINGS.hostname = originalHostname;
     document.body.style.overflow = "";
     effectiveHotkeys.resetForTests();
   });
@@ -43,7 +45,7 @@ describe("Hotkey Help customization link", () => {
     renderHelp();
 
     const link = await screen.findByRole("link", { name: "Customize for this project" });
-    expect(link).toHaveAttribute("href", "/user/account/hotkeys?project=123");
+    expect(link).toHaveAttribute("href", "http://localhost/user/account/hotkeys?project=123");
   });
 
   it("shows the title once, in the dialog header", async () => {
@@ -58,7 +60,25 @@ describe("Hotkey Help customization link", () => {
     renderHelp();
 
     const link = await screen.findByRole("link", { name: "Customize hotkeys" });
-    expect(link).toHaveAttribute("href", "/user/account/hotkeys");
+    expect(link).toHaveAttribute("href", "http://localhost/user/account/hotkeys");
+  });
+
+  it("keeps the subpath Label Studio is served under", async () => {
+    window.APP_SETTINGS.hostname = "https://example.com/label-studio/";
+    window.history.pushState({}, "", "/label-studio/user/account");
+    renderHelp();
+
+    const link = await screen.findByRole("link", { name: "Customize hotkeys" });
+    expect(link).toHaveAttribute("href", "https://example.com/label-studio/user/account/hotkeys");
+  });
+
+  it("keeps the subpath in the project customization link", async () => {
+    window.APP_SETTINGS.hostname = "/label-studio";
+    window.history.pushState({}, "", "/label-studio/projects/123/data");
+    renderHelp();
+
+    const link = await screen.findByRole("link", { name: "Customize for this project" });
+    expect(link).toHaveAttribute("href", "/label-studio/user/account/hotkeys?project=123");
   });
 
   it("displays the active project-effective shortcut without replacing the account baseline", async () => {
