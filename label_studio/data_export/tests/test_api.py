@@ -1,11 +1,15 @@
+import json
 from unittest.mock import ANY, patch
 
 from data_export.api import ExportDownloadAPI, async_convert
 from data_export.models import ConvertedFormat, Export
 from django.core.files.base import ContentFile
+from django.db import connection
 from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
 from projects.tests.factories import ProjectFactory
 from rest_framework.test import APIRequestFactory, APITestCase, force_authenticate
+from tasks.tests.factories import AnnotationDraftFactory, AnnotationFactory, PredictionFactory, TaskFactory
 from tests.utils import mock_feature_flag
 
 ASYNC_EXPORT_FLAG = 'fflag_fix_all_lsdv_4813_async_export_conversion_22032023_short'
@@ -343,3 +347,26 @@ class TestExportDownloadConvertedFormatStatus(APITestCase):
 
         assert response.status_code == 200
         assert b''.join(response.streaming_content) == b'a,b\n1,2\n'
+
+
+class TestExportAPIQueryCount(APITestCase):
+    def _export_query_count(self, n_tasks):
+        project = ProjectFactory()
+        for _ in range(n_tasks):
+            task = TaskFactory(project=project)
+            annotation = AnnotationFactory(task=task)
+            PredictionFactory(task=task)
+            draft = AnnotationDraftFactory(task=task, annotation=annotation)
+            task.comment_authors.add(draft.user)
+
+        self.client.force_authenticate(user=project.created_by)
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(f'/api/projects/{project.id}/export?exportType=JSON')
+        assert response.status_code == 200
+        assert len(json.loads(b''.join(response.streaming_content))) == n_tasks
+        return len(queries)
+
+    def test_query_count_does_not_grow_with_tasks(self):
+        # Every task has its own draft author and comment author, so drafts, their users and
+        # comment authors must be loaded per batch of tasks, not per task or per user.
+        assert self._export_query_count(3) == self._export_query_count(30)
