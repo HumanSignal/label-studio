@@ -119,9 +119,22 @@
   }
 }
 
+/* Ghost: only the value, in the outlined trigger's box. The border stays, transparent, so the text keeps its inset. */
+.selectTrigger.ghost,
+.selectTrigger.ghost:hover {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
+}
+
 .selectCaret {
   height: var(--select-trigger-caret-size);
   width: var(--select-trigger-caret-size);
+}
+
+.ghostCaret {
+  visibility: hidden;
 }
 
 .selectLoading {

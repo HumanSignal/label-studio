@@ -280,6 +280,7 @@ const SelectBase = forwardRef(
       contentClassName,
       contentProps,
       size,
+      look = "outlined",
       searchFilter,
       onSearch,
       selectedValueRenderer,
@@ -826,7 +827,39 @@ const SelectBase = forwardRef(
       displayOnly,
     ]);
 
-    const combobox = (
+    const ghost = look === "ghost";
+    const triggerSizeClasses = {
+      [styles.sizeSmaller]: size === "smaller",
+      [styles.sizeSmall]: size === "small",
+    };
+    const triggerTestId =
+      props?.dataTestid ??
+      props?.testId ??
+      `select-trigger${props?.name ? `-${props?.name?.replace?.(/\s/g, "-")}` : ""}${value ? `-${value}` : ""}`;
+    const displayContent = (
+      <span
+        className={cnm(
+          "flex flex-1 text-left gap-2 max-w-full overflow-hidden",
+          selectedOptions?.length && styles.value,
+        )}
+        data-testid="select-display-value"
+      >
+        {renderSelected ? renderSelected?.(selectedOptions, props?.placeholder) : displayValue}
+      </span>
+    );
+
+    const combobox = ghost ? (
+      <div
+        className={cnm(styles.selectTrigger, styles.ghost, triggerSizeClasses, triggerClassName)}
+        data-testid={triggerTestId}
+        data-value={value ?? ""}
+        data-look="ghost"
+      >
+        {displayContent}
+        {/* Holds the caret's room, so a trailing badge sits where it sits in an outlined Select. */}
+        <span aria-hidden="true" className={cnm(styles.selectCaret, styles.ghostCaret, "shrink-0")} />
+      </div>
+    ) : (
       <Popover
         open={isOpen}
         onOpenChange={(_isOpen) => {
@@ -848,18 +881,13 @@ const SelectBase = forwardRef(
                   [styles.isOpen]: isOpen,
                   [styles.isDisabled]: disabled,
                   [styles.isInvalid]: invalid || error,
-                  [styles.sizeSmaller]: size === "smaller",
-                  [styles.sizeSmall]: size === "small",
                 },
+                triggerSizeClasses,
                 // Last so documented triggerClassName overrides (e.g. FilterShell value half).
                 triggerClassName,
               )}
               type="button"
-              data-testid={
-                props?.dataTestid ??
-                props?.testId ??
-                `select-trigger${props?.name ? `-${props?.name?.replace?.(/\s/g, "-")}` : ""}${value ? `-${value}` : ""}`
-              }
+              data-testid={triggerTestId}
               ref={triggerRef}
               data-name={props?.name}
               data-value={value ?? ""}
@@ -874,15 +902,7 @@ const SelectBase = forwardRef(
                 (label && description ? `${triggerId}-description` : undefined)
               }
             >
-              <span
-                className={cnm(
-                  "flex flex-1 text-left gap-2 max-w-full overflow-hidden",
-                  selectedOptions?.length && styles.value,
-                )}
-                data-testid="select-display-value"
-              >
-                {renderSelected ? renderSelected?.(selectedOptions, props?.placeholder) : displayValue}
-              </span>
+              {displayContent}
               <CaretDownIcon
                 weight={controlIconWeight(size)}
                 className={cnm(

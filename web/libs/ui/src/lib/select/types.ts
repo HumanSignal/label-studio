@@ -154,6 +154,12 @@ export type SelectProps<T, A extends SelectOption<T>[]> = {
   isLoading?: boolean;
   dataTestid?: string;
   size?: ControlSize | SelectSize | undefined;
+  /**
+   * How the trigger is drawn. `outlined` (default) is the field. `ghost` draws only the value, in the same box,
+   * padding and caret room with a transparent border, and never opens: a read-only value in a column of
+   * editable Selects, whose text and trailing content line up with theirs.
+   */
+  look?: "outlined" | "ghost";
   onSearch?: (value: string) => void;
   selectFirstIfEmpty?: boolean;
   renderSelected?: (selectedOptions?: A[number][], placeholder?: string) => React.ReactNode | string;

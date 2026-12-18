@@ -528,6 +528,46 @@ export const WithGroupByAndOptionRenderer: Story = {
 };
 
 /**
+ * `look="ghost"` draws only the value, in the outlined trigger's box: transparent border, no fill, no caret, never
+ * opens. Give a read-only row the same props as its editable neighbours and the text and badges line up.
+ */
+export const GhostLook: Story = {
+  render: () => {
+    const roles = [
+      { value: "AN", label: "Annotator" },
+      { value: "RE", label: "Reviewer" },
+      { value: "MA", label: "Manager" },
+    ];
+    const roleCell = (value: string, look?: "ghost", inactive?: boolean) => (
+      <Select
+        look={look}
+        value={value}
+        options={roles}
+        size="small"
+        renderSelected={(selected) => (
+          <span className="flex w-full items-center justify-between gap-tight">
+            <span>{(selected?.[0] as any)?.label}</span>
+            {inactive && (
+              <Badge variant="warning" size="small">
+                Inactive
+              </Badge>
+            )}
+          </span>
+        )}
+      />
+    );
+    return (
+      <div className="flex w-[240px] flex-col gap-tight">
+        {roleCell("AN")}
+        {roleCell("MA", "ghost")}
+        {roleCell("RE", undefined, true)}
+        {roleCell("MA", "ghost", true)}
+      </div>
+    );
+  },
+};
+
+/**
  * `listHeader` sits under the search field and above the options, so column headings for a custom
  * `optionRenderer` stay pinned while the list scrolls.
  */

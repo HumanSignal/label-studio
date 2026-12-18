@@ -28,6 +28,8 @@ mockModule("./select.module.css", () => ({
   selectedItemsCaret: "selectedItemsCaret",
   selectedItemsTitle: "selectedItemsTitle",
   selectedItemsContent: "selectedItemsContent",
+  ghost: "ghost",
+  ghostCaret: "ghostCaret",
 }));
 
 // Mock react-window and react-window-infinite-loader to capture props
@@ -694,6 +696,55 @@ describe("Select Component", () => {
       expect(follows(search, listHeader)).toBe(true);
       expect(list?.contains(listHeader)).toBe(false);
       expect(follows(listHeader, list as Node)).toBe(true);
+    });
+  });
+
+  describe("Ghost look", () => {
+    const roles = [
+      { value: "AN", label: "Annotator" },
+      { value: "RE", label: "Reviewer" },
+    ] as any;
+
+    it("draws the value in the trigger box without a button, so it never opens", () => {
+      render(
+        <Select
+          look="ghost"
+          value="RE"
+          options={roles}
+          dataTestid="role"
+          size="small"
+          triggerClassName="extra"
+          renderSelected={() => <span>Reviewer, Inactive</span>}
+        />,
+      );
+      const trigger = screen.getByTestId("role");
+      expect(trigger.tagName).toBe("DIV");
+      expect(trigger).toHaveClass("selectTrigger", "ghost", "sizeSmall", "extra");
+      expect(trigger).toHaveAttribute("data-look", "ghost");
+      expect(trigger).toHaveTextContent("Reviewer, Inactive");
+      expect(screen.queryByRole("button")).toBeNull();
+      fireEvent.click(trigger);
+      expect(screen.queryByTestId("select-popup")).toBeNull();
+    });
+
+    it("keeps the caret's room so trailing content lines up with an outlined Select", () => {
+      render(<Select look="ghost" value="AN" options={roles} dataTestid="role" />);
+      const caret = screen.getByTestId("role").querySelector(".ghostCaret");
+      expect(caret).toBeInTheDocument();
+      expect(caret).toHaveAttribute("aria-hidden", "true");
+    });
+
+    it("shows the selected label through selectedValueRenderer like the outlined trigger", () => {
+      render(
+        <Select
+          look="ghost"
+          value="AN"
+          options={roles}
+          dataTestid="role"
+          selectedValueRenderer={(option: any) => <span>{`Role: ${option?.label}`}</span>}
+        />,
+      );
+      expect(screen.getByTestId("role")).toHaveTextContent("Role: Annotator");
     });
   });
 
