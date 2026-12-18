@@ -113,7 +113,7 @@ Next, write down your house rules once. Save the following as `CLAUDE.md` (Claud
 
 Say you're building a contract extraction workflow. Annotators read each agreement and record things like governing law, termination rights and liability caps, and a model pre-fills the answers. With Interfaces, you build one labeling Interface and set the labels per project, and everything else reads that one list.
 
-[Diagram of one published Contract extraction Interface used by two projects, a pilot project and a supplier project. Each project has its own labels from its own params.json, and the labeling screen and Prompts read each project's labels.](/images/agent-workflow-1.png)
+![Diagram of one published Contract extraction Interface used by two projects, a pilot project and a supplier project. Each project has its own labels from its own params.json, and the labeling screen and Prompts read each project's labels.](/images/agent-workflow-1.png)
 
 ### 1. Write the labels as project params
 
