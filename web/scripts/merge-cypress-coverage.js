@@ -18,10 +18,11 @@ function parseArgs() {
   return { chunksDir, out };
 }
 
-function mergeChunkEntries(entries) {
+function mergeChunkEntries(entries, filePath) {
   if (entries.length === 0) return null;
   if (entries.length === 1) return entries[0];
   const merged = {
+    path: entries[0].path || filePath,
     statementMap: {},
     s: {},
     branchMap: entries[0].branchMap || {},
@@ -97,7 +98,7 @@ function mergeCoverage(chunkPaths) {
   }
   const merged = {};
   for (const [file, entries] of Object.entries(byPath)) {
-    const m = mergeChunkEntries(entries);
+    const m = mergeChunkEntries(entries, file);
     if (m) merged[file] = m;
   }
   return merged;

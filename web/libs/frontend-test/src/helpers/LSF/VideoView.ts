@@ -1,7 +1,6 @@
 import TriggerOptions = Cypress.TriggerOptions;
 import ObjectLike = Cypress.ObjectLike;
 import ClickOptions = Cypress.ClickOptions;
-import { SINGLE_FRAME_TIMEOUT } from "../../../../editor/tests/integration/e2e/utils/constants";
 import { withMedia } from "@humansignal/frontend-test/helpers/utils/media/MediaMixin";
 import type { ViewWithMedia } from "@humansignal/frontend-test/helpers/utils/media/types";
 
@@ -258,8 +257,7 @@ class VideoViewHelper extends withMedia(
     toggleConfigModal() {
       cy.log("Toggle video config modal");
       this.configButton.click();
-      // Wait for modal animation
-      cy.wait(100);
+      cy.waitForFrames(2);
     }
 
     enableLoopTimelineRegion() {
@@ -442,29 +440,25 @@ class VideoViewHelper extends withMedia(
     }
 
     verifyPlayingRange(startPositionMax: number, endPosition: number, withoutStopping = false) {
-      const checkFrame = (lastFrame, rewind = false, waitTimes = 10) => {
-        VideoView.getCurrentFrame().then((frame) => {
-          if (withoutStopping ? frame > endPosition : frame === endPosition) {
-            // Sequence of frames is the same as expected
-            return;
-          }
-          if (rewind) {
-            // If rewinding, we expect to see frames going back
-            expect(frame).to.be.lessThan(lastFrame);
-          } else {
-            if (frame === lastFrame && waitTimes--) {
-              // If we hit the same frame, wait a bit and check again
-              cy.wait(SINGLE_FRAME_TIMEOUT);
-              checkFrame(lastFrame, rewind, waitTimes);
-              return;
-            }
-            expect(frame).to.be.greaterThan(lastFrame);
-          }
-          cy.wait(SINGLE_FRAME_TIMEOUT);
-          checkFrame(frame);
-        });
-      };
-      checkFrame(startPositionMax, true);
+      let lastFrame = startPositionMax;
+      let rewound = false;
+
+      this.frameCounter.should(($el) => {
+        const frame = Number.parseInt($el.text().split(" ")[0], 10);
+        if (!rewound) {
+          expect(frame, "rewound frame").to.be.lessThan(startPositionMax);
+          rewound = true;
+          lastFrame = frame;
+        } else {
+          expect(frame, "frame should not go backward while playing").to.be.at.least(lastFrame);
+          lastFrame = frame;
+        }
+        if (withoutStopping) {
+          expect(frame, `expected frame > ${endPosition}`).to.be.greaterThan(endPosition);
+        } else {
+          expect(frame, `expected frame === ${endPosition}`).to.equal(endPosition);
+        }
+      });
     }
   },
 ) {}

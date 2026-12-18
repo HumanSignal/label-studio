@@ -532,12 +532,12 @@ export const configAllTags = `
 export const allTagsSampleData = {
   audio: "/public/files/barradeen-emotional.mp3",
   textarea: "Something",
-  image: "https://data.heartex.net/open-images/train_0/mini/00155094b7acc33b.jpg",
+  image: "/public/files/images/00155094b7acc33b.jpg",
   mig: [
-    "https://data.heartex.net/open-images/train_0/mini/0030019819f25b28.jpg",
-    "https://data.heartex.net/open-images/train_0/mini/00155094b7acc33b.jpg",
-    "https://data.heartex.net/open-images/train_0/mini/00133643bbf063a9.jpg",
-    "https://data.heartex.net/open-images/train_0/mini/0061ec6e9576b520.jpg",
+    "/public/files/images/0030019819f25b28.jpg",
+    "/public/files/images/00155094b7acc33b.jpg",
+    "/public/files/images/00133643bbf063a9.jpg",
+    "/public/files/images/0061ec6e9576b520.jpg",
   ],
   paragraphs: [
     {

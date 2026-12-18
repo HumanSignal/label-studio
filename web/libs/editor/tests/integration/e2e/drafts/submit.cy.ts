@@ -6,7 +6,6 @@ enum RESPONSE_TYPE {
   SUBMIT = "submit",
 }
 const RESPONSE_DELAY = 100;
-const WAITING_FOR_EVENTS_DELAY = 200;
 
 describe("Annotation submitting process", () => {
   it("should not create a duplicate annotation if the annotation and draft are saved concurrently", () => {
@@ -54,12 +53,9 @@ describe("Annotation submitting process", () => {
       win.Htx.annotationStore.selected.saveDraftImmediately();
     });
 
-    // Wait for all submit events to be invoked, to have `callOrder` ready to check
-    cy.wait(WAITING_FOR_EVENTS_DELAY);
-
-    // Check order
+    // Wait for both draft and submit callbacks to fire, then assert ordering
+    cy.get("@callApi").should("have.been.calledTwice");
     cy.window().then((_win) => {
-      expect(callApi).to.be.calledTwice;
       expect(callApi.firstCall).to.be.calledWith(RESPONSE_TYPE.DRAFT);
       expect(callApi.secondCall).to.be.calledWith(RESPONSE_TYPE.SUBMIT);
     });

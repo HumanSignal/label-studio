@@ -155,6 +155,15 @@
       "linter": { "rules": { "suspicious": { "noFocusedTests": "error" } } }
     },
     {
+      "includes": [
+        "**/*.cy.{js,jsx,ts,tsx}",
+        "libs/editor/tests/integration/**/*.{js,jsx,ts,tsx}",
+        "libs/frontend-test/src/{cypress,helpers}/**/*.{js,jsx,ts,tsx}"
+      ],
+      "plugins": ["./tools/biome/plugins/cypress-tests.grit"],
+      "linter": { "rules": { "suspicious": { "noFocusedTests": "error" } } }
+    },
+    {
       "includes": ["libs/ui/components.manifest.json"],
       "formatter": {
         "enabled": false

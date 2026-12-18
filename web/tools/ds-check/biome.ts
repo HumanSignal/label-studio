@@ -10,7 +10,11 @@ type BiomeDiagnostic = {
   location?: { path?: string | { file?: string }; start?: { line?: number } };
 };
 
-const prefixes = { ds: /^\[ds\/([a-z-]+)\]\s*/, unit: /^\[unit\/([a-z-]+)\]\s*/ };
+const prefixes = {
+  ds: /^\[ds\/([a-z-]+)\]\s*/,
+  unit: /^\[unit\/([a-z-]+)\]\s*/,
+  cypress: /^\[cypress\/([a-z-]+)\]\s*/,
+};
 
 /** The version the Biome CI job pins; used when the web has no node_modules (that job skips the install). */
 const PINNED_BIOME = "@biomejs/biome@2.4.6";

@@ -170,8 +170,7 @@ describe("Outliner - Hide all regions", () => {
     Sidebar.hasRegions(3);
 
     cy.get('[data-testid="grouping-manual"]').click();
-    cy.wait(500);
-    cy.contains("Group by Tool").click({ force: true });
+    cy.contains("Group by Tool").should("be.visible").click();
     Sidebar.toggleRegionVisibility(0);
     Sidebar.hasHiddenRegion(3);
   });

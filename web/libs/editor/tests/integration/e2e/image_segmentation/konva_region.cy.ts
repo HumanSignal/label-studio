@@ -14,8 +14,7 @@ const config = `
   </View>
 `;
 
-const image =
-  "https://htx-pub.s3.us-east-1.amazonaws.com/examples/images/nick-owuor-astro-nic-visuals-wDifg5xc9Z4-unsplash.jpg";
+const image = "/public/files/images/nick-owuor-unsplash.jpg";
 
 const taskWithOneRegion = {
   id: 1,
