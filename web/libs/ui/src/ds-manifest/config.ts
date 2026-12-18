@@ -32,6 +32,7 @@ export const manifestConfig: ManifestConfig = {
     "ToastType",
     "SelectSize",
     "SELECT_LIST_ROW_CLASS",
+    "Side",
     "FILTER_SHELL_TREE_DROPDOWN_CLASS",
     "IdDelimiter",
     "IndexedSymbol",

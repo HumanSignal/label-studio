@@ -25,6 +25,7 @@ import { Button } from "../button/button";
 import { Space } from "../space/space";
 import { Sidebar } from "./sidebar";
 import { DateTimeInput } from "./date-time-input";
+import { rangeSetters } from "./range-setters";
 import { Typography } from "../typography/typography";
 import styles from "./date-range-picker.module.css";
 
@@ -52,6 +53,14 @@ const todayFormValues = formatDateByNumbers({
 });
 
 const dateInputIds = ["#start-input", "#end-input"];
+
+const isDatePart = (date: unknown) => {
+  const part = date as Partial<DateOrDateTimeByNumbers> | undefined;
+  return typeof part?.day === "number" && typeof part.month === "number" && typeof part.year === "number";
+};
+
+const isCompleteRange = (range: DateOrDateTimeRange | undefined): range is DateOrDateTimeRange =>
+  isDatePart(range?.start) && isDatePart(range?.end);
 
 const toTimestamp = (date: DateOrDateTimeByNumbers, useTime: boolean) => {
   const hour = useTime && "hour" in date ? (date.hour ?? 0) : 0;
@@ -132,6 +141,11 @@ type DateRangePickerProps = {
    * Optional answer the calendar cannot express (e.g. "Never" for an unset date). It renders under
    * the range presets and takes the calendar out of reach while selected. Omit to stay range-only.
    */
+  /**
+   * Keeps Apply disabled while the caller's other selections are invalid (e.g. no project picked).
+   * @default false
+   */
+  applyDisabled?: boolean;
   nullMode?: {
     label: string;
     /** Footer copy shown in place of the day count while it is selected. */
@@ -145,7 +159,6 @@ type DateRangePickerProps = {
 
 export const DateRangePicker = ({
   creationDate,
-  initialDates,
   setAppliedDates,
   onApply,
   setFloatingNowRange,
@@ -154,7 +167,13 @@ export const DateRangePicker = ({
   onClear,
   hasSelection = true,
   nullMode,
+  applyDisabled = false,
+  initialDates: requestedDates,
 }: DateRangePickerProps) => {
+  // A caller can pass a partial range while its own state initializes; show a usable default instead.
+  const initialDates = isCompleteRange(requestedDates)
+    ? requestedDates
+    : rangeSetters(creationDate, false).lastSeven.newRange();
   const initialDatesWithTime = fillTime(initialDates);
   const initialFormDates = formatDateByNumbers(initialDatesWithTime);
   const [selectedDates, setSelectedDates] = useState<Selected>(initialDatesWithTime);
@@ -266,12 +285,17 @@ export const DateRangePicker = ({
 
   const { value: numberOfDaysValue, text: numberOfDaysText } = getNumberOfDaysBetweenDatesToDisplay(selectedDates);
   // With nothing applied (`hasSelection` false) the prefilled range is only a suggestion, so it can be applied as is.
-  const applyEnabled = rangePending
-    ? (dateChanged || timeModeChanged || modeChanged || !hasSelection) && validDates && validOrder
-    : modeChanged;
+  const applyEnabled =
+    !applyDisabled &&
+    (rangePending
+      ? (dateChanged || timeModeChanged || modeChanged || !hasSelection) && validDates && validOrder
+      : modeChanged);
 
   return (
-    <div className={`${styles.datePickerCalendar} ${standalone ? styles.standalone : ""}`}>
+    <div
+      className={`${styles.datePickerCalendar} ${standalone ? styles.standalone : ""}`}
+      data-testid="date-range-picker-calendar"
+    >
       <div className={styles.top}>
         <div className={styles.sidebar}>
           <Sidebar

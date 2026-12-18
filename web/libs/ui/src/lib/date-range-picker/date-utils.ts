@@ -175,9 +175,11 @@ export const isCorrectOrder = (range: IncompleteRange) => {
     range.start &&
     range.end &&
     new Date(range.start.year, range.start.month, range.start.day, range.start.hour || 0, range.start.minute || 0) <
-      new Date(range.end.year, range.end.month, range.end.day, range.start.hour || 0, range.start.minute || 0)
+      new Date(range.end.year, range.end.month, range.end.day, range.end.hour || 0, range.end.minute || 0)
   );
 };
+
+const dateOnlyTimestamp = ({ year, month, day }: DateOrDateTimeByNumbers) => new Date(year, month, day).getTime();
 
 export const normalizeSelection = (
   selectedDates: IncompleteRange,
@@ -191,27 +193,9 @@ export const normalizeSelection = (
 
   const firstSelectionState = { start: newSelected, end: newSelected };
   const normalizedSelection = { ...firstSelectionState, ...mergedDates };
-  const startDate = new Date(
-    normalizedSelection.start.year,
-    normalizedSelection.start.month,
-    normalizedSelection.start.day,
-    normalizedSelection.start.hour || 0,
-    normalizedSelection.start.minute || 0,
-  );
-  const endDate = new Date(
-    normalizedSelection.end.year,
-    normalizedSelection.end.month,
-    normalizedSelection.end.day,
-    normalizedSelection.start.hour || 0,
-    normalizedSelection.start.minute || 0,
-  );
-  const newSelectedDate = new Date(
-    newSelected.year,
-    newSelected.month,
-    newSelected.day,
-    newSelected.hour || 0,
-    newSelected.minute || 0,
-  );
+  const startDate = dateOnlyTimestamp(normalizedSelection.start);
+  const endDate = dateOnlyTimestamp(normalizedSelection.end);
+  const newSelectedDate = dateOnlyTimestamp(newSelected);
 
   if (newSelectedDate < startDate) {
     normalizedSelection.start = { ...oldSelected?.start, ...newSelected };

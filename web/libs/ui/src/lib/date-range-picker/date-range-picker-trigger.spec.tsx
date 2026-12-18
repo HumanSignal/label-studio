@@ -56,6 +56,18 @@ describe("DateRangePickerTrigger", () => {
     });
   });
 
+  it("keeps the calendar icon at the right edge when the trigger is wider than its label", () => {
+    render(
+      <DateRangePickerTrigger selected={null} inline dataTestId="date-range-trigger" className="min-w-[320px]">
+        <div>Picker panel</div>
+      </DateRangePickerTrigger>,
+    );
+
+    const trigger = screen.getByTestId("date-range-trigger");
+    expect(trigger.className).toMatch(/(^|\s)justify-between(\s|$)/);
+    expect(trigger.lastElementChild?.tagName.toLowerCase()).toBe("svg");
+  });
+
   it("keeps standalone chrome (height, border, radius) when className is decorative, and drops it only for ownChrome", () => {
     const { rerender } = render(
       <DateRangePickerTrigger selected={null} inline dataTestId="date-range-trigger">

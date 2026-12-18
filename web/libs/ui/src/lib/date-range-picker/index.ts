@@ -7,12 +7,19 @@ export type {
   DateByNumbers,
   DateTimeByNumbers,
   Selected,
-  Side,
   Field,
   Meridian,
   FormDateValues,
   FormDateTimeValue,
 } from "./date-utils";
-export { formatDateString } from "./date-utils";
-export { rangeSetters } from "./range-setters";
+export {
+  Side,
+  convertDateToNumbers,
+  dateForceTime,
+  dateToString,
+  dateWithoutTime,
+  formatDateString,
+  monthMap,
+} from "./date-utils";
+export { findMatchingPresetKey, rangeSetters } from "./range-setters";
 export type { TimeRangeButton } from "./range-setters";
