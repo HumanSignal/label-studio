@@ -98,7 +98,6 @@ Next, write down your house rules once. Save the following as `CLAUDE.md` (Claud
 
 <div class="wrap-code">
 
-```md
 # Label Studio house rules
 - Connect with LABEL_STUDIO_URL and LABEL_STUDIO_API_KEY from .env, and load them before running label-studio-sdk commands. If .env has no token yet, open it in an editor so I can add my URL and personal access token myself, then check the connection. Never print the token or ask for it in chat.
 - Use the label-studio-sdk Python client and CLI. At the start of each session, run pip install --upgrade label-studio-sdk and tell me if the version changed. Before writing SDK code, check the current API at https://api.labelstud.io/llms.txt instead of relying on memory of older versions.
@@ -344,7 +343,6 @@ Tell the agent something like:
 
 ```prompt
 Create a project for supplier agreements from the published Contract extraction Interface, using our supplier field list spreadsheet.
-```
 
 
 ## Appendix: Screenshots
