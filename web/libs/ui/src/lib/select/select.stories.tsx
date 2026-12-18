@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react";
-import { Select } from "./select";
+import { SELECT_LIST_ROW_CLASS, Select } from "./select";
 import { Badge } from "../badge/badge";
 import { SummaryLabel } from "../summary-label";
 import { Button } from "../button/button";
@@ -569,7 +569,9 @@ export const GhostLook: Story = {
 
 /**
  * `listHeader` sits under the search field and above the options, so column headings for a custom
- * `optionRenderer` stay pinned while the list scrolls.
+ * `optionRenderer` stay pinned while the list scrolls. `SELECT_LIST_ROW_CLASS` gives the header the option rows'
+ * inset (the `--select-option-inset-start` and `--select-option-inset-end` variables), so its columns line up
+ * with the options' text and cells.
  */
 export const WithListHeader: Story = {
   args: {
@@ -582,7 +584,9 @@ export const WithListHeader: Story = {
       { value: "author", label: "author", readableType: "str" },
     ] as any[],
     listHeader: (
-      <div className="flex items-center justify-between px-4 py-2 text-body-smaller text-neutral-content-subtle">
+      <div
+        className={`${SELECT_LIST_ROW_CLASS} flex items-center justify-between py-tight text-body-smaller text-neutral-content-subtle`}
+      >
         <span>Column</span>
         <span>Type</span>
       </div>

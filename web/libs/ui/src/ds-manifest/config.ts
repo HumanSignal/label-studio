@@ -31,6 +31,7 @@ export const manifestConfig: ManifestConfig = {
     "TAXONOMY_TREE_SCHEMA",
     "ToastType",
     "SelectSize",
+    "SELECT_LIST_ROW_CLASS",
     "FILTER_SHELL_TREE_DROPDOWN_CLASS",
     "IdDelimiter",
     "IndexedSymbol",

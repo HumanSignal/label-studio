@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { Field } from "../field/field";
-import { Select } from "./select";
+import { SELECT_LIST_ROW_CLASS, Select } from "./select";
 
 // Mock ResizeObserver which is used by cmdk
 global.ResizeObserver = class ResizeObserver {
@@ -28,6 +28,12 @@ mockModule("./select.module.css", () => ({
   selectedItemsCaret: "selectedItemsCaret",
   selectedItemsTitle: "selectedItemsTitle",
   selectedItemsContent: "selectedItemsContent",
+  content: "content",
+  optionInset: "optionInset",
+  multipleInset: "multipleInset",
+  option: "option",
+  optionRow: "optionRow",
+  listRow: "listRow",
   ghost: "ghost",
   ghostCaret: "ghostCaret",
 }));
@@ -649,6 +655,24 @@ describe("Select Component", () => {
       expect(sizer).not.toHaveTextContent("This is a much longer option");
     });
 
+    it("gives the width sizer the single-option inset", async () => {
+      render(
+        <Select
+          options={["Alpha"] as any}
+          isVirtualList={true}
+          withDynamicWidth={true}
+          searchable={true}
+          placeholder="Select"
+        />,
+      );
+
+      fireEvent.click(screen.getByRole("button"));
+
+      const sizer = await screen.findByTestId("virtual-list-width-sizer");
+      expect(sizer).toHaveClass("optionInset");
+      expect(sizer).not.toHaveClass("multipleInset");
+    });
+
     it("mirrors multiple-option padding, checkbox, and description icon in the width sizer", async () => {
       render(
         <Select
@@ -666,9 +690,12 @@ describe("Select Component", () => {
       const sizer = await screen.findByTestId("virtual-list-width-sizer");
       const row = sizer.firstElementChild as HTMLElement;
       const inner = row.firstElementChild as HTMLElement;
-      expect(row).toHaveClass("p-1");
-      expect(inner).toHaveClass("pl-2", "pr-4");
-      expect(inner).not.toHaveClass("px-4");
+      // The sizer sits outside the popup, so it declares the inset variables itself; otherwise its rows measure
+      // without padding and the list comes out narrower than the real options.
+      expect(sizer).toHaveClass("optionInset", "multipleInset");
+      expect(row).toHaveClass("option");
+      expect(inner).toHaveClass("optionRow");
+      expect(screen.getByTestId("select-popup")).toHaveClass("optionInset", "multipleInset");
       expect(inner.querySelector('input[type="checkbox"]')).toBeInTheDocument();
       expect(sizer.querySelector("svg")).toBeInTheDocument();
     });
@@ -696,6 +723,29 @@ describe("Select Component", () => {
       expect(follows(search, listHeader)).toBe(true);
       expect(list?.contains(listHeader)).toBe(false);
       expect(follows(listHeader, list as Node)).toBe(true);
+    });
+  });
+
+  describe("Option inset", () => {
+    it("exports the list row class that carries the option inset", () => {
+      expect(SELECT_LIST_ROW_CLASS).toBe("listRow");
+    });
+
+    it("pads every option row through the inset variables", async () => {
+      render(<Select options={["Apple", "Banana"] as any} placeholder="Select" />);
+      fireEvent.click(screen.getByRole("button"));
+      const option = await screen.findByTestId("select-option-Apple");
+      expect(option.className).toContain("option");
+      expect(option.querySelector(".optionRow")).toBeInTheDocument();
+      expect(screen.getByTestId("select-popup")).toHaveClass("optionInset");
+      expect(screen.getByTestId("select-popup").className).not.toContain("multipleInset");
+    });
+
+    it("switches the popup to the multiple inset when options are picked several at a time", async () => {
+      render(<Select options={["Apple", "Banana"] as any} placeholder="Select" multiple />);
+      fireEvent.click(screen.getByRole("button"));
+      await screen.findByTestId("select-option-Apple");
+      expect(screen.getByTestId("select-popup")).toHaveClass("optionInset", "multipleInset");
     });
   });
 
