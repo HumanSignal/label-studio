@@ -10,7 +10,7 @@ meta_description: In data labeling projects, start evaluating annotator performa
 section: "Review & Measure Quality"
 ---
 
-After multiple labelers have annotated tasks, review their output to validate the quality of the results. You can also perform this task after a model has predicted labels for tasks in your dataset. To configure the settings for reviewing annotations, see [Set up review settings for your project](setup_project.html#Set-up-review-settings-for-your-project).
+After multiple labelers have annotated tasks, review their output to validate the quality of the results. You can also perform this task after a model has predicted labels for tasks in your dataset. To configure the settings for reviewing annotations, see [Set up review settings for your project](setup_project.html#Review-settings).
 
 The annotation review workflow is only available in Label Studio Enterprise Edition. If you're using Label Studio Community Edition, see <a href="https://labelstud.io/guide/label_studio_compare.html">Label Studio Features</a> to learn more.
 
@@ -25,12 +25,12 @@ Data labeling is a crucial step for training many machine learning models, and i
 
 ## Review annotated tasks
 
-After you [assign reviewers to tasks](#Assign-reviewers-to-tasks), they can review annotated tasks. Administrators and project managers can review tasks at any time, without being added to a project.
+Users can review a task once it has an annotation. Depending on the project settings, you can manually [assign reviewers to tasks](#Assign-reviewers-to-tasks) or reviewers can access tasks via the review stream. Administrators and project managers can review tasks at any time, without being assigned.
 
-1. Reviewers can click **Review Annotations** for a specific project, then click **Review All Tasks** on the Data Manager to start reviewing tasks. Administrators and project managers can click tasks from the Data Manager or **Explore Review**.
+1. Reviewers can click a project's **Review** button to enter the review stream. Administrators and project managers can navigate to the [Data Manager](manage_data.html) and click a task to review it in Quick View. Users with access to the Data Manager can also click **Review All Tasks** to enter the review stream.
 2. Review the first task and annotation. 
 
-    By default, you view the tasks in the order in which they were presented to the annotator. If you want to change the order that you review tasks, see [Choose what to review](#Choose-what-to-review). 
+    By default, tasks are presented in order of task ID. If you want to change which tasks you review, see [Choose what to review](#Choose-what-to-review). 
     
     - If the annotation is correct, click **Accept**. 
     
@@ -45,22 +45,24 @@ After you [assign reviewers to tasks](#Assign-reviewers-to-tasks), they can revi
         
         Which options you see depends on the project's [**Reject Options**](project_settings_lse#reject-options) settings. 
 
-3. Continue reviewing annotated tasks until you've reviewed all annotated tasks. Click **Data Manager** to return to the list of tasks for the project.
+3. Continue reviewing annotated tasks until you've reviewed all annotated tasks. If needed, you can click the back or forward arrows in the bottom left to navigate through the review stream. Click **Data Manager** to return to the list of tasks for the project.
 
 !!! info Tip
-    If there are multiple annotations, you can select the tab of each annotation by annotator and result ID to view them separately. The [annotation result ID](labeling.html#How-Label-Studio-saves-results-in-annotations) is different from the task ID visible in the left menu. To see annotations side-by-side, you can click the task in the Data Manager and view a grid of annotations in the task preview mode.
+    If there are multiple annotations, you can select each annotation's tab to view them separately. To see annotations side-by-side, choose the **Compare All** tab.
 
 ### Choose what to review
 
-You can review tasks in random order, or order tasks in the project data manager in different ways, depending on your use case:
+You can use the Data Manager to filter specific tasks for review, depending on your use case:
 
-- Order tasks by annotator, to review annotations and assess individual annotator performance at the same time.
-- Order tasks by agreement, to review annotations with more uncertainty among annotators first.
-- Order tasks by model confidence score, to review the annotations that a machine learning model was less certain about first.
+- Filter tasks by annotator, to review annotations and assess individual annotator performance at the same time.
+- Filter tasks by agreement, to review annotations with more uncertainty among annotators.
+- Filter tasks by model confidence score, to review the annotations that a machine learning model was less certain about.
 
-#### Task ordering and limiting (Enterprise)
+Once you have filtered the tasks, you can click through the list to review tasks in Quick View or you can use the checkbox to select all tasks currently visible and click **Review # Tasks** to enter the review stream.
 
-Open **Settings > Review > Task Ordering** to choose how the review stream presents tasks. **Random** and **By Annotator** require Label Studio Enterprise. See [Task Ordering](project_settings_lse#review-task-ordering) for how **By Annotator** coverage works. To decide which tasks enter the review stream, use [Review Sampling](project_settings_lse#review-sampling).
+#### Task ordering and limiting <span class="badge"></span>
+
+Open **Settings > Review > Task Ordering** to choose how the review stream presents tasks. **Random** and **By Annotator** require Label Studio Enterprise. See [Task Ordering](project_settings_lse#review-task-ordering) or the table below for more information on how each option works. 
 
 | Ordering | What reviewers see |
 | --- | --- |
@@ -68,59 +70,18 @@ Open **Settings > Review > Task Ordering** to choose how the review stream prese
 | **Random** | Tasks in a random order. Annotations within a task stay in a stable order. |
 | **By Annotator** | One annotator at a time, until a configured share of that annotator's remaining annotations has been reviewed. |
 
-### Navigate between tasks or annotations
-
-You can now navigate back through the review stream in the same path as moving forward when `Task is reviewed after all annotations are reviewed` option is set. The go back (`<`)functionality takes you back through the same set of annotations as it had moving forward.
-
-1. As an **ADMINISTRATOR**, log in to the [Label Studio app](https://app.heartex.com/projects/?page=1).
-
-2. Navigate to **All Projects** page, if needed.
-
-3. Open any project.
-
-4. Observe that you are taken to **Data Manager**.
-
-5. Navigate to **Settings** >> **Review**.
-
-6. Select `Task is reviewed after all annotations are reviewed` option.
-
-7. Click **SAVE** button.
-
-8. Navigate back to Data Manager.
-
-9. Make sure to have several tasks set up with exactly two annotations each, but no reviews.
-
-10. Click **REVIEW ALL TASKS** button.
-
-11. Observe that you are taken to Review Stream.
-
-12. Note the task or annotation that you are on.
-
-13. Complete review for this annotation.
-
-14. Observe that you are taken to same task (second annotation).
-
-15. Repeat steps 12 to 14 for couple more times.
-
-16. Navigate back through the Review Stream using the go back (`<`) button.
-
-!!! note
-    Confirm that you are not taken through the same path that you have come through moving forward.
-
-<br>
-<div style="margin:auto; text-align:center;"><img src="/images/go-back-reviewstream.png" style="opacity: 0.8"/></div>
-<i>Figure 1: Go back to the previous task. </i>
+To decide which tasks enter the review stream, use [Review Sampling](project_settings_lse#review-sampling).
 
 ### Assign reviewers to tasks
 
-As an administrator or project manager, you can assign reviewers to tasks, or people with access can review tasks on an ad hoc basis. Anyone who is assigned to a task or who completes a review of a task appears in the **Reviewers** column on the Data Manager. You must first [add a reviewer to the project](setup_project.html#Add-members-to-a-project) or [add members to the project workspace](manage_users.html#Add-or-remove-members-to-a-workspace) before you can assign them as a reviewer.
+As an administrator or project manager, you can assign reviewers to tasks, or people with access can review tasks on an ad hoc basis. Anyone who is assigned to a task or who completes a review of a task appears in the **Reviewers** column on the Data Manager. You must first [add a reviewer to the project](setup_project.html#Add-members-to-a-project) or [add members to the project workspace](workspaces.html#Add-or-remove-workspace-members) before you can assign them as a reviewer.
 
 1. For a specific project, select tasks on the **Data Manager**.
 2. Select the tasks dropdown and select **Assign Reviewers**.
 3. Select names of reviewers and click the `>` arrow to assign them to the selected tasks.
 4. Click **Assign**.
 
-You can assign reviewers to multiple tasks at once, but you cannot remove reviewers from multiple tasks at once.
+You can remove reviewer assignments by selecting the desired task(s) and then choosing **Delete Review Assignments** from the tasks dropdown. You can choose to delete all reviewers or specify a single reviewer in the window that appears.
 
 ## Review project quality dashboards
 
@@ -154,7 +115,7 @@ A pause only restricts the type of work that triggered it. Annotation limits and
 
 ### Manually pause an annotator
 
-You can manually pause annotators from the Members dashboard in a project. This action is only available next to users in the Annotator and Reviewer roles:
+You can manually pause annotators from a project's **Members: Performance** dashboard. This action is only available next to users in the Annotator and Reviewer roles:
 
 ![Screenshot of pause](/images/review/pause.png)
 
@@ -164,19 +125,13 @@ Manually pausing a user is always a full pause. When a user is paused, the follo
 
     ![Screenshot of message](/images/review/paused-message.png)
 * Their progress within their current task is saved as a draft, but they cannot make any further changes.   
-* When they click **Go Back**, they are returned to the Projects page. If they attempt to re-enter the project, they are shown the error message above. 
-
-!!! info Tip
-
-    If you hover over the **Paused** indicator, you can see the message that was shown to the user when they were paused. If a user was manually paused, it also shows who initiated the action.  
-
-    ![Screenshot of hover](/images/review/paused-tooltip.png)
+* When they click **Go to Projects**, they are returned to the Projects page. If they attempt to re-enter the project, they are shown the message again. 
 
 ### Automatically pause annotators 
 
 #### Annotation Limit settings
 
-You can use **Settings > Quality > Annotation Limit** to set limits on how many tasks an annotator is able to complete before they are paused. For more information, see [Annotation Limit](project_settings_lse#annotation-limit). 
+You can use **Settings > Quality > Tasks Per Annotator Limit** to set limits on how many tasks an annotator is able to complete before they are paused. For more information, see [Annotation Limit](project_settings_lse#annotation-limit). 
 
 #### Annotator Evaluation settings
 
@@ -190,7 +145,7 @@ For more information, see [Plugins - Spam and Bot Detection](/plugins/pause_anno
 
 ### Recover from a flexible pause
 
-When a user is under a flexible pause, they keep access to the project so that they can correct the annotations that reviewers have rejected. Getting those annotations accepted is how they work their way out of the pause. 
+When a user is under a flexible pause, they keep access to the project so that they can correct the annotations that reviewers have rejected.
 
 Users under a flexible pause can do the following:
 
@@ -234,27 +189,19 @@ You can also review overall annotator agreement on a more individual basis with 
 
 Review the agreement matrix to understand which annotator's annotations consistently agree with or don't agree with other annotator's annotations. You can filter the matrix by dimension and label, or include model versions when predictions are available. See more about [how annotator agreement is calculated](stats).
 
-To see the specific annotations contributing to the agreement, do the following:
-
-1. Open the **Data Manager** for the project.
-2. Locate a task annotated by the different annotators that you want to compare.
-3. Click the task to open the task preview.
-4. Click each annotation tab to compare how the different annotations differ. The initials of each annotator appears in the tab header with the annotation ID.
+To see the specific annotations contributing to the agreement, you can click the agreement between two annotators to view the overlapping tasks within the Data Manager.
 
 ### Review agreement distribution across tasks
 
 Use the [Data quality dashboard](dashboard_data_quality) to review the distribution of agreement percentages across project tasks. The more tasks with higher agreement, the higher quality your dataset is likely to be. Clusters of lower agreement scores might mean that some tasks are confusing, difficult to label consistently, or need clearer instructions.
 
-## Review annotations against ground truth annotations
+## Review annotations against ground truth annotations <span class="badge"></span>
 
-Define ground truth annotations in a Label Studio project. Use ground truth annotations to assess the quality of your annotated dataset. Review ground truths to make sure that annotators are accurately labeling data at the start of the project, and continually throughout the lifecycle of the training dataset creation.
+Define [ground truth](ground_truths.html) annotations in a Label Studio project. Use ground truth annotations to assess the quality of your annotated dataset. Review ground truths to make sure that annotators are accurately labeling data at the start of the project, and continually throughout the lifecycle of the training dataset creation.
 
 Label Studio Enterprise compares annotations from annotators and model predictions against the ground truth annotations for a task to calculate an accuracy score between 0 and 1.
 
-!!! note
-    Ground truth annotations are only available in Label Studio Enterprise Edition. If you're using Label Studio Community Edition, see [Label Studio Features](https://labelstud.io/guide/label_studio_compare.html) to learn more.
-
-## Define ground truth annotations for a project
+### Define ground truth annotations for a project
 
 Set specific task annotations as ground truth annotations from the **Data Manager** page for a project.
 
@@ -263,10 +210,6 @@ Set specific task annotations as ground truth annotations from the **Data Manage
 3. In the annotation sidebar for the task, click the star icon next to the annotation ID to set the annotation result as a ground truth.
 
 A task can only have one annotation set as the ground truth annotation for the task. If you set a new annotation for a task as a ground truth, the previous annotation for that task set as a ground truth is updated to no longer be a ground truth annotation.
-
-## Manage ground truth annotations for a project
-
-Review and modify the ground truth annotations for a project.
 
 ### Review existing ground truth annotations
 
