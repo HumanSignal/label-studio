@@ -19,6 +19,18 @@ All labeling activities in Label Studio occur in the context of a project. After
 
 Configure the labels and task type for annotators using the templates included with Label Studio or by defining your own combination of tags to set up the labeling interface for your project.
 
+<div class="enterprise-only">
+
+!!! info Interfaces or Classic XML
+    If your organization has [Interfaces](interfaces) enabled, **Settings > Labeling Interface** first asks how a new project is labeled:
+
+    * **Interfaces**: Click **Browse Interfaces** to use a published Interface. See [Use an Interface in an existing project](interfaces-project#Use-an-Interface-in-an-existing-project).
+    * **Classic XML**: Click **Open Gallery**, then follow the steps below.
+
+    This choice is locked once you save it. See [Create a project](setup_project#Create-a-project).
+
+</div>
+
 1. Select a template from the [available templates](/templates) or customize one.
 2. Label Studio automatically selects the field to label based on your data. If needed, modify the selected field.
 3. Add label names on new lines.
