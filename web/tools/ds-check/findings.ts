@@ -14,7 +14,7 @@ export function annotate(finding: Finding): AnnotatedFinding {
     const element = ELEMENTS.find((e) => new RegExp(`raw (<${e}>|${e} input)`).test(message));
     if (element) out.element = element;
   }
-  if (rule === "raw-control" || rule === "replaced-import" || rule === "deprecated-import") {
+  if (rule === "raw-control" || rule === "raw-input" || rule === "replaced-import" || rule === "deprecated-import") {
     const component = message.match(/(?:Use|import|use) ([A-Z]\w+) from @humansignal\/ui/)?.[1];
     if (component) out.component = component;
   }

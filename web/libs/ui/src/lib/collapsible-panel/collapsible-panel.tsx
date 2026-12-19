@@ -4,13 +4,28 @@ import { cn } from "../../utils/utils";
 import { Button } from "../button/button";
 
 export type CollapsiblePanelProps = {
-  /** Visual variant of the panel */
+  /** Color variant of the panel */
   variant?: "primary" | "neutral" | "positive";
+  /**
+   * Visual look of the panel
+   * - filled: Default look, the whole panel (header and content) sits inside a bordered card (default)
+   * - ghost: Only the header is bordered; the content has no card border or background and sits directly on the page
+   */
+  look?: "filled" | "ghost";
+  /**
+   * Header density
+   * - default: Roomy header with a small toggle button (default)
+   * - compact: Header sized like a list row, with a smaller toggle button
+   */
+  size?: "default" | "compact";
   /** Panel title */
   title: ReactNode;
   /** Optional count badge/number to display */
   count?: number;
-  /** Action buttons or elements (e.g., Clear Selection) */
+  /**
+   * Extra components rendered in the header, right-aligned after the title (e.g. a count label,
+   * "Show All" / "Hide All" buttons). Clicking them never toggles the panel.
+   */
   actions?: ReactNode;
   /** Panel content */
   children?: ReactNode;
@@ -34,6 +49,8 @@ export type CollapsiblePanelProps = {
 
 export const CollapsiblePanel = ({
   variant = "neutral",
+  look = "filled",
+  size = "default",
   title,
   count,
   actions,
@@ -82,17 +99,27 @@ export const CollapsiblePanel = ({
   };
 
   const styles = variantStyles[variant];
+  const isGhost = look === "ghost";
+  const isCompact = size === "compact";
 
   return (
     <div
-      className={cn("flex flex-col border rounded-small overflow-hidden shrink-0", styles.container, className)}
+      className={cn(
+        "flex flex-col shrink-0",
+        !isGhost && "border rounded-small overflow-hidden",
+        !isGhost && styles.container,
+        className,
+      )}
       data-testid={dataTestId}
     >
       {/* Header - Always visible */}
       <div
         className={cn(
-          "flex items-center gap-tight px-tight py-tight",
+          "flex items-center gap-tight px-tight",
+          isCompact ? "py-tighter" : "py-tight",
           styles.header,
+          isGhost && "border rounded-small",
+          isGhost && styles.container,
           !disableToggle && "cursor-pointer",
           "transition-colors",
         )}
@@ -103,7 +130,7 @@ export const CollapsiblePanel = ({
           type="button"
           variant="neutral"
           look="ghost"
-          size="small"
+          size={isCompact ? "smaller" : "small"}
           className={cn(
             "flex items-center justify-center text-neutral-content-subtle transition-colors",
             !disableToggle && "hover:text-neutral-content",
@@ -128,6 +155,7 @@ export const CollapsiblePanel = ({
 
         {actions && (
           <div
+            className="shrink-0"
             onClick={(e) => {
               e.stopPropagation();
             }}
@@ -140,7 +168,11 @@ export const CollapsiblePanel = ({
 
       {/* Content - Collapsible */}
       {(isExpanded || keepMounted) && children && (
-        <div hidden={!isExpanded} className="border-t border-inherit" data-testid="collapsible-panel-content">
+        <div
+          hidden={!isExpanded}
+          className={cn(!isGhost && "border-t border-inherit")}
+          data-testid="collapsible-panel-content"
+        >
           {children}
         </div>
       )}

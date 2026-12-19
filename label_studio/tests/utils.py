@@ -241,7 +241,7 @@ def gcs_client_mock():
             ]
 
     with mock.patch.object(google_storage, 'Client', return_value=DummyGCSClient()):
-        logger.info('gcs_client_mock installed')
+        logger.debug('gcs_client_mock installed')
         yield google_storage
 
 

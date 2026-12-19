@@ -2,7 +2,7 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { Badge } from "./badge";
 
-jest.mock("./badge.module.css", () => ({
+mockModule("./badge.module.css", () => ({
   badge: "badge",
   label: "label",
   closeButton: "closeButton",

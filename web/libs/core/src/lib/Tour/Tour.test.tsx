@@ -1,4 +1,5 @@
-import { fireEvent, render, waitFor } from "@testing-library/react";
+import { LIFECYCLE, type StoreHelpers } from "react-joyride";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { Tour } from "./Tour";
 import { TourProvider } from "./TourProvider";
 
@@ -50,6 +51,10 @@ describe("Tour > automation E2E short-circuit", () => {
     Object.defineProperty(navigator, "webdriver", { configurable: true, value });
   }
 
+  afterEach(() => {
+    useRealTimers();
+  });
+
   function renderTourWithProbe() {
     const apiCalls: string[] = [];
     const useAPI = () => ({
@@ -58,38 +63,50 @@ describe("Tour > automation E2E short-circuit", () => {
         return Promise.resolve({ $meta: { status: 200 }, steps: [], state: "ready" });
       },
     });
+    useFakeTimers();
     render(
       <TourProvider useAPI={useAPI}>
         <Tour name="lse-published-publish-entry" autoStart />
       </TourProvider>,
     );
+    // The auto-start effect schedules a zero-delay registration.
+    act(() => {
+      advanceTimersByTime(0);
+    });
     return apiCalls;
   }
 
-  it("skips registration / API fetch when navigator.webdriver === true (Selenium / WebDriver)", async () => {
+  it("skips registration / API fetch when navigator.webdriver === true (Selenium / WebDriver)", () => {
     setWebdriver(true);
     const apiCalls = renderTourWithProbe();
-    await new Promise((r) => setTimeout(r, 20));
     expect(apiCalls).not.toContain("getProductTour");
   });
 
-  it("still skips when Cypress is present (preserves existing behavior)", async () => {
+  it("still skips when Cypress is present (preserves existing behavior)", () => {
     (window as any).Cypress = {};
     const apiCalls = renderTourWithProbe();
-    await new Promise((r) => setTimeout(r, 20));
     expect(apiCalls).not.toContain("getProductTour");
   });
 
-  it("does not short-circuit for real users (navigator.webdriver falsy, no Cypress)", async () => {
+  it("does not short-circuit for real users (navigator.webdriver falsy, no Cypress)", () => {
     setWebdriver(false);
     const apiCalls = renderTourWithProbe();
-    await new Promise((r) => setTimeout(r, 20));
     expect(apiCalls).toContain("getProductTour");
   });
 });
 
 describe("Tour > onStepNext", () => {
   function renderTwoStepTour(onStepNext: (index: number) => void | Promise<void>) {
+    let helpers: StoreHelpers;
+    const tour = {
+      name: "two-step",
+      autoStart: true,
+      showSkipButton: true,
+      onStepNext,
+      getHelpers: (store: StoreHelpers) => {
+        helpers = store;
+      },
+    };
     const updates: Array<Record<string, unknown>> = [];
     const useAPI = () => ({
       callApi: (apiName: string, options?: { body?: Record<string, unknown> }) => {
@@ -112,15 +129,23 @@ describe("Tour > onStepNext", () => {
         <div id="step-one" />
         <div id="step-two" />
         <TourProvider useAPI={useAPI}>
-          <Tour name="two-step" autoStart onStepNext={onStepNext} showSkipButton />
+          <Tour {...tour} />
         </TourProvider>
       </>,
     );
-    return updates;
+    // Joyride mounts the tooltip before positioning completes. A click while
+    // the step is still initializing can miss the STEP_AFTER callback.
+    const buttonFor = (index: number, action: "primary" | "skip" = "primary") =>
+      waitFor(() => {
+        expect(helpers?.info()).toMatchObject({ index, lifecycle: LIFECYCLE.TOOLTIP });
+        const element = document.querySelector<HTMLElement>(
+          `#react-joyride-step-${index} [data-test-id="button-${action}"]`,
+        );
+        expect(element).not.toBeNull();
+        return element!;
+      });
+    return { updates, buttonFor };
   }
-
-  const primary = () => document.querySelector<HTMLElement>('[data-test-id="button-primary"]');
-  const skip = () => document.querySelector<HTMLElement>('[data-test-id="button-skip"]');
 
   afterEach(() => {
     // Joyride leaves its portal container in <body>; a bloated body makes other files' failing `toBe(element)` assertions
@@ -133,12 +158,12 @@ describe("Tour > onStepNext", () => {
   it("reports the index of the step the user advances from, via the primary button", async () => {
     Object.defineProperty(navigator, "webdriver", { configurable: true, value: false });
     const onStepNext = mock();
-    renderTwoStepTour(onStepNext);
+    const { buttonFor } = renderTwoStepTour(onStepNext);
 
-    await waitFor(() => expect(primary()).not.toBeNull());
+    const first = await buttonFor(0);
     expect(onStepNext).not.toHaveBeenCalled();
 
-    fireEvent.click(primary()!);
+    fireEvent.click(first);
     await waitFor(() => expect(onStepNext).toHaveBeenCalledTimes(1));
     expect(onStepNext).toHaveBeenLastCalledWith(0);
 
@@ -149,12 +174,11 @@ describe("Tour > onStepNext", () => {
   it("also reports the last step's primary button and marks the tour completed", async () => {
     Object.defineProperty(navigator, "webdriver", { configurable: true, value: false });
     const onStepNext = mock();
-    const updates = renderTwoStepTour(onStepNext);
+    const { updates, buttonFor } = renderTwoStepTour(onStepNext);
 
-    await waitFor(() => expect(primary()).not.toBeNull());
-    fireEvent.click(primary()!);
+    fireEvent.click(await buttonFor(0));
     await waitFor(() => expect(document.body.textContent).toContain("Second"));
-    fireEvent.click(primary()!);
+    fireEvent.click(await buttonFor(1));
 
     await waitFor(() => expect(onStepNext).toHaveBeenCalledTimes(2));
     expect(onStepNext.mock.calls.map(([index]) => index)).toEqual([0, 1]);
@@ -166,12 +190,11 @@ describe("Tour > onStepNext", () => {
     Object.defineProperty(navigator, "webdriver", { configurable: true, value: false });
     let finish: () => void = () => {};
     const onStepNext = mock(() => new Promise<void>((resolve) => (finish = resolve)));
-    renderTwoStepTour(onStepNext);
+    const { buttonFor } = renderTwoStepTour(onStepNext);
 
-    await waitFor(() => expect(primary()).not.toBeNull());
-    fireEvent.click(primary()!);
+    fireEvent.click(await buttonFor(0));
     await waitFor(() => expect(onStepNext).toHaveBeenCalledTimes(1));
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await act(async () => {});
     expect(document.body.textContent).not.toContain("Second");
 
     finish();
@@ -182,10 +205,9 @@ describe("Tour > onStepNext", () => {
     Object.defineProperty(navigator, "webdriver", { configurable: true, value: false });
     const onStepNext = mock(() => Promise.reject(new Error("boom")));
     spyOn(console, "error").mockImplementation(() => {});
-    renderTwoStepTour(onStepNext);
+    const { buttonFor } = renderTwoStepTour(onStepNext);
 
-    await waitFor(() => expect(primary()).not.toBeNull());
-    fireEvent.click(primary()!);
+    fireEvent.click(await buttonFor(0));
 
     await waitFor(() => expect(document.body.textContent).toContain("Second"));
   });
@@ -193,10 +215,9 @@ describe("Tour > onStepNext", () => {
   it("does not report skipping the tour as advancing", async () => {
     Object.defineProperty(navigator, "webdriver", { configurable: true, value: false });
     const onStepNext = mock();
-    const updates = renderTwoStepTour(onStepNext);
+    const { updates, buttonFor } = renderTwoStepTour(onStepNext);
 
-    await waitFor(() => expect(skip()).not.toBeNull());
-    fireEvent.click(skip()!);
+    fireEvent.click(await buttonFor(0, "skip"));
 
     await waitFor(() => expect(updates).toHaveLength(1));
     expect(updates[0].state).toBe("skipped");

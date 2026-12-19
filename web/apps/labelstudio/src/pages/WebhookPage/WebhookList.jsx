@@ -1,9 +1,8 @@
-import { IconCross, IconExternal, IconPencil, IconWebhook } from "@humansignal/icons";
-import { Button, Card, ConfirmDialog, EmptyState, Typography } from "@humansignal/ui";
+import { ArrowSquareOutIcon, PencilSimpleIcon, WebhooksLogoIcon, XIcon } from "@humansignal/icons";
+import { Button, Card, ConfirmDialog, EmptyState, Typography, Toggle } from "@humansignal/ui";
 import clsx from "clsx";
 import { format } from "date-fns";
 import { useCallback, useState } from "react";
-import { Toggle } from "../../components/Form";
 import { useAPI } from "../../providers/ApiProvider";
 import { ABILITY, useAuth } from "@humansignal/core/providers/AuthProvider";
 
@@ -13,7 +12,7 @@ const WebhookListItem = ({ webhook, onSelectActive, onActiveChange, onDelete, ca
   return (
     <li
       className={clsx(
-        "flex justify-between items-center p-2 text-base border border-neutral-border rounded-lg group",
+        "flex justify-between items-center p-tight text-base border border-neutral-border rounded-lg group",
         canChangeWebhooks && "hover:bg-neutral-surface",
       )}
     >
@@ -21,15 +20,16 @@ const WebhookListItem = ({ webhook, onSelectActive, onActiveChange, onDelete, ca
         <div className="flex items-center">
           <div>
             <Toggle
-              name={webhook.id}
+              name={String(webhook.id)}
               checked={webhook.is_active}
+              aria-label="Webhook is active"
               onChange={onActiveChange}
               disabled={!canChangeWebhooks}
             />
           </div>
           <div
             className={clsx(
-              "max-w-[370px] overflow-hidden text-ellipsis font-medium ml-2",
+              "max-w-[370px] overflow-hidden text-ellipsis font-medium ml-tight",
               canChangeWebhooks && "cursor-pointer",
             )}
             onClick={canChangeWebhooks ? () => onSelectActive(webhook.id) : undefined}
@@ -37,16 +37,26 @@ const WebhookListItem = ({ webhook, onSelectActive, onActiveChange, onDelete, ca
             {webhook.url}
           </div>
         </div>
-        <div className="text-neutral-content-subtler text-sm mt-1">
+        <div className="text-neutral-content-subtler text-sm mt-tighter">
           Created {format(new Date(webhook.created_at), "dd MMM yyyy, HH:mm")}
         </div>
       </div>
       {canChangeWebhooks && (
-        <div className="hidden group-hover:flex gap-2">
-          <Button variant="primary" look="outlined" onClick={() => onSelectActive(webhook.id)} icon={<IconPencil />}>
+        <div className="hidden group-hover:flex gap-tight">
+          <Button
+            variant="primary"
+            look="outlined"
+            onClick={() => onSelectActive(webhook.id)}
+            icon={<PencilSimpleIcon size={16} weight="bold" />}
+          >
             Edit
           </Button>
-          <Button variant="negative" look="outlined" onClick={() => setConfirmDeleteOpen(true)} icon={<IconCross />}>
+          <Button
+            variant="negative"
+            look="outlined"
+            onClick={() => setConfirmDeleteOpen(true)}
+            icon={<XIcon size={16} weight="bold" />}
+          >
             Delete
           </Button>
         </div>
@@ -106,7 +116,7 @@ const WebhookList = ({ onSelectActive, onAddWebhook, webhooks, fetchWebhooks }) 
             <EmptyState
               size="medium"
               variant="primary"
-              icon={<IconWebhook />}
+              icon={<WebhooksLogoIcon weight="bold" />}
               title="Add your first webhook"
               description="Setup integrations that subscribe to certain events using Webhooks. When an event is triggered, Label Studio sends an HTTP POST request to the configured webhook URL."
               actions={
@@ -127,11 +137,11 @@ const WebhookList = ({ onSelectActive, onAddWebhook, webhooks, fetchWebhooks }) 
                       href="https://docs.humansignal.com/guide/webhooks.html"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 hover:underline"
+                      className="inline-flex items-center gap-tighter hover:underline"
                       aria-label="Learn more about webhooks (opens in new window)"
                     >
                       Learn more
-                      <IconExternal width={16} height={16} />
+                      <ArrowSquareOutIcon size={16} weight="bold" />
                     </a>
                   </Typography>
                 )
@@ -139,7 +149,7 @@ const WebhookList = ({ onSelectActive, onAddWebhook, webhooks, fetchWebhooks }) 
             />
           </Card>
         ) : (
-          <ul className="space-y-4 mt-wide">
+          <ul className="space-y-base mt-wide">
             {webhooks.map((obj) => (
               <WebhookListItem
                 key={obj.id}

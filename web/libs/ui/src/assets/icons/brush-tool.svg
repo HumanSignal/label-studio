@@ -1,13 +1,5 @@
-<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="paint0_linear" x1="10.4999" y1="10" x2="28.9999" y2="27" gradientUnits="userSpaceOnUse">
-      <stop stop-opacity="1" stop-color="var(--text-color-hover)" />
-      <stop offset="1" stop-opacity="0.4" stop-color="var(--text-color-hover)" />
-    </linearGradient>
-  </defs>
-  <g opacity="1">
-    <path
-      d="M22.9999 5.5C17.4999 -0.5 5.99989 15.5 3.99989 17.5C1.9999 19.5 4.9999 22.5 6.9999 20.5C8.99989 18.5 17.9444 6.97226 19.9999 8C22.9999 9.5 7.99989 20.5 12.9999 25C17.9999 29.5 24.2259 17.3173 25.9999 18.5C27.7739 19.6827 20.4999 24 23.9999 26.5C26.8821 28.5587 29.4999 24 28.9999 23.5C28.4999 23 26.2499 26.25 25.2499 25.25C23.7499 23.75 31.4999 19.5 27.4999 16.5C23.4999 13.5 16.9999 25 14.9999 23C12.9999 21 27.778 10.7125 22.9999 5.5Z"
-      fill="url(#paint0_linear)" />
-  </g>
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M1.5 20.25H8.625C9.58918 20.25 10.5317 19.9641 11.3334 19.4284C12.1351 18.8927 12.7599 18.1314 13.1289 17.2406C13.4979 16.3498 13.5944 15.3696 13.4063 14.4239C13.2182 13.4783 12.7539 12.6096 12.0721 11.9279C11.3904 11.2461 10.5217 10.7818 9.57607 10.5937C8.63041 10.4056 7.65021 10.5021 6.75942 10.8711C5.86863 11.2401 5.10726 11.8649 4.57159 12.6666C4.03591 13.4683 3.75 14.4108 3.75 15.375C3.75 18.75 1.5 20.25 1.5 20.25Z" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>
+<path d="M10.5385 10.89C12.3375 8.46469 16.8244 3 21 3C21 7.17563 15.5353 11.6625 13.11 13.4616" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>
+<path d="M12.4688 8.49756C13.7425 9.21067 14.7941 10.2623 15.5072 11.536" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>
 </svg>

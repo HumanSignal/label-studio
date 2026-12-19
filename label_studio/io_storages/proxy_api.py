@@ -21,7 +21,8 @@ from label_studio.io_storages.functions import (
     resolve_import_storage_for_request,
     resolve_own_collection_export_storage,
 )
-from label_studio.io_storages.utils import parse_range
+from label_studio.io_storages.s3.utils import storage_needs_own_keys
+from label_studio.io_storages.utils import DOCUMENT_SANDBOX_CSP, is_sandboxed_document_type, parse_range
 
 logger = logging.getLogger(__name__)
 
@@ -157,17 +158,20 @@ class ResolveStorageUriAPIMixin:
         bucket, key = split_streamer_uri(fileuri)
         content_type = mimetypes.guess_type(fileuri)[0] or 'application/octet-stream'
 
-        response = JsonResponse(
-            {
-                'action': 'proxy',
-                'storage_type': streamer_type,
-                'storage_id': storage.id,
-                'uri': fileuri,
-                'bucket': bucket,
-                'key': key,
-                'content_type': content_type,
-            }
-        )
+        payload = {
+            'action': 'proxy',
+            'storage_type': streamer_type,
+            'storage_id': storage.id,
+            'uri': fileuri,
+            'bucket': bucket,
+            'key': key,
+            'content_type': content_type,
+        }
+        if streamer_type == 's3' and not storage_needs_own_keys():
+            # The streamer can't tell cloud from self-hosted; without this field it refuses a storage with no keys.
+            payload['allow_ambient_credentials'] = True
+
+        response = JsonResponse(payload)
         response['X-Streamer-Action'] = 'delegate'
         return response
 
@@ -383,6 +387,13 @@ class ResolveStorageUriAPIMixin:
 
             # Prepare response headers
             response = self.prepare_headers(response, metadata, request, project)
+
+            # The object is served from the app origin: a type the browser renders as a document
+            # would run its scripts with the viewer's session, so it gets the same sandbox as
+            # uploaded files. Media types the editor loads inline (images, audio, video, PDF) are
+            # left as is.
+            if is_sandboxed_document_type(response.headers.get('Content-Type')):
+                response.headers['Content-Security-Policy'] = DOCUMENT_SANDBOX_CSP
 
             # Process cached requests using ETag - with range-aware handling
             if settings.RESOLVER_PROXY_ENABLE_ETAG_CACHE and 'Range' not in request.headers:

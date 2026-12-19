@@ -3,6 +3,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--spacing-tighter);
+  /* In a row of fields the tallest one sets the height (it has an error): the others keep their rows together
+     at the top, so every control stays on the same line. */
+  align-content: start;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -13,6 +16,24 @@
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: var(--spacing-wide);
     align-items: start;
+
+    & .error,
+    & .hint {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* A wide control: a fixed column for text, so the text fields of a form line up, and the control fills it. */
+  &[data-layout="horizontal"][data-control-size="wide"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 25rem);
+  }
+
+  /* Inline: a short label and a small control side by side, as wide as they are (a toolbar popover). */
+  &[data-layout="inline"] {
+    grid-template-columns: auto auto;
+    justify-content: start;
+    column-gap: var(--spacing-base);
+    align-items: center;
 
     & .error,
     & .hint {
@@ -30,6 +51,11 @@
   &:empty {
     display: none;
   }
+}
+
+/* The label and description sit a little further from the control than the message under it does. */
+.field[data-layout="stacked"] > .text {
+  padding-bottom: var(--spacing-tighter);
 }
 
 .head {
@@ -63,6 +89,10 @@
 .info {
   display: inline-flex;
   color: var(--color-neutral-content-subtlest);
+  cursor: help;
+  /* Centred on the capitals, not the line box: the line box keeps room for descenders below the letters. */
+  position: relative;
+  top: -0.1em;
 }
 
 .action {

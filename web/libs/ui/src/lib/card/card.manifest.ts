@@ -13,6 +13,7 @@ export default defineManifest({
     "size=regular (the default) for page sections; size=compact for dense panels and dashboard tiles",
     "takes the full width of its container; the container decides how many cards sit side by side",
     "flat: no shadow; footer-like content goes at the end of the content",
+    "variant=negative only for a danger zone (deleting an account or data): red border and title, never as a className override",
   ],
   replaces: [
     "services/lso/web/apps/labelstudio/src/components/Card/Card.jsx",

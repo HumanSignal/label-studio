@@ -1,28 +1,43 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { DS_RULES } from "../../ds-check/rules";
+import { TEMPLATE_CATALOG } from "../../ds-check/templates";
 import { MARKER } from "../compare";
 
 const lsoWebRoot = path.resolve(import.meta.dir, "../../..");
 const repoRoot = path.resolve(lsoWebRoot, "../../..");
-// The snapshot covers both webs; the LSO unit job checks out only services/lso/web.
+// The CLI reads the Biome configs for both webs from the tool checkout.
 const bothWebs = fs.existsSync(path.join(repoRoot, "services/lse/web/package.json"));
-const templateCatalog = fs.existsSync(
-  path.join(repoRoot, "services/lse/label_studio_enterprise/lse_interfaces/system_template_catalog"),
-);
-
-const run = (...args: string[]) =>
-  Bun.spawnSync(["bun", "tools/ds-metrics/cli.ts", ...args], { cwd: lsoWebRoot, stdout: "pipe", stderr: "pipe" });
-
 describe.skipIf(!bothWebs)("ds:metrics", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ds-metrics-cli-"));
   const head = path.join(dir, "head.json");
 
+  const run = (...args: string[]) =>
+    Bun.spawnSync(["bun", "tools/ds-metrics/cli.ts", "--repo", dir, ...args], {
+      cwd: lsoWebRoot,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+  let r: ReturnType<typeof run>;
+  afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+  beforeAll(() => {
+    // Keep the CLI, both real scanners and the manifest. The metrics job scans the full checkout.
+    for (const web of ["lse", "lso"]) {
+      const app = path.join(dir, "services", web, "web/apps/labelstudio/src");
+      fs.mkdirSync(app, { recursive: true });
+      fs.writeFileSync(path.resolve(app, "../../../.gitignore"), "node_modules/\n");
+      fs.writeFileSync(path.join(app, "App.tsx"), "export const App = () => <button>Save</button>;");
+    }
+    const template = path.join(dir, TEMPLATE_CATALOG, "sample");
+    fs.mkdirSync(template, { recursive: true });
+    fs.writeFileSync(path.join(template, "Screen.jsx"), "export const Screen = () => <select />;");
+    r = run("--json", "--commit", "test0000", "--date", "2026-11-06T00:00:00Z", "--pr", "7", "--out", head);
+  });
+
   test("--json prints one deterministic snapshot of the checkout with the schema", () => {
-    const r = run("--json", "--commit", "test0000", "--date", "2026-11-06T00:00:00Z", "--pr", "7", "--out", head);
-    expect(r.exitCode).toBe(0);
+    expect(r.exitCode, r.stderr.toString()).toBe(0);
     const snap = JSON.parse(r.stdout.toString());
     expect(Object.keys(snap)).toEqual([
       "version",
@@ -46,16 +61,21 @@ describe.skipIf(!bothWebs)("ds:metrics", () => {
       "raw_controls_lse_app",
       "legacy_icons",
       "raw_controls_templates",
+      "forms_on_kit",
+      "files_importing_form_engine",
+      "raw_inputs",
     ]);
     expect(snap.areas["lse/app"]).toEqual({ violations: expect.any(Number) });
     expect(snap.areas["lse/app"].violations).toBeGreaterThan(0);
-    if (templateCatalog) expect(snap.areas["lse/templates"].violations).toBe(snap.goals.raw_controls_templates.value);
+    expect(snap.goals.raw_controls_templates.value).toBe(1);
+    expect(snap.goals.raw_controls_lse_app.value).toBe(1);
+    expect(snap.areas["lse/templates"].violations).toBe(snap.goals.raw_controls_templates.value);
     expect(fs.existsSync(head)).toBe(true);
-  }, 90_000);
+  });
 
   test("--from with --compare renders the comment without recomputing", () => {
     const r = run("--from", head, "--compare", head);
-    expect(r.exitCode).toBe(0);
+    expect(r.exitCode, r.stderr.toString()).toBe(0);
     expect(r.stdout.toString().startsWith(MARKER)).toBe(true);
     expect(r.stdout.toString()).toContain("no change");
   });
@@ -87,7 +107,7 @@ describe.skipIf(!bothWebs)("ds:metrics", () => {
     ];
     fs.writeFileSync(history, lines.map((l) => `${JSON.stringify(l)}\n`).join(""));
     const r = run("--stale", history);
-    expect(r.exitCode).toBe(0);
+    expect(r.exitCode, r.stderr.toString()).toBe(0);
     expect(r.stdout.toString().trim().split("\n")).toEqual(["old1", "old2"]);
   });
 

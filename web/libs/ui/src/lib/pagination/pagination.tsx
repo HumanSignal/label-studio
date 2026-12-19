@@ -1,10 +1,21 @@
-import { type FC, type KeyboardEvent, useCallback, useMemo, useRef, useState } from "react";
+import {
+  type ChangeEvent,
+  type FC,
+  type FocusEvent,
+  type KeyboardEvent,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import clsx from "clsx";
+import { CaretLeftIcon, CaretLineLeftIcon, CaretLineRightIcon, CaretRightIcon } from "@humansignal/icons";
+import { Button, ButtonGroup } from "../button/button";
+import { Input } from "../input/input";
 import { Select } from "../select/select";
-import { cn } from "../../utils/utils";
-import styles from "./pagination.module.css";
-import { IconChevronLeft, IconChevronRight, IconFastForward, IconRewind } from "@humansignal/icons";
-import { Button } from "../button/button";
 import { Typography } from "../typography/typography";
+import styles from "./pagination.module.css";
+import { type ControlSize, controlIconWeight } from "../../ds-manifest/control-sizes";
 
 export interface PaginationProps {
   /** Current page number (1-indexed) */
@@ -19,6 +30,8 @@ export interface PaginationProps {
   pageSizeOptions?: number[];
   /** Label to display (e.g., "Projects") */
   label?: string;
+  /** Height preset shared by the buttons, page field and page size selector */
+  size?: ControlSize;
   /** Whether to allow direct page number input */
   allowInput?: boolean;
   /** Whether to show first/last page buttons */
@@ -45,16 +58,6 @@ export interface PaginationProps {
   onPageSizeChange?: (pageSize: number) => void;
 }
 
-const isSystemEvent = (e: KeyboardEvent<HTMLInputElement>): boolean => {
-  return (
-    e.code.match(/arrow/i) !== null ||
-    (e.shiftKey && e.code.match(/arrow/i) !== null) ||
-    e.metaKey ||
-    e.ctrlKey ||
-    e.code === "Backspace"
-  );
-};
-
 const clamp = (value: number, min: number, max: number): number => {
   return Math.min(Math.max(value, min), max);
 };
@@ -66,6 +69,7 @@ export const Pagination: FC<PaginationProps> = ({
   totalItems,
   pageSizeOptions = [10, 20, 50, 100],
   label,
+  size = "medium",
   allowInput = true,
   allowRewind = true,
   disabled = false,
@@ -79,8 +83,16 @@ export const Pagination: FC<PaginationProps> = ({
   onPageChange,
   onPageSizeChange,
 }) => {
-  const [inputMode, setInputMode] = useState(false);
-  const enterPressedRef = useRef(false);
+  // What the user is typing in the page field; null while the field shows "N of M".
+  const [draft, setDraft] = useState<string | null>(null);
+  const editing = draft !== null;
+  // Set when Escape leaves the field, so the blur it causes discards the draft instead of committing it.
+  const cancelEditRef = useRef(false);
+
+  // With `alwaysVisible`, an empty list still shows "1 of 1".
+  const maxPages = alwaysVisible && totalPages === 0 ? 1 : totalPages;
+  const isFirst = currentPage === 1;
+  const isLast = currentPage >= maxPages;
 
   const visibleItems = useMemo(() => {
     const start = pageSize * currentPage - pageSize + 1;
@@ -92,75 +104,89 @@ export const Pagination: FC<PaginationProps> = ({
     };
   }, [currentPage, pageSize, totalItems]);
 
+  // Navigation only reports the new page; the parent owns the page state.
   const handleFirstPage = useCallback(() => {
-    if (disabled || currentPage === 1) return;
-    // Only call onPageChange - let parent handle the navigation
-    // Parent can call onFirstPage if needed for additional logic
+    if (disabled || isFirst) return;
     onPageChange?.(1);
     onFirstPage?.();
-  }, [disabled, currentPage, onFirstPage, onPageChange]);
+  }, [disabled, isFirst, onFirstPage, onPageChange]);
 
   const handlePreviousPage = useCallback(() => {
-    if (disabled || currentPage === 1) return;
-    const newPage = currentPage - 1;
-    // Only call onPageChange - let parent handle the navigation
-    onPageChange?.(newPage);
+    if (disabled || isFirst) return;
+    onPageChange?.(currentPage - 1);
     onPreviousPage?.();
-  }, [disabled, currentPage, onPreviousPage, onPageChange]);
+  }, [disabled, isFirst, currentPage, onPreviousPage, onPageChange]);
 
   const handleNextPage = useCallback(() => {
-    const maxPages = alwaysVisible && totalPages === 0 ? 1 : totalPages;
-    if (disabled || currentPage >= maxPages) return;
-    const newPage = currentPage + 1;
-    // Only call onPageChange - let parent handle the navigation
-    onPageChange?.(newPage);
+    if (disabled || isLast) return;
+    onPageChange?.(currentPage + 1);
     onNextPage?.();
-  }, [disabled, currentPage, totalPages, alwaysVisible, onNextPage, onPageChange]);
+  }, [disabled, isLast, currentPage, onNextPage, onPageChange]);
 
   const handleLastPage = useCallback(() => {
-    const maxPages = alwaysVisible && totalPages === 0 ? 1 : totalPages;
-    if (disabled || currentPage >= maxPages) return;
-    // Only call onPageChange - let parent handle the navigation
+    if (disabled || isLast) return;
     onPageChange?.(maxPages);
     onLastPage?.();
-  }, [disabled, currentPage, totalPages, alwaysVisible, onLastPage, onPageChange]);
+  }, [disabled, isLast, maxPages, onLastPage, onPageChange]);
 
-  const applyPageNumberFromEvent = useCallback(
-    (e: React.KeyboardEvent<HTMLInputElement> | React.FocusEvent<HTMLInputElement>) => {
-      const input = e.target as HTMLInputElement;
-      const result = Number.parseInt(input.value);
+  const commitDraft = useCallback(() => {
+    if (draft === null) return;
+    setDraft(null);
 
-      // If value is invalid, reset to current page and exit input mode
-      if (Number.isNaN(result)) {
-        setInputMode(false);
-        return;
-      }
+    const result = Number.parseInt(draft, 10);
+    // A blank field falls back to the current page.
+    if (Number.isNaN(result)) return;
 
-      const maxPages = alwaysVisible && totalPages === 0 ? 1 : totalPages;
-      const clampedPage = clamp(result, 1, maxPages);
+    const page = clamp(result, 1, maxPages);
+    if (page !== currentPage) onPageChange?.(page);
+  }, [draft, maxPages, currentPage, onPageChange]);
 
-      if (clampedPage !== currentPage) {
-        onPageChange?.(clampedPage);
-      }
+  const handleInputChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
+    setDraft(e.target.value.replace(/\D/g, ""));
+  }, []);
 
-      setInputMode(false);
+  const handleInputFocus = useCallback(
+    (e: FocusEvent<HTMLInputElement>) => {
+      if (!allowInput) return;
+      setDraft(String(currentPage));
+      e.target.select();
     },
-    [currentPage, totalPages, alwaysVisible, onPageChange],
+    [allowInput, currentPage],
   );
 
+  const handleInputBlur = useCallback(() => {
+    if (cancelEditRef.current) {
+      cancelEditRef.current = false;
+      setDraft(null);
+      return;
+    }
+    commitDraft();
+  }, [commitDraft]);
+
+  // Enter commits and Escape discards, both by leaving the field, so the blur handler is the only place that commits.
+  const handleInputKeyDown = useCallback((e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      e.currentTarget.blur();
+    } else if (e.key === "Escape") {
+      cancelEditRef.current = true;
+      e.currentTarget.blur();
+    }
+  }, []);
+
   const handlePageSizeChange = useCallback(
-    (option: any) => {
-      // Select component can return the option object or just the value
-      const newPageSize = typeof option === "object" && option?.value ? option.value : option;
-      onPageSizeChange?.(Number(newPageSize));
+    (option: unknown) => {
+      // Select can return the option object or just the value
+      const value = option && typeof option === "object" && "value" in option ? option.value : option;
+      onPageSizeChange?.(Number(value));
     },
     [onPageSizeChange],
   );
 
   const pageSizeSelectOptions = useMemo(() => {
-    return pageSizeOptions.map((size) => ({
-      value: size,
-      label: `${size} per page`,
+    return pageSizeOptions.map((option) => ({
+      value: option,
+      label: `${option} per page`,
     }));
   }, [pageSizeOptions]);
 
@@ -169,124 +195,110 @@ export const Pagination: FC<PaginationProps> = ({
   }, [pageSize, pageSizeSelectOptions]);
 
   // Don't render if only 1 page and not alwaysVisible
-  // Always render if alwaysVisible is true, even with 0 or 1 pages
   if (!alwaysVisible && totalPages <= 1) {
     return null;
   }
 
-  // Ensure we have at least 1 page for display purposes when alwaysVisible is true
-  const displayTotalPages = alwaysVisible && totalPages === 0 ? 1 : totalPages;
+  // Buttons size their own icons; only the stroke follows the control size.
+  const iconProps = { weight: controlIconWeight(size) } as const;
 
   return (
-    <div className={cn(styles.container, styles["size-medium"], disabled && styles.disabled)}>
+    <div className={styles.container} data-testid="pagination">
       {label && showLabel && (
         <div className={styles.labels}>
-          <Typography className="text-neutral-content-subtler">
+          <Typography size={size} className="text-neutral-content-subtler">
             {totalItems} {label}
           </Typography>
           <div className={styles["bullet-divider"]}>•</div>
-          <Typography className="text-neutral-content-subtler">
+          <Typography size={size} className="text-neutral-content-subtler">
             {label}: {visibleItems.start} - {visibleItems.end}
           </Typography>
         </div>
       )}
       <div className={styles.navigation}>
-        {allowRewind && (
-          <>
+        <ButtonGroup>
+          {allowRewind && (
             <Button
               variant="neutral"
-              look="ghost"
-              className={cn(styles.button, styles["button-first"], currentPage === 1 && styles.disabled)}
+              look="outlined"
+              size={size}
               onClick={handleFirstPage}
-              disabled={disabled || currentPage === 1}
+              disabled={disabled || isFirst}
               aria-label="First page"
-            >
-              <IconRewind width={24} height={24} />
-            </Button>
-            <div className={styles.divider} />
-          </>
-        )}
-        <Button
-          variant="neutral"
-          look="ghost"
-          className={cn(styles.button, styles["button-prev"], currentPage === 1 && styles.disabled)}
-          onClick={handlePreviousPage}
-          disabled={disabled || currentPage === 1}
-          aria-label="Previous page"
-        >
-          <IconChevronLeft width={24} height={24} />
-        </Button>
-        <div className={styles.input}>
-          {inputMode ? (
-            <input
-              type="text"
-              autoFocus
-              defaultValue={currentPage}
-              pattern="[0-9]"
-              onKeyDown={(e) => {
-                if (e.code === "Escape") {
-                  setInputMode(false);
-                } else if (e.code === "Enter") {
-                  e.preventDefault();
-                  enterPressedRef.current = true;
-                  applyPageNumberFromEvent(e);
-                  // Reset flag after a short delay to allow blur to check it
-                  setTimeout(() => {
-                    enterPressedRef.current = false;
-                  }, 0);
-                } else if (e.code.match(/[0-9]/) === null && !isSystemEvent(e)) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                }
-              }}
-              onBlur={(e) => {
-                // Only apply on blur if Enter wasn't pressed (to avoid double triggers)
-                if (!enterPressedRef.current) {
-                  applyPageNumberFromEvent(e);
-                }
-                enterPressedRef.current = false;
-              }}
+              tooltip="First page"
+              data-testid="pagination-first"
+              icon={<CaretLineLeftIcon {...iconProps} />}
             />
-          ) : (
-            <div
-              className={styles["page-indicator"]}
-              onClick={() => {
-                if (allowInput && !disabled) setInputMode(true);
-              }}
-            >
-              {currentPage} <span>of {displayTotalPages}</span>
-            </div>
           )}
-        </div>
-        <Button
-          variant="neutral"
-          look="ghost"
-          className={cn(styles.button, styles["button-next"], currentPage >= displayTotalPages && styles.disabled)}
-          onClick={handleNextPage}
-          disabled={disabled || currentPage >= displayTotalPages}
-          aria-label="Next page"
-        >
-          <IconChevronRight />
-        </Button>
-        {allowRewind && (
-          <>
-            <div className={styles.divider} />
+          <Button
+            variant="neutral"
+            look="outlined"
+            size={size}
+            onClick={handlePreviousPage}
+            disabled={disabled || isFirst}
+            aria-label="Previous page"
+            tooltip="Previous page"
+            data-testid="pagination-previous"
+            icon={<CaretLeftIcon {...iconProps} />}
+          />
+          {/* A label forwards a click anywhere in the field (padding, "of N") to the input. */}
+          <label className={clsx(styles["page-slot"], !allowInput && styles["page-slot-static"])}>
+            <Input
+              size={size}
+              wrapperClassName={styles["page-input"]}
+              className={editing ? styles["page-input-native"] : styles["page-input-display"]}
+              // Display mode hugs the number so "N of M" centers as one unit.
+              style={editing ? undefined : { width: `${String(currentPage).length}ch` }}
+              inputMode="numeric"
+              autoComplete="off"
+              aria-label="Page number"
+              data-testid="pagination-page-input"
+              value={draft ?? String(currentPage)}
+              readOnly={!allowInput}
+              tabIndex={allowInput ? undefined : -1}
+              disabled={disabled}
+              onChange={handleInputChange}
+              onKeyDown={handleInputKeyDown}
+              onFocus={handleInputFocus}
+              onBlur={handleInputBlur}
+              trailing={editing ? undefined : <span className={styles["page-total"]}>of {maxPages}</span>}
+            />
+          </label>
+          <Button
+            variant="neutral"
+            look="outlined"
+            size={size}
+            onClick={handleNextPage}
+            disabled={disabled || isLast}
+            aria-label="Next page"
+            tooltip="Next page"
+            data-testid="pagination-next"
+            icon={<CaretRightIcon {...iconProps} />}
+          />
+          {allowRewind && (
             <Button
               variant="neutral"
-              look="ghost"
-              className={cn(styles.button, styles["button-last"], currentPage >= displayTotalPages && styles.disabled)}
+              look="outlined"
+              size={size}
               onClick={handleLastPage}
-              disabled={disabled || currentPage >= displayTotalPages}
+              disabled={disabled || isLast}
               aria-label="Last page"
-            >
-              <IconFastForward />
-            </Button>
-          </>
-        )}
+              tooltip="Last page"
+              data-testid="pagination-last"
+              icon={<CaretLineRightIcon {...iconProps} />}
+            />
+          )}
+        </ButtonGroup>
       </div>
       {pageSizeOptions.length > 0 && showPageSize && (
         <div className={styles["page-size"]}>
-          <Select value={currentPageSizeOption} options={pageSizeSelectOptions} onChange={handlePageSizeChange} />
+          <Select
+            size={size}
+            disabled={disabled}
+            value={currentPageSizeOption}
+            options={pageSizeSelectOptions}
+            onChange={handlePageSizeChange}
+          />
         </div>
       )}
     </div>

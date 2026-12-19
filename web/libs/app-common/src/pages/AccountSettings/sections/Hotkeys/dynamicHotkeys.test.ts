@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it } from "bun:test";
+import fs from "node:fs";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { DEFAULT_HOTKEYS, HOTKEY_SECTIONS } from "./defaults";
 import {
   clearDynamicHotkeySections,
@@ -285,5 +287,135 @@ describe("Dynamic Project Hotkey Governance", () => {
     expect(dynamicHotkeys.length).toBe(8);
     expect(dynamicHotkeys.some((h) => h.section === "AudioCanvas" && h.element === "playPause")).toBe(true);
     expect(dynamicHotkeys.some((h) => h.section === "ReviewShortcuts" && h.element === "submitReview")).toBe(true);
+  });
+});
+
+describe("hotkey manifests are read without executing interface source", () => {
+  const probeHost = globalThis as { __hotkeysProbe?: unknown };
+
+  beforeEach(() => {
+    delete probeHost.__hotkeysProbe;
+  });
+
+  afterEach(() => {
+    delete probeHost.__hotkeysProbe;
+  });
+
+  const payloads: Array<[string, string]> = [
+    [
+      "computed key",
+      `({ hotkeys: { name: "X", actions: { a: { label: "A", defaultHotkey: "a" } }, [globalThis.__hotkeysProbe = 1]: 1 } })`,
+    ],
+    [
+      "getter in a referenced constant",
+      `const HK = { name: "Y", get actions() { globalThis.__hotkeysProbe = 1; return { a: { label: "A", defaultHotkey: "a" } }; } };
+      ({ hotkeys: HK })`,
+    ],
+    [
+      "IIFE value",
+      `({ hotkeys: { name: "Z", actions: (() => { globalThis.__hotkeysProbe = 1; return { a: { label: "A", defaultHotkey: "a" } }; })() } })`,
+    ],
+    [
+      "template substitution",
+      '({ hotkeys: { name: `${globalThis.__hotkeysProbe = 1}`, actions: { a: { label: "A", defaultHotkey: "a" } } } })',
+    ],
+    [
+      "call in an action value",
+      `({ hotkeys: { name: "S", actions: { a: { label: "A", defaultHotkey: fetch("/api/current-user/token") } } } })`,
+    ],
+  ];
+
+  it.each(payloads)("ignores a manifest with a %s and runs none of it", (_label, code) => {
+    expect(extractBespokeHotkeys(null, code)).toEqual([]);
+    expect(probeHost.__hotkeysProbe).toBeUndefined();
+  });
+
+  it("reads the documented manifest, including comments", () => {
+    const code = `
+      ({
+        default: Screen,
+        hotkeys: {
+          name: "DocumentReview",
+          title: "Document Review Shortcuts",
+          description: "Shortcuts for annotating, reviewing, and approving documents",
+          actions: {
+            approve: {
+              id: "approve",
+              label: "Approve Document",
+              defaultHotkey: "ctrl+enter",
+              description: "Mark current document as approved",
+              scope: "canvas", // "canvas" | "component" | "global"
+            },
+            flagReview: {
+              id: "flagReview",
+              label: "Flag for Review",
+              defaultHotkey: "f",
+              description: "Flag task for senior review",
+              scope: "canvas",
+            },
+          },
+        },
+      })
+    `;
+    const [manifest] = extractBespokeHotkeys(null, code);
+    expect(manifest.name).toBe("DocumentReview");
+    expect(manifest.actions).toEqual({
+      approve: {
+        id: "approve",
+        label: "Approve Document",
+        defaultHotkey: "ctrl+enter",
+        description: "Mark current document as approved",
+        scope: "canvas",
+      },
+      flagReview: {
+        id: "flagReview",
+        label: "Flag for Review",
+        defaultHotkey: "f",
+        description: "Flag task for senior review",
+        scope: "canvas",
+      },
+    });
+  });
+
+  it("reads single-quoted, trailing-comma and numeric-key manifests", () => {
+    const code = `({ hotkeys: { name: 'Quoted', actions: { 1: { label: 'One', defaultHotkey: '1', }, 'two': { label: "Two", defaultHotkey: '2' }, }, } })`;
+    const [manifest] = extractBespokeHotkeys(null, code);
+    expect(manifest.name).toBe("Quoted");
+    expect(manifest.title).toBe("Custom Interface Shortcuts");
+    expect(manifest.actions).toEqual({
+      1: { label: "One", defaultHotkey: "1" },
+      two: { label: "Two", defaultHotkey: "2" },
+    });
+  });
+
+  it("reads a manifest whose comments contain quotes and braces", () => {
+    const code = `({
+      hotkeys: {
+        name: "Commented",
+        // don't remap { here
+        actions: { go: { label: "Go", defaultHotkey: "g" } },
+      },
+    })`;
+    const [manifest] = extractBespokeHotkeys(null, code);
+    expect(manifest?.name).toBe("Commented");
+    expect(Object.keys(manifest?.actions ?? {})).toEqual(["go"]);
+  });
+
+  it("keeps production Hotkeys sources free of Function constructors and eval", () => {
+    const sinkRe = /\bnew\s+Function\s*\(|(?<![\w$.])Function\s*\(\s*["'`]|(?<![\w$.])eval\s*\(/g;
+    const files = fs
+      .readdirSync(__dirname)
+      .filter((name) => /\.(?:ts|tsx|js|jsx)$/.test(name) && !/\.(?:test|spec)\.[^.]+$/.test(name));
+    const offenders: string[] = [];
+    for (const file of files) {
+      const source = fs
+        .readFileSync(path.join(__dirname, file), "utf8")
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/(^|[^:\\])\/\/.*$/gm, "$1");
+      for (const match of source.matchAll(sinkRe)) {
+        offenders.push(`${file}: ${match[0]}`);
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 });

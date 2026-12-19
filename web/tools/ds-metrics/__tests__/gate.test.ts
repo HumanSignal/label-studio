@@ -5,6 +5,8 @@ import { describe, expect, test } from "bun:test";
 import { ACCEPT_LABEL, renderComparison, ruleIncreases } from "../compare";
 
 const lsoWebRoot = path.resolve(import.meta.dir, "../../..");
+// The CLI only runs in the monorepo.
+const inMonorepo = fs.existsSync(path.resolve(lsoWebRoot, "../../../services/lso/web"));
 const snap = (commit: string, rules: Record<string, number>) => ({
   version: 2,
   commit,
@@ -44,7 +46,7 @@ describe("rule count gate", () => {
     );
   });
 
-  test("--gate exits 1 on an increase and 0 otherwise", () => {
+  test.skipIf(!inMonorepo)("--gate exits 1 on an increase and 0 otherwise", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ds-metrics-gate-"));
     const write = (name: string, s: object) => {
       const file = path.join(dir, name);

@@ -7,7 +7,7 @@ order: 503
 order_enterprise: 503
 parent: "onboarding"
 parent_enterprise: "onboarding"
-section: "Onboarding"
+section: "Guides by role"
 ---
 
 Welcome to the Label Studio platform!  
@@ -73,6 +73,9 @@ Exact standards would be discussed during onboarding.  During that time, your le
 * Etc.
 
 ### How Do You Annotate?
+
+!!! note
+    If your project requires a course, it opens when you try to label and you must complete it first. For details, see [Annotator experience](courses_learner_experience).
 
 1. Select the project you want to work on.
 

@@ -171,6 +171,17 @@ export type DataTableProps<T extends DataShape> = {
 };
 
 /**
+ * The cell of a column that declares none. Its text goes in an element, because a cell only truncates
+ * elements: bare text would run over the next column.
+ */
+const PlainCell = ({ renderValue }: CellContext<any, unknown>) => {
+  const value = renderValue();
+  if (value === null || value === undefined) return null;
+  const text = String(value);
+  return <span title={text}>{text}</span>;
+};
+
+/**
  * Calculate column style for consistent width handling across header, body, and skeleton cells
  */
 const getColumnStyle = (size: number, minSize: number, maxSize: number | undefined) => ({
@@ -414,6 +425,7 @@ export const DataTable = <T extends DataShape>(props: DataTableProps<T>) => {
       minSize: 50,
       maxSize: 1200,
       enablePinning: true,
+      cell: PlainCell,
     },
     state: {
       columnPinning: {

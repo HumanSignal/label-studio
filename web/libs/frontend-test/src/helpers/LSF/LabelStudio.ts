@@ -165,41 +165,6 @@ export const LabelStudio = {
 
     // Make it part of the Cypress chain to allow run init more than once
     cy.wrap(null).then(() => {
-      const windowLoadCallback = (win: Cypress.AUTWindow) => {
-        win.DEFAULT_LSF_INIT = false;
-        win.LSF_CONFIG = {
-          interfaces: [
-            "panel",
-            "update",
-            "submit",
-            "skip",
-            "controls",
-            "infobar",
-            "topbar",
-            "instruction",
-            "side-column",
-            "ground-truth",
-            "annotations:tabs",
-            "annotations:menu",
-            "annotations:current",
-            "annotations:add-new",
-            "annotations:delete",
-            "annotations:view-all",
-            "annotations:copy-link",
-            "predictions:tabs",
-            "predictions:menu",
-            "auto-annotation",
-            "edit-history",
-          ],
-          ...params,
-        };
-        beforeLoadCallback?.(win);
-
-        Cypress.off("window:before:load", windowLoadCallback);
-      };
-
-      Cypress.on("window:before:load", windowLoadCallback);
-
       const defaultCpuThrottling = Cypress.env("DEFAULT_CPU_THROTTLING");
       const defaultNetworkThrottling = Cypress.env("DEFAULT_NETWORK_THROTTLING");
 
@@ -210,7 +175,38 @@ export const LabelStudio = {
         cy.resetNetwork();
       }
 
-      cy.visit("/").then((win) => {
+      cy.visit("/", {
+        onBeforeLoad(win) {
+          win.DEFAULT_LSF_INIT = false;
+          win.LSF_CONFIG = {
+            interfaces: [
+              "panel",
+              "update",
+              "submit",
+              "skip",
+              "controls",
+              "infobar",
+              "topbar",
+              "instruction",
+              "side-column",
+              "ground-truth",
+              "annotations:tabs",
+              "annotations:menu",
+              "annotations:current",
+              "annotations:add-new",
+              "annotations:delete",
+              "annotations:view-all",
+              "annotations:copy-link",
+              "predictions:tabs",
+              "predictions:menu",
+              "auto-annotation",
+              "edit-history",
+            ],
+            ...params,
+          };
+          beforeLoadCallback?.(win);
+        },
+      }).then((win) => {
         if (defaultCpuThrottling) {
           cy.throttleCPU(defaultCpuThrottling);
         }
@@ -263,20 +259,13 @@ export const LabelStudio = {
    * It uses inner logic of LabelStudio's object tag models
    */
   waitForObjectsReady() {
-    cy.window().then((win) => {
-      return new Promise((resolve) => {
-        const watchObjectsReady = () => {
-          const isReady = win.Htx.annotationStore.selected.objects.every((object) => object.isReady);
-
-          if (isReady) {
-            resolve(true);
-          } else {
-            setTimeout(watchObjectsReady, 16);
-          }
-        };
-
-        watchObjectsReady();
-      });
+    cy.window({ log: false }).should((win) => {
+      const objects = win.Htx?.annotationStore?.selected?.objects;
+      expect(objects, "Htx annotationStore objects").to.exist;
+      expect(
+        objects.every((object) => object.isReady),
+        "all LSF objects ready",
+      ).to.equal(true);
     });
   },
 
@@ -290,10 +279,10 @@ export const LabelStudio = {
   },
 
   /**
-   * Set feature flags on navigation
+   * Set feature flags on navigation (scoped to the current test via cy.on)
    */
   setFeatureFlagsOnPageLoad(flags: Record<string, boolean>) {
-    Cypress.on("window:before:load", (win) => {
+    cy.on("window:before:load", (win) => {
       win.FEATURE_FLAGS = flags;
     });
   },
@@ -304,7 +293,7 @@ export const LabelStudio = {
    * (which reads APP_SETTINGS.feature_flags at module load time) sees the flags.
    */
   addFeatureFlagsOnPageLoad(flags: Record<string, boolean>) {
-    Cypress.on("window:before:load", (win) => {
+    cy.on("window:before:load", (win) => {
       win.FEATURE_FLAGS = {
         ...(win.FEATURE_FLAGS || {}),
         ...flags,

@@ -1,7 +1,7 @@
-import { EnterpriseBadge, Tooltip } from "@humansignal/ui";
+import { ConfirmDialog, EnterpriseBadge, Tooltip } from "@humansignal/ui";
 import { FF_PROJECT_DM_COLUMN_DEFAULTS, isActive } from "@humansignal/core/lib/utils/feature-flags";
 import { inject, observer } from "mobx-react";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { cn } from "../../utils/bem";
 import { currentUserIsManagingDmRole } from "../../stores/Tabs/project_column_defaults";
@@ -51,6 +51,9 @@ export const FieldsButton = injector(
       const showDefaultsFooter =
         showProjectDefaultsFooter && isActive(FF_PROJECT_DM_COLUMN_DEFAULTS) && currentUserIsManagingDmRole();
 
+      const [isOpen, setIsOpen] = useState(false);
+      const [pendingConfirm, setPendingConfirm] = useState(null);
+
       const handleChange = useCallback(
         (keys) => {
           if (readOnly) return;
@@ -67,33 +70,54 @@ export const FieldsButton = injector(
         [columns, readOnly],
       );
 
+      const handleRequestConfirm = useCallback((config) => {
+        setIsOpen(false);
+        setPendingConfirm(config);
+      }, []);
+
       const picker = (
-        <ColumnPicker
-          columns={columns}
-          columnFilter={filter}
-          value={value}
-          onChange={handleChange}
-          multiple
-          placeholder={title}
-          renderSelected={() =>
-            icon ? (
-              <>
-                {icon} {title}
-              </>
-            ) : (
-              title
-            )
-          }
-          dataTestid={dataTestId}
-          readOnly={readOnly}
-          triggerClassName={className}
-          triggerProps={{
-            style: {
-              minWidth: 110,
-            },
-          }}
-          footer={showDefaultsFooter ? <ResetColumnsButton enableSaveAsDefault /> : undefined}
-        />
+        <>
+          <ColumnPicker
+            columns={columns}
+            columnFilter={filter}
+            value={value}
+            onChange={handleChange}
+            multiple
+            placeholder={title}
+            renderSelected={() =>
+              icon ? (
+                <>
+                  {icon} {title}
+                </>
+              ) : (
+                title
+              )
+            }
+            dataTestid={dataTestId}
+            readOnly={readOnly}
+            triggerClassName={className}
+            triggerProps={{
+              style: {
+                minWidth: 110,
+              },
+            }}
+            open={isOpen}
+            onOpen={() => setIsOpen(true)}
+            onClose={() => setIsOpen(false)}
+            footer={
+              showDefaultsFooter ? (
+                <ResetColumnsButton enableSaveAsDefault onRequestConfirm={handleRequestConfirm} />
+              ) : undefined
+            }
+          />
+          <ConfirmDialog
+            {...pendingConfirm}
+            open={pendingConfirm !== null}
+            onOpenChange={(open) => {
+              if (!open) setPendingConfirm(null);
+            }}
+          />
+        </>
       );
 
       return tooltip && !readOnly ? (

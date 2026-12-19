@@ -24,6 +24,7 @@ from django.utils import timezone
 from django.utils.decorators import method_decorator
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
+from io_storages.utils import DOCUMENT_SANDBOX_CSP, is_sandboxed_document_type
 from label_studio_sdk.label_interface import LabelInterface
 from projects.import_health import mark_import_job_finished
 from projects.models import Project, ProjectImport, ProjectReimport
@@ -61,12 +62,6 @@ logger = logging.getLogger(__name__)
 _ENQUEUE_FAIL_ERROR = 'Failed to enqueue background job. No tasks were committed from this job; safe to retry.'
 
 ProjectImportPermission = load_func(settings.PROJECT_IMPORT_PERMISSION)
-
-# Types a browser renders as a document (and would execute scripts from); mirrored
-# by the $uploaded_file_csp map in deploy/default.conf for the NGINX serving paths.
-SANDBOXED_UPLOAD_CONTENT_TYPES = frozenset(
-    ['text/html', 'application/xhtml+xml', 'image/svg+xml', 'text/xml', 'application/xml']
-)
 
 task_create_response_scheme = {
     201: OpenApiResponse(
@@ -1021,8 +1016,10 @@ class UploadedFileResponse(generics.RetrieveAPIView):
         filename = kwargs['filename']
         # XXX needed, on windows os.path.join generates '\' which breaks FileUpload
         file = settings.UPLOAD_DIR + ('/' if not settings.UPLOAD_DIR.endswith('/') else '') + filename
-        logger.debug(f'Fetch uploaded file by user {request.user} => {file}')
+        logger.debug(f'Fetch uploaded file by user {request.user.id} => {file}')
         file_upload = FileUpload.objects.filter(file=file).last()
+        if file_upload is None:
+            return Response(status=status.HTTP_404_NOT_FOUND)
 
         if not file_upload.has_permission(request.user):
             return Response(status=status.HTTP_403_FORBIDDEN)
@@ -1080,7 +1077,7 @@ class DownloadStorageData(APIView):
 
         file_obj = None
         if filepath.startswith(settings.UPLOAD_DIR):
-            logger.debug(f'Fetch uploaded file by user {request.user} => {filepath}')
+            logger.debug(f'Fetch uploaded file by user {request.user.id} => {filepath}')
             file_upload = get_readable_file_upload(request.user, filepath)
             if file_upload is not None:
                 file_obj = file_upload.file
@@ -1135,10 +1132,10 @@ class DownloadStorageData(APIView):
             response['Content-Disposition'] = f'inline; filename="{filepath}"'
             response['filename'] = filepath
             # Served inline from the app origin, so an uploaded document would run its
-            # scripts with the viewer's session; sandbox only the types a browser
-            # renders as a document, to keep the PDF viewer working.
-            if content_type in SANDBOXED_UPLOAD_CONTENT_TYPES:
-                response['Content-Security-Policy'] = 'sandbox'
+            # scripts with the viewer's session. Same fail-closed rule as the storage
+            # resolve endpoints and the $uploaded_file_csp map in deploy/default.conf.
+            if is_sandboxed_document_type(content_type):
+                response['Content-Security-Policy'] = DOCUMENT_SANDBOX_CSP
             return response
 
     def build_streamer_delegation(self, file_obj, filepath):

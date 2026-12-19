@@ -26,6 +26,16 @@
   }
 
   /*
+   * The control places its own icons: an icon-only button's lone icon passed without a size (Phosphor's 1em default)
+   * takes the size step's icon size, as leading and trailing icons do. An explicit size at the call site is left alone.
+   */
+  & > span > svg[width="1em"]:only-child {
+    flex: none;
+    width: var(--button-icon-size);
+    height: var(--button-icon-size);
+  }
+
+  /*
    * Label and icons follow the control icon rule: text inset without an icon, padding before an icon
    * and the icon-to-text gap per size. The button's own padding stays for icon-only buttons, so the
    * label and icons are offset from it.
@@ -61,7 +71,7 @@
     --emboss-shadow: var(--emboss-shadow-active);
   }
 
-  &:focus {
+  &:focus-visible {
     box-shadow: var(--emboss-shadow), var(--focus-shadow);
   }
 
@@ -125,7 +135,7 @@
       color: var(--text-outline);
     }
 
-    &:focus {
+    &:focus-visible {
       border-color: var(--border-color-hover);
     }
   }
@@ -460,7 +470,7 @@
       }
     }
 
-    &:focus {
+    &:focus-visible {
       --border-color: var(--color-primary-border-bold);
       --focus-outline: var(--color-primary-focus-outline);
 
@@ -559,24 +569,32 @@
 .button-group {
   @apply flex gap-tight;
 
+  /*
+   * A button can be wrapped in a span (a disabled button with a tooltip is), which makes it the
+   * only child of its parent. The `> :nth-child > button` selectors position it by its wrapper.
+   */
   &.button-group-collapsed {
     @apply gap-0;
 
-    & button:not(:first-child) {
+    & button:not(:first-child),
+    & > :not(:first-child) > button {
       border-left: none;
     }
 
-    & button:first-child:not(:only-child) {
+    & button:first-child:not(:only-child),
+    & > :first-child:not(:only-child) > button {
       border-top-right-radius: 0;
       border-bottom-right-radius: 0;
     }
 
-    & button:last-child:not(:only-child) {
+    & button:last-child:not(:only-child),
+    & > :last-child:not(:only-child) > button {
       border-top-left-radius: 0;
       border-bottom-left-radius: 0;
     }
 
-    & button:not(:first-child, :last-child) {
+    & button:not(:first-child, :last-child),
+    & > :not(:first-child, :last-child) > button {
       border-radius: 0;
     }
   }

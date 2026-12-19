@@ -291,6 +291,12 @@ MIDDLEWARE = [
 ADDITIONAL_NOINDEX_URL_PATTERNS = ()
 ADDITIONAL_CONTEXTLOG_SECURED_VIEWS = ()
 
+# FIT-2968: dotted-path hook a downstream app (LSE) can point at a per-request resolver, without
+# OSS importing an enterprise-only module directly. None (the default) preserves today's behavior
+# exactly: SetSessionUIDMiddleware keys off the global SESSION_COOKIE_NAME. LSE wires this to
+# lse_organizations.domains.cookies.session_cookie_name (htx/settings/base.py).
+SESSION_COOKIE_NAME_RESOLVER = None
+
 REST_FRAMEWORK = {
     'DEFAULT_FILTER_BACKENDS': ['django_filters.rest_framework.DjangoFilterBackend'],
     'DEFAULT_AUTHENTICATION_CLASSES': (
@@ -647,6 +653,10 @@ MAX_TIME_BETWEEN_ACTIVITY = int(get_env('MAX_TIME_BETWEEN_ACTIVITY', timedelta(d
 SSRF_PROTECTION_ENABLED = get_bool_env('SSRF_PROTECTION_ENABLED', True)
 USE_DEFAULT_BANNED_SUBNETS = get_bool_env('USE_DEFAULT_BANNED_SUBNETS', True)
 USER_ADDITIONAL_BANNED_SUBNETS = get_env_list('USER_ADDITIONAL_BANNED_SUBNETS', default=[])
+# Bare domains such as `example.com`; each entry also bans all its subdomains
+USER_ADDITIONAL_BANNED_DOMAINS = get_env_list('USER_ADDITIONAL_BANNED_DOMAINS', default=[])
+# Label patterns such as `*-ml-backend.example.com`; `*` stands for any characters within one label
+USER_ADDITIONAL_ALLOWED_DOMAINS = get_env_list('USER_ADDITIONAL_ALLOWED_DOMAINS', default=[])
 
 # user media files
 MEDIA_ROOT = os.path.join(BASE_DATA_DIR, 'media')
@@ -707,6 +717,9 @@ INCREMENTAL_EXPORT_UNTIL_LAG_SECONDS = int(get_env('INCREMENTAL_EXPORT_UNTIL_LAG
 DATA_UPLOAD_MAX_MEMORY_SIZE = int(get_env('DATA_UPLOAD_MAX_MEMORY_SIZE', 250 * 1024 * 1024))
 DATA_UPLOAD_MAX_NUMBER_FILES = int(get_env('DATA_UPLOAD_MAX_NUMBER_FILES', 100))
 TASKS_MAX_FILE_SIZE = DATA_UPLOAD_MAX_MEMORY_SIZE
+# Largest media file an export with downloaded resources fetches, in bytes after decompression (0: no limit).
+# Larger files are left out of the export archive.
+EXPORT_MEDIA_MAX_DOWNLOAD_SIZE = int(get_env('EXPORT_MEDIA_MAX_DOWNLOAD_SIZE', 1024 * 1024 * 1024))
 
 TASK_LOCK_TTL = int(get_env('TASK_LOCK_TTL', default=86400))
 
@@ -715,6 +728,10 @@ LABEL_STREAM_HISTORY_LIMIT = int(get_env('LABEL_STREAM_HISTORY_LIMIT', default=1
 RANDOM_NEXT_TASK_SAMPLE_SIZE = int(get_env('RANDOM_NEXT_TASK_SAMPLE_SIZE', 50))
 
 TASK_API_PAGE_SIZE_MAX = int(get_env('TASK_API_PAGE_SIZE_MAX', 0)) or None
+# Page size caps for GET /api/tasks/ with fields=status / fields=results. They replace TASK_API_PAGE_SIZE_MAX
+# for those requests when it is set (the larger of the two applies); with no global cap they are uncapped too.
+TASK_API_STATUS_PAGE_SIZE_MAX = int(get_env('TASK_API_STATUS_PAGE_SIZE_MAX', 5000))
+TASK_API_RESULTS_PAGE_SIZE_MAX = int(get_env('TASK_API_RESULTS_PAGE_SIZE_MAX', 200))
 
 # Email backend
 FROM_EMAIL = get_env('FROM_EMAIL', 'Label Studio <hello@labelstud.io>')
@@ -758,7 +775,7 @@ IMPORT_BATCH_SIZE = int(get_env('IMPORT_BATCH_SIZE', 500))
 # Batch size for processing prediction imports to avoid memory issues with large datasets
 PREDICTION_IMPORT_BATCH_SIZE = int(get_env('PREDICTION_IMPORT_BATCH_SIZE', 500))
 PROJECT_TITLE_MIN_LEN = 3
-PROJECT_TITLE_MAX_LEN = 50
+PROJECT_TITLE_MAX_LEN = 100
 LOGIN_REDIRECT_URL = '/'
 LOGIN_URL = '/user/login/'
 
@@ -833,6 +850,8 @@ PROJECT_MIXIN = 'projects.mixins.ProjectMixin'
 TASK_MIXIN = 'tasks.mixins.TaskMixin'
 LSE_PROJECT = None
 GET_TASKS_AGREEMENT_QUERYSET = None
+# Enterprise: Low Agreement Resolution triggered by dimension scores (project -> rule or None)
+LOW_AGREEMENT_BY_DIMENSION = None
 SHOULD_ATTEMPT_GROUND_TRUTH_FIRST = None
 IS_USER_IN_GT_EVALUATION_WINDOW = None
 ANNOTATE_CURRENT_OVERLAP = None
@@ -856,6 +875,8 @@ FEATURE_FLAGS_GET_USER_REPR = 'core.feature_flags.utils.get_user_repr'
 FEATURE_FLAGS_GET_USER_REPR_FROM_ORGANIZATION = 'core.feature_flags.utils.get_user_repr_from_organization'
 FEATURE_FLAGS_GET_USER_REPR_FROM_ORGANIZATION_ID = 'core.feature_flags.utils.get_user_repr_from_organization_id'
 JOB_TENANCY_ENQUEUED_HOOK = None
+# Dotted paths to no-argument callables returning extra serializable context to carry into async jobs.
+JOB_CONTEXT_CAPTURE_HOOKS = []
 
 # Test factories
 ORGANIZATION_FACTORY = 'organizations.tests.factories.OrganizationFactory'
@@ -960,7 +981,7 @@ USE_NGINX_FOR_UPLOADS = get_bool_env('USE_NGINX_FOR_UPLOADS', True)
 
 if get_env('MINIO_STORAGE_ENDPOINT') and not get_bool_env('MINIO_SKIP', False):
     CLOUD_FILE_STORAGE_ENABLED = True
-    STORAGES['default']['BACKEND'] = 'storages.backends.s3boto3.S3Boto3Storage'
+    STORAGES['default']['BACKEND'] = 'core.storage.S3CompatibleBoto3Storage'
     AWS_STORAGE_BUCKET_NAME = get_env('MINIO_STORAGE_BUCKET_NAME')
     AWS_ACCESS_KEY_ID = get_env('MINIO_STORAGE_ACCESS_KEY')
     AWS_SECRET_ACCESS_KEY = get_env('MINIO_STORAGE_SECRET_KEY')
@@ -1028,6 +1049,7 @@ S3_TRUSTED_STORAGE_DOMAINS = get_env_list(
         'oracle.com',
         'amazon.com',
         'appdomain.cloud',
+        'supabase.co',
     ],
 )
 

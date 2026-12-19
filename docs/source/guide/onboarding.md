@@ -1,11 +1,11 @@
 ---
 title: Onboarding guides
-short: Onboarding guides by role
+short: Onboarding guides
 type: guide
 tier: enterprise
 order: 0
 order_enterprise: 500
-section: "Onboarding"
+section: "Guides by role"
 ---
 
 These onboarding guides will help you get started with your role on the platform.

@@ -107,6 +107,9 @@ Enable **Show before labeling** to display a pop-up message to annotators when t
 
 The instructions do not pop-up when opening tasks individually from the Data Manager (Quick View). 
 
+!!! note
+    This is the **Basic Pop-up** instruction format. To train and assess annotators and reviewers with **Courses** instead, see [Instruction Format](courses_assign#Choose-the-instruction-format).
+
 </dd>
 
 <dt id="distribute-tasks">Task Assignment</dt>
@@ -323,6 +326,9 @@ Use these settings to configure what options reviewers will see.
 Specify instructions to show the reviewers. This field accepts HTML formatting. 
 
 Enable **Show before reviewing** to display a pop-up message to reviewers when they enter the label stream. If disabled, users will need to click the **Show instructions** action at the bottom of the labeling interface.  
+
+!!! note
+    This is the **Basic Pop-up** instruction format. To train and assess annotators and reviewers with **Courses** instead, see [Instruction Format](courses_assign#Choose-the-instruction-format).
 
 </dd>
 

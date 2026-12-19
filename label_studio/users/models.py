@@ -5,6 +5,7 @@ from typing import Optional
 
 from core.utils.common import load_func
 from core.utils.db import fast_first
+from core.utils.org_urls import build_org_url
 from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.contrib.auth.models import PermissionsMixin
@@ -169,7 +170,9 @@ class User(UserMixin, AbstractBaseUser, PermissionsMixin, UserLastActivityMixin)
             if settings.CLOUD_FILE_STORAGE_ENABLED:
                 return self.avatar.url
             else:
-                return settings.HOSTNAME + self.avatar.url
+                # FIT-2966: org primary domain when host enforcement is enabled for this user's
+                # active org; otherwise byte-for-byte today's HOSTNAME-based value.
+                return build_org_url(self.avatar.url, self.active_organization)
 
     def is_organization_admin(self, org_pk):
         return True

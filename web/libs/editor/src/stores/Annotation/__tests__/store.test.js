@@ -2,19 +2,14 @@
  * Unit tests for Annotation store (stores/Annotation/store.js).
  * Target: coverage parity 75.91%.
  */
+import InfoModal from "../../../components/Infomodal/Infomodal";
+import keymaster from "keymaster";
 if (typeof globalThis.structuredClone === "undefined") {
   globalThis.structuredClone = (obj) => JSON.parse(JSON.stringify(obj));
 }
 
-mockModule("keymaster", () => {
-  let scope = "all";
-  const keymaster = () => {};
-  keymaster.unbind = () => {};
-  keymaster.setScope = (nextScope) => {
-    scope = nextScope ?? scope;
-  };
-  keymaster.getScope = () => scope;
-  return { __esModule: true, default: keymaster };
+afterEach(() => {
+  keymaster.setScope("all");
 });
 
 // Use spyOn instead of mockModule to avoid polluting ToolsManager module globally
@@ -33,14 +28,10 @@ spyOn(ToolsManager, "getInstance").mockReturnValue({
 const mockInvoke = mock();
 const mockInvokeFirst = mock();
 const mockHasEvent = mock(() => false);
-mockModule("../../../components/Infomodal/Infomodal", () => ({
-  __esModule: true,
-  __skipMerge: true,
-  default: {
-    warning: mock(),
-    error: mock(),
-  },
-}));
+beforeEach(() => {
+  spyOn(InfoModal, "warning").mockImplementation(() => {});
+  spyOn(InfoModal, "error").mockImplementation(() => {});
+});
 
 import "../../../tags/visual/View";
 import "../../../tags/object/RichText";
@@ -198,6 +189,24 @@ describe("Annotation store (store.js)", () => {
       });
       expect(store.annotationStore.history.length).toBe(1);
       expect(Number(store.annotationStore.history[0].pk)).toBe(historyRowId);
+    });
+
+    it("addHistory carries acting_role from the API row and defaults it to null", () => {
+      const store = createStore();
+      store.initializeStore({
+        annotations: [{ id: "a1", pk: 100, result: [] }],
+      });
+      store.annotationStore.selectAnnotation(store.annotationStore.annotations[0].id);
+      store.annotationStore.addHistory({
+        id: 1,
+        annotation_id: 100,
+        action: "submitted",
+        result: [],
+        acting_role: "AN",
+      });
+      store.annotationStore.addHistory({ id: 2, annotation_id: 100, action: "updated", result: [], acting_role: null });
+      store.annotationStore.addHistory({ id: 3, annotation_id: 100, action: "updated", result: [] });
+      expect(store.annotationStore.history.map((h) => h.acting_role)).toEqual(["AN", null, null]);
     });
 
     it("addAnnotation when root not set initializes root from store config", () => {

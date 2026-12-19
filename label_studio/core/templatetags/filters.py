@@ -49,9 +49,25 @@ def get_item(dictionary, key):
     return dictionary.get(key, None)
 
 
+# Characters that can end a <script> element or an HTML comment, plus the line separators older
+# JavaScript engines reject in string literals, written as JSON unicode escapes instead.
+_SCRIPT_SAFE_JSON_ESCAPES = {
+    ord('<'): '\\u003C',
+    ord('>'): '\\u003E',
+    ord('&'): '\\u0026',
+    ord('\u2028'): '\\u2028',
+    ord('\u2029'): '\\u2029',
+}
+
+
+def json_dumps_for_script(value, **kwargs):
+    """Serialize value as JSON that is safe to write inside an inline <script> element."""
+    return json.dumps(value, **kwargs).translate(_SCRIPT_SAFE_JSON_ESCAPES)
+
+
 @register.filter
 def json_dumps_ensure_ascii(dictionary):
-    return json.dumps(dictionary, ensure_ascii=False)
+    return json_dumps_for_script(dictionary, ensure_ascii=False)
 
 
 @register.filter

@@ -6,16 +6,9 @@ from django.db.models import Q
 def prepare_search_query(query: str) -> str:
     """Prepare a prefix-matching PostgreSQL full-text search query."""
     word_parts = []
-    for word in query.strip().split(' '):
-        original_word = word.strip()
-        if not original_word:
-            continue
-
-        escaped_word = original_word
-        for char in ['\\', '&', '|', '!', '(', ')', ':', '*', '"', "'"]:
-            escaped_word = escaped_word.replace(char, f'\\{char}')
-
-        word_parts.append(f'{escaped_word}:*')
+    for word in query.split():
+        quoted_word = word.replace('\\', '\\\\').replace("'", "''")
+        word_parts.append(f"'{quoted_word}':*")
 
     return ' | '.join(word_parts)
 

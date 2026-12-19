@@ -9,6 +9,7 @@ from core.feature_flags import flag_set
 from core.utils.common import load_func
 from core.utils.exceptions import SsrfBlockedUrlError
 from core.utils.io import SsrfSafeHTTPAdapter
+from core.utils.org_urls import get_org_origin
 from core.version import get_git_version
 from data_export.serializers import ExportDataSerializer
 from django.conf import settings
@@ -206,7 +207,10 @@ class MLApi(BaseHTTPAPI):
                 'annotations': tasks_ser,
                 'project': self._create_project_uid(project),
                 'label_config': project.label_config,
-                'hostname': settings.HOSTNAME if settings.HOSTNAME else ('http://localhost:' + settings.INTERNAL_PORT),
+                # FIT-2966: org primary domain when host enforcement is enabled for this
+                # project's org; otherwise byte-for-byte today's HOSTNAME-based value (with the
+                # same localhost fallback for a HOSTNAME-less dev/on-prem install).
+                'hostname': get_org_origin(project.organization) or ('http://localhost:' + settings.INTERNAL_PORT),
                 'params': {'login': project.task_data_login, 'password': project.task_data_password},
             }
             return self._request('train', request, verbose=False, timeout=TIMEOUT_PREDICT)
@@ -219,7 +223,8 @@ class MLApi(BaseHTTPAPI):
             'params': {
                 'login': project.task_data_login,
                 'password': project.task_data_password,
-                'hostname': settings.HOSTNAME if settings.HOSTNAME else ('http://localhost:' + settings.INTERNAL_PORT),
+                # FIT-2966: see train() above.
+                'hostname': get_org_origin(project.organization) or ('http://localhost:' + settings.INTERNAL_PORT),
                 'context': context,
             },
         }
@@ -244,7 +249,8 @@ class MLApi(BaseHTTPAPI):
             request={
                 'project': self._create_project_uid(project),
                 'schema': project.label_config,
-                'hostname': settings.HOSTNAME if settings.HOSTNAME else ('http://localhost:' + settings.INTERNAL_PORT),
+                # FIT-2966: see train() above.
+                'hostname': get_org_origin(project.organization) or ('http://localhost:' + settings.INTERNAL_PORT),
                 'extra_params': extra_params,
             },
             timeout=TIMEOUT_SETUP,

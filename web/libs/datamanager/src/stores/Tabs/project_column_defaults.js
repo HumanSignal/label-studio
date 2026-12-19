@@ -177,11 +177,17 @@ export function resolveHiddenColumnsFromProjectDefaults({ surface, role, columns
  *
  * @returns {Record<string, number> | null}
  */
-export function resolveColumnOrderFromProjectDefaults({ surface, columns } = {}) {
+export function pickOrderAliases(surface, roleCode) {
+  const annotatorOrder = surface?.order_by_role?.AN;
+  if (roleCode === "AN" && Array.isArray(annotatorOrder) && annotatorOrder.length > 0) return annotatorOrder;
+  return Array.isArray(surface?.order) ? surface.order : [];
+}
+
+export function resolveColumnOrderFromProjectDefaults({ surface, columns, role } = {}) {
   const leaves = eligibleLeafColumns(columns);
   if (leaves.length === 0) return null;
 
-  const savedOrder = Array.isArray(surface?.order) ? surface.order : [];
+  const savedOrder = pickOrderAliases(surface, resolveRoleCode(role));
   const leafIds = leaves.map((leaf) => leaf.id);
   const leafSet = new Set(leafIds);
 
@@ -332,6 +338,7 @@ export function projectDefaultsForNewTab({
   const columnOrder = resolveColumnOrderFromProjectDefaults({
     surface: surfaceDefaults,
     columns,
+    role,
   });
 
   const result = {};

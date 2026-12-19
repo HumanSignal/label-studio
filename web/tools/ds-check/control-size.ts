@@ -5,24 +5,12 @@
  *   - a height forced on a control with a class, an inline style or one of its CSS variables.
  */
 import { CONTROL_SIZE_NAMES, CONTROL_SIZES } from "../../libs/ui/src/ds-manifest/control-sizes";
-import { type ExpressionItem, type JsxChild, type JsxElement, readJsxElements } from "./jsx";
+import { ROW_CONTROLS, mixedSizeRows } from "../../libs/ui/src/ds-manifest/control-size-rows";
+import { type JsxElement, readJsxElements } from "../../libs/ui/src/ds-manifest/jsx";
 import type { Finding } from "./types";
 
+export { ROW_CONTROLS, mixedSizeRows };
 export const CONTROL_SIZE_RULE = "control-size";
-
-/** Sized controls that sit in a row. TextArea is left out: its height comes from its rows. */
-const ROW_CONTROLS = new Set([
-  "Button",
-  "DateRangePickerTrigger",
-  "Input",
-  "InputFile",
-  "MultiTreeSelectDropdown",
-  "NumberInput",
-  "SearchInput",
-  "SegmentedControl",
-  "Select",
-  "TagAutocomplete",
-]);
 
 /** The variables the controls size themselves with. Outside the design system nothing sets them. */
 const HEIGHT_VARIABLES =
@@ -55,99 +43,27 @@ function importedControls(source: string): Set<string> {
 
 const attribute = (element: JsxElement, name: string) => element.attributes.find((attr) => attr.name === name);
 
-/** The size a control renders at: the literal it passes, the default when it passes none, null when computed. */
-function sizeOf(element: JsxElement): string | null {
-  if (element.hasSpread) return null;
-  const size = attribute(element, "size");
-  if (!size) return CONTROL_SIZES.default;
-  return size.literal ?? null;
-}
-
 export function controlSizeFindings(file: string, source: string): Finding[] {
   if (!/@humansignal\/ui/.test(source) || !/\.(?:[jt]sx|js)$/.test(file)) return [];
   const controls = importedControls(source);
   if (!controls.size) return [];
-  const out: Finding[] = [];
   const isControl = (element: JsxElement) => element.kind !== "fragment" && controls.has(element.tag);
-
-  /** Controls an expression contributes to a row: the control a condition or a pair of parentheses holds. */
-  const expressionControls = (items: ExpressionItem[]): JsxElement[] => {
-    const operator = (name: string, from = 0) =>
-      items.findIndex((item, index) => index >= from && item.type === "operator" && item.operator === name);
-    const comma = items.findLastIndex((item) => item.type === "operator" && item.operator === ",");
-    if (comma !== -1) return expressionControls(items.slice(comma + 1));
-    const question = operator("?");
-    const arrow = operator("=>");
-    if (arrow !== -1 && (question === -1 || arrow < question)) return [];
-    if (question !== -1) {
-      let depth = 0;
-      for (let index = question + 1; index < items.length; index++) {
-        const item = items[index];
-        if (item.type !== "operator") continue;
-        if (item.operator === "?") depth++;
-        else if (item.operator === ":" && depth-- === 0) {
-          return [
-            ...expressionControls(items.slice(question + 1, index)),
-            ...expressionControls(items.slice(index + 1)),
-          ];
-        }
-      }
-      return [];
-    }
-    const logical = items.findLastIndex(
-      (item) =>
-        item.type === "operator" && (item.operator === "&&" || item.operator === "||" || item.operator === "??"),
-    );
-    if (logical !== -1) return expressionControls(items.slice(logical + 1));
-    if (items.length !== 1) return [];
-    const [only] = items;
-    if (only.type === "group") return expressionControls(only.items);
-    return only.type === "jsx" ? elementControls(only.element) : [];
-  };
-
-  /** Controls an element contributes to its parent's row: itself, or the control a bare wrapper holds. */
-  const elementControls = (element: JsxElement): JsxElement[] => {
-    if (isControl(element)) return [element];
-    // a wrapper that holds the control and nothing else, such as a div that gives a field its width
-    if (element.kind !== "element" || element.children.length !== 1) return [];
-    const [only] = element.children;
-    if (only.kind === "text") return [];
-    if (only.kind !== "expression") return isControl(only) ? [only] : [];
-    const [item] = only.items;
-    const holdsAnElement = only.items.length === 1 && item.type === "jsx" && item.element.kind === "element";
-    return holdsAnElement ? [] : expressionControls(only.items);
-  };
-
-  const rowControls = (child: JsxChild): JsxElement[] => {
-    if (child.kind === "text") return [];
-    return child.kind === "expression" ? expressionControls(child.items) : elementControls(child);
-  };
-
-  for (const element of readJsxElements(source)) {
-    if (element.kind !== "self-closing") {
-      const sizes = new Set<string>();
-      for (const control of element.children.flatMap(rowControls)) {
-        const size = sizeOf(control);
-        if (size) sizes.add(size);
-      }
-      if (sizes.size > 1) {
-        out.push({
-          file,
-          line: lineAt(source, element.start),
-          rule: CONTROL_SIZE_RULE,
-          message: mixedMessage(CONTROL_SIZE_NAMES.filter((name) => sizes.has(name))),
-        });
-      }
-    }
-    if (isControl(element)) {
-      const className = attribute(element, "className")?.literal;
-      const style = attribute(element, "style")?.raw ?? "";
-      if ((className && HEIGHT_CLASS.test(className)) || /\b(?:minHeight|maxHeight|height)\s*:/.test(style)) {
-        out.push({ file, line: lineAt(source, element.start), rule: CONTROL_SIZE_RULE, message: HEIGHT_MESSAGE });
-      }
+  const elements = readJsxElements(source);
+  const out: Finding[] = mixedSizeRows(elements, isControl).map(({ element, sizes }) => ({
+    file,
+    line: lineAt(source, element.start),
+    rule: CONTROL_SIZE_RULE,
+    message: mixedMessage(CONTROL_SIZE_NAMES.filter((name) => sizes.has(name))),
+  }));
+  for (const element of elements) {
+    if (!isControl(element)) continue;
+    const className = attribute(element, "className")?.literal;
+    const style = attribute(element, "style")?.raw ?? "";
+    if ((className && HEIGHT_CLASS.test(className)) || /\b(?:minHeight|maxHeight|height)\s*:/.test(style)) {
+      out.push({ file, line: lineAt(source, element.start), rule: CONTROL_SIZE_RULE, message: HEIGHT_MESSAGE });
     }
   }
-  return out;
+  return out.sort((a, b) => a.line - b.line);
 }
 
 /** A control's height variable declared in app code, in a stylesheet or an inline style. */

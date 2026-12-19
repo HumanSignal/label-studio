@@ -5,7 +5,6 @@ import logging
 import re
 from datetime import timedelta
 from typing import Union
-from urllib.parse import urlparse
 
 from azure.core.exceptions import ResourceNotFoundError
 from azure.storage.blob import BlobSasPermissions, generate_blob_sas
@@ -31,7 +30,7 @@ from io_storages.utils import (
 )
 from tasks.models import Annotation
 
-from label_studio.io_storages.azure_blob.utils import AZURE, get_blob_service_client
+from label_studio.io_storages.azure_blob.utils import AZURE, get_blob_service_client, parse_azure_uri, quote_blob_name
 
 logger = logging.getLogger(__name__)
 logging.getLogger('azure.core.pipeline.policies.http_logging_policy').setLevel(logging.WARNING)
@@ -110,9 +109,7 @@ class AzureBlobStorageMixin(models.Model):
             Tuple of (streaming body with iter_chunks, content_type, metadata)
         """
         # Parse URI to get container and blob name
-        parsed_uri = urlparse(uri, allow_fragments=False)
-        container_name = parsed_uri.netloc
-        blob_name = parsed_uri.path.lstrip('/')
+        container_name, blob_name = parse_azure_uri(uri)
 
         try:
             # Get the Azure client and blob client for file
@@ -221,9 +218,7 @@ class AzureBlobImportStorageBase(AzureBlobStorageMixin, ImportStorage):
         return self._scan_and_create_links(AzureBlobImportStorageLink)
 
     def generate_http_url(self, url):
-        r = urlparse(url, allow_fragments=False)
-        container = r.netloc
-        blob = r.path.lstrip('/')
+        container, blob = parse_azure_uri(url)
 
         expiry = timezone.now() + timedelta(minutes=self.presign_ttl)
 
@@ -235,8 +230,9 @@ class AzureBlobImportStorageBase(AzureBlobStorageMixin, ImportStorage):
             permission=BlobSasPermissions(read=True),
             expiry=expiry,
         )
+        # sign the raw blob name, but percent-encode it in the URL path (Azure decodes the path before checking the SAS)
         return (
-            'https://' + self.get_account_name() + '.blob.core.windows.net/' + container + '/' + blob + '?' + sas_token
+            f'https://{self.get_account_name()}.blob.core.windows.net/{container}/{quote_blob_name(blob)}?{sas_token}'
         )
 
     def can_resolve_url(self, url: Union[str, None]) -> bool:

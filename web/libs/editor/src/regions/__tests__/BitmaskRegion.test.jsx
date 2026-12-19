@@ -477,7 +477,7 @@ describe("BitmaskRegion", () => {
 
     it("updateBBox calls getCanvasPixelBounds and setBBox", () => {
       const Utils = require("../BitmaskRegion/utils");
-      Utils.getCanvasPixelBounds.mockReturnValue({ left: 1, top: 2, right: 11, bottom: 12 });
+      Utils.getCanvasPixelBounds.mockReturnValueOnce({ left: 1, top: 2, right: 11, bottom: 12 });
       region.updateBBox();
       expect(Utils.getCanvasPixelBounds).toHaveBeenCalledWith(region.offscreenCanvasRef, 1);
       expect(region.bbox).toEqual({ left: 1, top: 2, right: 11, bottom: 12 });

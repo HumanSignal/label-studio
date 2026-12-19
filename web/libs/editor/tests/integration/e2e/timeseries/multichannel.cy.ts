@@ -1,6 +1,5 @@
 import { LabelStudio, TimeSeries, Labels, Sidebar } from "@humansignal/frontend-test/helpers/LSF";
 import { multiChannelSampleData, multiChannwlCnfig } from "../../data/timeseries/multichannel";
-import { TWO_FRAMES_TIMEOUT } from "../utils/constants";
 
 describe("MultiChannel", () => {
   it("should render correctly", () => {
@@ -46,21 +45,21 @@ describe("MultiChannel", () => {
 
     // Test hovering over legend items doesn't cause errors
     TimeSeries.hoverLegendItem(0);
-    cy.wait(TWO_FRAMES_TIMEOUT); // Allow any transitions to complete
+    cy.waitForFrames(2);
 
     // Verify paths are still visible
     TimeSeries.paths.should("be.visible");
 
     // Test hovering over different legend item
     TimeSeries.hoverLegendItem(1);
-    cy.wait(TWO_FRAMES_TIMEOUT); // Allow any transitions to complete
+    cy.waitForFrames(2);
 
     // Verify paths are still visible
     TimeSeries.paths.should("be.visible");
 
     // Test removing hover
     TimeSeries.unhoverLegend();
-    cy.wait(TWO_FRAMES_TIMEOUT); // Allow any transitions to complete
+    cy.waitForFrames(2);
 
     // Verify paths are still visible
     TimeSeries.paths.should("be.visible");

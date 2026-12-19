@@ -1,9 +1,11 @@
 /* global Sentry */
 
+import { registerLeaveGuard } from "@humansignal/app-common/forms";
 import { createBrowserHistory } from "history";
 import { render } from "react-dom";
 import { Router } from "react-router-dom";
 import { LEAVE_BLOCKER_KEY, leaveBlockerCallback } from "../components/LeaveBlocker/LeaveBlocker";
+import { UnsavedChanges } from "../pages/CreateProject/Config/UnsavedChanges";
 import { initSentry } from "../config/Sentry";
 import { ApiProvider, useAPI } from "../providers/ApiProvider";
 import { AppStoreProvider } from "../providers/AppStoreProvider";
@@ -26,6 +28,9 @@ import { ff } from "@humansignal/core";
 import "@humansignal/ui/src/tailwind.css";
 import "./App.prefix.css";
 import { AuthProvider } from "@humansignal/core/providers/AuthProvider";
+
+// Forms that ask for a leave guard use the app's dialog and router blocker.
+registerLeaveGuard(UnsavedChanges);
 
 const baseURL = new URL(APP_SETTINGS.hostname || location.origin);
 

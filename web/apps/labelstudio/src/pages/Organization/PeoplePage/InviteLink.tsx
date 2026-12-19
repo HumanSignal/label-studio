@@ -1,11 +1,10 @@
-import { Button, ModalWindow, Typography } from "@humansignal/ui";
+import { Button, ModalWindow, Typography, Input } from "@humansignal/ui";
 import { Space } from "@humansignal/ui";
 import { cn } from "apps/labelstudio/src/utils/bem";
 import { API } from "apps/labelstudio/src/providers/ApiProvider";
 import { useAtomValue } from "jotai";
 import { atomWithQuery } from "jotai-tanstack-query";
 import { useCallback, useEffect, useState } from "react";
-import { Input } from "../../../components/Form";
 
 const linkAtom = atomWithQuery(() => ({
   queryKey: ["invite-link"],
@@ -48,7 +47,7 @@ const InvitationModal = () => {
   const { data: link } = useAtomValue(linkAtom);
   return (
     <div className={cn("invite").toClassName()}>
-      <Input value={link} style={{ width: "100%" }} readOnly />
+      <Input value={link} aria-label="Invite link" readOnly />
       <Typography size="small" className="text-neutral-content-subtler mt-base mb-wider">
         Invite members to join your Label Studio instance. People that you invite have full access to all of your
         projects.{" "}
@@ -81,7 +80,7 @@ const InvitationFooter = () => {
         <Button
           variant="negative"
           look="outlined"
-          style={{ width: 170 }}
+          className="w-[170px]"
           onClick={() => refetch()}
           aria-label="Refresh invite link"
         >

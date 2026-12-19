@@ -28,7 +28,7 @@ const injector = inject(({ store }) => {
  * Save / Manage Defaults only when the host registered handlers.
  */
 export const ResetColumnsButton = injector(
-  observer(({ view, locked, enabled, enableSaveAsDefault = false }) => {
+  observer(({ view, locked, enabled, enableSaveAsDefault = false, onRequestConfirm }) => {
     const [pendingConfirm, setPendingConfirm] = useState(null);
     const sdk = useSDK();
     if (!enabled || !currentUserIsManagingDmRole()) return null;
@@ -38,8 +38,8 @@ export const ResetColumnsButton = injector(
 
     const confirmResetTab = () => {
       if (locked || !view) return;
-      setPendingConfirm({
-        title: "Reset this tab’s columns?",
+      const config = {
+        title: "Reset this tab's columns?",
         children: "This will reset the order and visibility of all columns on this tab to the project defaults.",
         okText: "Reset",
         cancelText: "Cancel",
@@ -47,21 +47,31 @@ export const ResetColumnsButton = injector(
         onOk() {
           view?.resetColumnsToProjectDefaults();
         },
-      });
+      };
+      if (onRequestConfirm) {
+        onRequestConfirm(config);
+      } else {
+        setPendingConfirm(config);
+      }
     };
 
     const confirmSaveAsDefault = () => {
       if (locked || !view || !canSaveAsDefault) return;
-      setPendingConfirm({
+      const config = {
         title: "Save as Default?",
         children:
-          "This will save the current tab’s column order and visibility as the default for this project. The saved layout applies to Managers+ only. Existing tabs keep their customizations. This does not change who can access columns.",
+          "This will save the current tab's column order and visibility as the default for this project. The saved layout applies to Managers+ only. Existing tabs keep their customizations. This does not change who can access columns.",
         okText: "Save as Default",
         cancelText: "Cancel",
         onOk() {
           return sdk.invoke(SAVE_AS_DEFAULT_EVENT, captureExploreDefaultsFromTab(view));
         },
-      });
+      };
+      if (onRequestConfirm) {
+        onRequestConfirm(config);
+      } else {
+        setPendingConfirm(config);
+      }
     };
 
     return (
@@ -78,7 +88,7 @@ export const ResetColumnsButton = injector(
           title={
             locked
               ? "This tab is locked. Unlock it to reset columns."
-              : "Reset this tab’s column order and visibility to project defaults"
+              : "Reset this tab's column order and visibility to project defaults"
           }
           onClick={confirmResetTab}
         >
@@ -111,20 +121,22 @@ export const ResetColumnsButton = injector(
             title={
               locked
                 ? "This tab is locked. Unlock it to save columns as the project default."
-                : "Save this tab’s column order and visibility as the project default"
+                : "Save this tab's column order and visibility as the project default"
             }
             onClick={confirmSaveAsDefault}
           >
             Save as Default
           </Button>
         ) : null}
-        <ConfirmDialog
-          {...pendingConfirm}
-          open={pendingConfirm !== null}
-          onOpenChange={(open) => {
-            if (!open) setPendingConfirm(null);
-          }}
-        />
+        {!onRequestConfirm && (
+          <ConfirmDialog
+            {...pendingConfirm}
+            open={pendingConfirm !== null}
+            onOpenChange={(open) => {
+              if (!open) setPendingConfirm(null);
+            }}
+          />
+        )}
       </div>
     );
   }),

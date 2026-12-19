@@ -2,6 +2,7 @@
 
 from core.feature_flags import all_flags
 from core.utils.common import collect_versions
+from core.utils.org_urls import get_org_origin
 from django.conf import settings as django_settings
 
 
@@ -32,4 +33,15 @@ def settings(request):
     if hasattr(request, 'user'):
         feature_flags = all_flags(request.user)
 
-    return {'settings': django_settings, 'versions': versions, 'feature_flags': feature_flags}
+    # FIT-2966: org primary domain when host enforcement is enabled for the request's resolved
+    # organization (OrganizationHostMiddleware, FIT-2961); otherwise byte-for-byte
+    # settings.HOSTNAME, exactly what base.html used directly before. LSO (no per-org domain
+    # concept) always resolves to settings.HOSTNAME regardless of `organization`.
+    org_origin = get_org_origin(getattr(request, 'organization', None))
+
+    return {
+        'settings': django_settings,
+        'versions': versions,
+        'feature_flags': feature_flags,
+        'org_origin': org_origin,
+    }

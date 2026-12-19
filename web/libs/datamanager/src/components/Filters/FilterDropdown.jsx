@@ -1,5 +1,5 @@
 import { observer } from "mobx-react";
-import { Select } from "../Common/Form";
+import { Select } from "@humansignal/ui";
 import { useCallback, useMemo } from "react";
 
 export const FilterDropdown = observer(

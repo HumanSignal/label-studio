@@ -25,8 +25,8 @@ describe("Image segmentation - Tools - MagicWand", () => {
       const regionPayload = result.find((entry) => Array.isArray(entry.value.rle));
       const labelsPayload = result.find((entry) => Array.isArray(entry.value.labels));
 
-      expect(regionPayload).to.exist;
-      expect(labelsPayload).to.exist;
+      expect(Boolean(regionPayload), "regionPayload exists").to.equal(true);
+      expect(Boolean(labelsPayload), "labelsPayload exists").to.equal(true);
       expect(labelsPayload?.value.labels).to.deep.equal(["Cloud"]);
       expect(Array.isArray(regionPayload?.value.rle)).to.equal(true);
       expect(regionPayload?.value.rle.length ?? 0).to.be.greaterThan(0);
@@ -63,7 +63,7 @@ describe("Image segmentation - Tools - MagicWand", () => {
     LabelStudio.serialize().then((result) => {
       const labelsPayload = result.find((entry) => Array.isArray(entry.value.labels));
 
-      expect(labelsPayload).to.exist;
+      expect(Boolean(labelsPayload), "labelsPayload exists").to.equal(true);
       expect(labelsPayload?.value.labels).to.deep.equal(["Shadow"]);
     });
   });
@@ -110,7 +110,8 @@ describe("Image segmentation - Tools - MagicWand", () => {
 
     LabelStudio.serialize().then((beforeUndo) => {
       const before = beforeUndo.find((entry) => Array.isArray(entry.value.rle));
-      expect(before).to.exist;
+      const beforeId = before?.id;
+      expect(Boolean(before), "region before undo exists").to.equal(true);
 
       Hotkeys.undo();
       Sidebar.hasRegions(0);
@@ -120,8 +121,8 @@ describe("Image segmentation - Tools - MagicWand", () => {
 
       LabelStudio.serialize().then((afterRedoPath) => {
         const after = afterRedoPath.find((entry) => Array.isArray(entry.value.rle));
-        expect(after).to.exist;
-        expect(after?.id).to.not.equal(before?.id);
+        expect(Boolean(after), "region after redo exists").to.equal(true);
+        expect(after?.id).to.not.equal(beforeId);
       });
     });
   });
@@ -138,7 +139,7 @@ describe("Image segmentation - Tools - MagicWand", () => {
     LabelStudio.serialize().then((result) => {
       const regionPayload = result.find((entry) => Array.isArray(entry.value.rle));
 
-      expect(regionPayload).to.exist;
+      expect(Boolean(regionPayload), "regionPayload exists").to.equal(true);
       expect(regionPayload?.value.rle.length ?? 0).to.be.greaterThan(0);
     });
   });
@@ -157,7 +158,7 @@ describe("Image segmentation - Tools - MagicWand", () => {
     LabelStudio.serialize().then((result) => {
       const regionPayload = result.find((entry) => Array.isArray(entry.value.rle));
 
-      expect(regionPayload).to.exist;
+      expect(Boolean(regionPayload), "regionPayload exists").to.equal(true);
       expect(regionPayload?.value.rle.length ?? 0).to.be.greaterThan(0);
     });
   });

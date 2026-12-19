@@ -6,7 +6,8 @@ import threading
 from urllib.parse import unquote, urlsplit, urlunsplit
 
 import google.auth
-from django.conf import settings
+from botocore.config import Config
+from core.utils.org_urls import build_org_url
 from django.contrib.staticfiles.storage import ManifestStaticFilesStorage
 from storages.backends.azure_storage import AzureStorage
 from storages.backends.gcloud import GoogleCloudStorage, _quote, clean_name
@@ -59,13 +60,34 @@ class SkipMissedManifestStaticFilesStorage(ManifestStaticFilesStorage):
 
 
 class StorageProxyMixin:
-    def url(self, name, storage_url=False, *args, **kwargs):
+    def url(self, name, storage_url=False, organization=None, *args, **kwargs):
         if storage_url is True:
             return super().url(name, *args, **kwargs)
-        return f'{settings.HOSTNAME}/storage-data/uploaded/?filepath={name}'
+        # FIT-2966: prefer an explicit ``organization`` (e.g. FileUpload passes
+        # ``project.organization``). When omitted, the resolver falls back to CurrentContext
+        # (request host / RQ job stamp). Callers that know the file's owning org must pass it
+        # so a missing or mismatched CurrentContext cannot emit HOSTNAME or another tenant's
+        # origin.
+        return build_org_url(f'/storage-data/uploaded/?filepath={name}', organization)
 
 
-class CustomS3Boto3Storage(StorageProxyMixin, S3Boto3Storage):
+class S3CompatibleConfigMixin:
+    """Disable botocore 1.36+ default flexible checksums when targeting a custom S3 endpoint."""
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        if self.endpoint_url:
+            self.config = Config(
+                request_checksum_calculation='when_required',
+                response_checksum_validation='when_required',
+            ).merge(self.config)
+
+
+class S3CompatibleBoto3Storage(S3CompatibleConfigMixin, S3Boto3Storage):
+    pass
+
+
+class CustomS3Boto3Storage(StorageProxyMixin, S3CompatibleConfigMixin, S3Boto3Storage):
     pass
 
 

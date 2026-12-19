@@ -22,7 +22,7 @@
   font-family: var(--font-family-base);
 }
 
-.container:hover:not(:has(:disabled)),
+.container:hover:not(:has(> .input:disabled)),
 .container:focus-within {
   border-color: var(--color-neutral-border-bold);
 }
@@ -73,6 +73,7 @@
   color: inherit;
   font-family: inherit;
   font-size: var(--search-font-size);
+  font-weight: var(--font-weight-regular);
   line-height: var(--search-line-height);
 }
 
@@ -89,7 +90,16 @@
   padding-right: calc(var(--spacing-tight) - var(--spacing-tightest));
 }
 
-.container .clear {
+.container .end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--spacing-tight);
+}
+
+/* Buttons passed as endContent are the same size as the clear button. */
+.container .clear,
+.container .end button {
   flex: none;
   width: calc(var(--search-icon-size) + 2 * var(--spacing-tightest));
   height: calc(var(--search-icon-size) + 2 * var(--spacing-tightest));
@@ -97,16 +107,18 @@
   padding: 0;
 }
 
-.container .clear svg {
+.container .clear svg,
+.container .end button svg {
   width: var(--search-icon-size);
   height: var(--search-icon-size);
 }
 
 .input::placeholder {
-  color: var(--color-neutral-content-subtle);
+  color: var(--color-neutral-content-subtler);
+  font-weight: var(--font-weight-regular);
 }
 
-.container:has(:disabled) {
+.container:has(> .input:disabled) {
   cursor: not-allowed;
   background: var(--color-neutral-surface);
 }

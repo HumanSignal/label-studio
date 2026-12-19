@@ -2,19 +2,14 @@
  * Unit tests for AppStore (stores/AppStore.js).
  * Target: coverage parity 56.44%.
  */
+import InfoModal from "../../components/Infomodal/Infomodal";
+import keymaster from "keymaster";
 if (typeof globalThis.structuredClone === "undefined") {
   globalThis.structuredClone = (obj) => JSON.parse(JSON.stringify(obj));
 }
 
-mockModule("keymaster", () => {
-  let scope = "all";
-  const keymaster = () => {};
-  keymaster.unbind = () => {};
-  keymaster.setScope = (nextScope) => {
-    scope = nextScope ?? scope;
-  };
-  keymaster.getScope = () => scope;
-  return { __esModule: true, default: keymaster };
+afterEach(() => {
+  keymaster.setScope("all");
 });
 
 const HOTKEY_MODULE_ABS = require.resolve("../../core/Hotkey");
@@ -87,14 +82,10 @@ mockModule(HELPERS_MODULE_URL, helpersActualFactory);
 const mockInvoke = mock();
 const mockInvokeFirst = mock();
 const mockHasEvent = mock(() => false);
-mockModule("../../components/Infomodal/Infomodal", () => ({
-  __esModule: true,
-  __skipMerge: true,
-  default: {
-    warning: mock(),
-    error: mock(),
-  },
-}));
+beforeEach(() => {
+  spyOn(InfoModal, "warning").mockImplementation(() => {});
+  spyOn(InfoModal, "error").mockImplementation(() => {});
+});
 
 import { reaction } from "mobx";
 import "../../tags/visual/View";
@@ -381,6 +372,34 @@ describe("AppStore", () => {
       expect(store.taskHistory[0].taskId).toBe(10);
     });
 
+    it("moveTaskToHistoryEnd makes an existing entry the newest, keeping its annotation id", () => {
+      const store = createStore();
+      store.initializeStore({});
+      store.setTaskHistory([
+        { taskId: 3, annotationId: null },
+        { taskId: 76, annotationId: "a76" },
+        { taskId: 38, annotationId: null },
+      ]);
+      store.moveTaskToHistoryEnd(76);
+      expect(store.taskHistory.map((h) => [h.taskId, h.annotationId])).toEqual([
+        [3, null],
+        [38, null],
+        [76, "a76"],
+      ]);
+
+      // FIT-3847: on the task next_task just served, ">" must not jump to older history entries
+      store.assignTask({ id: 76, data: "{}" });
+      expect(store.canGoNextTask).toBe(false);
+      expect(store.canGoPrevTask).toBe(true);
+    });
+
+    it("moveTaskToHistoryEnd appends a task that is not in history", () => {
+      const store = createStore();
+      store.setTaskHistory([{ taskId: 1, annotationId: null }]);
+      store.moveTaskToHistoryEnd(2);
+      expect(store.taskHistory.map((h) => h.taskId)).toEqual([1, 2]);
+    });
+
     it("incrementQueuePosition clamps between 1 and queueTotal", () => {
       const store = createStore({ queueTotal: 5, queuePosition: 2 });
       store.incrementQueuePosition(1);
@@ -389,6 +408,19 @@ describe("AppStore", () => {
       expect(store.queuePosition).toBe(5);
       store.incrementQueuePosition(-10);
       expect(store.queuePosition).toBe(1);
+    });
+
+    it("setQueueCounts shows a Data Manager stream's own counts, then submit/skip move the position", () => {
+      // FIT-3976: "Label Tasks As Displayed" counts the filtered tasks (5), not the project (20)
+      const store = createStore({ queueTotal: 20, queuePosition: 1 });
+      store.setQueueCounts(5, 2);
+      expect([store.queuePosition, store.queueTotal]).toEqual([3, 5]);
+
+      store.incrementQueuePosition();
+      expect([store.queuePosition, store.queueTotal]).toEqual([4, 5]);
+
+      store.setQueueCounts(5, 5);
+      expect(store.queuePosition).toBe(5);
     });
 
     it("addAnnotationToTaskHistory updates current task entry", () => {
@@ -519,8 +551,6 @@ describe("AppStore", () => {
 
   describe("showModal", () => {
     it("calls InfoModal with message and type", async () => {
-      const infoModalModule = require("../../components/Infomodal/Infomodal");
-      const InfoModal = infoModalModule.default ?? infoModalModule;
       const store = createStore();
       store.showModal("Test message", "warning");
       expect(InfoModal.warning).toHaveBeenCalledWith("Test message");

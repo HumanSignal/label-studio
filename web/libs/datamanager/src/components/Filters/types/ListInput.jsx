@@ -1,4 +1,4 @@
-import { Badge } from "@humansignal/ui";
+import { Badge, TextArea } from "@humansignal/ui";
 import { observer } from "mobx-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -90,18 +90,19 @@ export const ListInput = observer(({ value, onChange, type = "string", placehold
   );
 
   return (
-    <div className="flex w-full flex-col gap-1">
-      <textarea
+    <div className="flex w-full flex-col gap-tighter">
+      <TextArea
+        size="small"
         rows={3}
         value={text}
         onChange={handleChange}
         placeholder={placeholder ?? "Paste values separated by newline, comma, or space"}
         disabled={disabled}
-        className="w-full min-w-[200px] resize-y rounded border border-neutral-border bg-neutral-background px-2 py-1 text-xs disabled:cursor-not-allowed disabled:bg-neutral-surface disabled:text-neutral-content-subtlest"
+        wrapperClassName="w-full min-w-[200px]"
         data-testid="list-input-textarea"
         aria-label="List of filter values"
       />
-      <div className="flex flex-wrap items-center gap-1" data-testid="list-input-summary">
+      <div className="flex flex-wrap items-center gap-tighter" data-testid="list-input-summary">
         <Badge variant="neutral" size="small">{`${valid.length} valid`}</Badge>
         {invalid.length > 0 && (
           <>

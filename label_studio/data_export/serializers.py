@@ -226,9 +226,11 @@ class ExportConvertSerializer(serializers.Serializer):
 
     def validate_export_type(self, value):
         project = self.context.get('project')
-        export_formats = [f['name'] for f in DataExport.get_export_formats(project)]
-        if value not in export_formats:
-            raise serializers.ValidationError(f'{value} is not supported export format')
+        # Formats marked disabled don't apply to this project's config: the UI greys them out, and converting
+        # anyway fails in the worker or writes an empty file.
+        enabled_formats = [f['name'] for f in DataExport.get_export_formats(project) if not f.get('disabled')]
+        if value not in enabled_formats:
+            raise serializers.ValidationError(f'{value} is not supported export format for this project')
         return value
 
 

@@ -2,7 +2,7 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { Stepper } from "./stepper";
 
-jest.mock("./stepper.module.css", () => ({
+mockModule("./stepper.module.css", () => ({
   stepperRoot: "stepperRoot",
   stepperListStacked: "stepperListStacked",
   step: "step",

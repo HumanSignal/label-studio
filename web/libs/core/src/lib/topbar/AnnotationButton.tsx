@@ -28,20 +28,19 @@ import {
 import { createPortal } from "react-dom";
 import { format, isValid } from "date-fns";
 import {
+  AnnotationDraftIcon,
+  AnnotationPredictionIcon,
   ChartBarIcon,
-  IconAnnotationGroundTruth,
-  IconAnnotationSkipped2,
+  ChatCircleTextIcon,
+  ChatCircleWarningIcon,
   CheckIcon,
   CopyIcon,
-  IconCommentResolved,
-  IconCommentUnresolved,
-  XIcon,
-  IconDraftCreated2,
   IconEllipsisVertical,
   LinkSimpleHorizontalIcon,
-  IconSparks,
+  ProhibitIcon,
   StarIcon,
   TrashIcon,
+  XIcon,
   IntersectSquareIcon,
 } from "@humansignal/icons";
 import {
@@ -152,10 +151,10 @@ function formatAnnotationDate(dateStr: string | null | undefined): string {
 
 function getCommentIconAndTooltip(annotation: SharedAnnotation) {
   if ((annotation.unresolvedCommentCount ?? 0) > 0) {
-    return { Icon: IconCommentUnresolved, tooltip: "Unresolved Comments" };
+    return { Icon: ChatCircleWarningIcon, tooltip: "Unresolved Comments", colorClass: "text-accent-canteloupe-base" };
   }
   if ((annotation.commentCount ?? 0) > 0) {
-    return { Icon: IconCommentResolved, tooltip: "All Comments Resolved" };
+    return { Icon: ChatCircleTextIcon, tooltip: "All Comments Resolved", colorClass: "text-accent-fig-bold" };
   }
   return null;
 }
@@ -407,7 +406,11 @@ function AnnotationContextMenu({ annotation, capabilities, handlers }: Annotatio
       },
       {
         label: `${annotation.groundTruth ? "Unset" : "Set"} as Ground Truth`,
-        icon: annotation.groundTruth ? <StarIcon weight="fill" color="#FFC53D" size={20} /> : <StarIcon size="20" />,
+        icon: annotation.groundTruth ? (
+          <StarIcon weight="fill" size={20} className="text-accent-canteloupe-base" />
+        ) : (
+          <StarIcon size="20" />
+        ),
         onClick: () => {
           handlers.onSetGroundTruth(annotation, !annotation.groundTruth);
           close();
@@ -727,7 +730,7 @@ function AnnotationButtonImpl(
             size="medium"
             badge={reviewBadge}
           >
-            {isPrediction && <IconSparks style={{ width: 18, height: 18 }} />}
+            {isPrediction && <AnnotationPredictionIcon size={18} role="img" aria-label="Predictions" />}
           </Avatar>
         </div>
         <div className={cn("annotation-button").elem("main").toClassName()}>
@@ -753,28 +756,28 @@ function AnnotationButtonImpl(
             {(isDraftSaved || isDraft) && (
               <Tooltip title="Draft">
                 <div className={cn("annotation-button").elem("icon").mod({ draft: true }).toClassName()}>
-                  <IconDraftCreated2 color="#617ADA" />
+                  <AnnotationDraftIcon size={20} className="text-accent-grape-base" />
                 </div>
               </Tooltip>
             )}
             {isSkipped && (
               <Tooltip title="Skipped">
                 <div className={cn("annotation-button").elem("icon").mod({ skipped: true }).toClassName()}>
-                  <IconAnnotationSkipped2 color="#DD0000" />
+                  <ProhibitIcon size={20} className="text-accent-persimmon-base" />
                 </div>
               </Tooltip>
             )}
             {isGroundTruth && (
-              <Tooltip title="Ground-truth">
+              <Tooltip title="Ground Truth">
                 <div className={cn("annotation-button").elem("icon").mod({ groundTruth: true }).toClassName()}>
-                  <IconAnnotationGroundTruth />
+                  <StarIcon size={20} className="text-accent-canteloupe-base" />
                 </div>
               </Tooltip>
             )}
             {commentInfo && (
               <Tooltip title={commentInfo.tooltip}>
                 <div className={cn("annotation-button").elem("icon").mod({ comments: true }).toClassName()}>
-                  <commentInfo.Icon />
+                  <commentInfo.Icon size={20} className={commentInfo.colorClass} />
                 </div>
               </Tooltip>
             )}

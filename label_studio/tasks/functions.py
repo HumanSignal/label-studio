@@ -80,10 +80,12 @@ def bulk_create_annotations_with_side_effects(
     if update_project_summary and hasattr(project, 'summary'):
         project.summary.update_created_annotations_and_labels(db_annotations)
 
-    if post_process_annotations and user is not None and action is not None:
+    if post_process_annotations:
         from tasks.serializers import TaskSerializerBulk
 
-        TaskSerializerBulk.post_process_annotations(user, db_annotations, action)
+        if user is not None and action is not None:
+            TaskSerializerBulk.post_process_annotations(user, db_annotations, action)
+        TaskSerializerBulk.on_bulk_annotations_created(db_annotations, user=user)
 
     if initialize_fsm_states and user is not None:
         initializer = load_func(settings.BULK_CREATE_ANNOTATIONS_FSM_INITIALIZER)

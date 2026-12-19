@@ -25,9 +25,9 @@ const people = names.map(([first_name, last_name], i) => ({
 
 const meta: Meta<typeof AvatarStack> = {
   component: AvatarStack,
-  title: "Data display/Avatar/AvatarStack",
+  title: "Data display/AvatarStack",
   argTypes: {
-    max: { control: { type: "number", min: 1, max: 12 } },
+    max: { control: { type: "number", min: 1, max: 12 }, table: { type: { summary: 'number | "auto"' } } },
     size: {
       control: "select",
       options: ["smaller", "small", "medium", "large", "larger"],
@@ -40,6 +40,8 @@ const meta: Meta<typeof AvatarStack> = {
     countLabel: { control: false, table: { defaultValue: { summary: '"N people"' } } },
     getAvatarProps: { control: false },
     onOverflowClick: { control: false },
+    onAvatarClick: { control: false },
+    loadUsers: { control: false },
   },
   args: { users: people, max: 4 },
 };
@@ -90,5 +92,64 @@ export const PerAvatarProps: Story = {
         : index === 0
           ? { badge: { variant: "kale", icon: <CheckIcon weight="bold" />, label: "Accepted review" } }
           : undefined,
+  },
+};
+
+const reviewBadges = (_user: unknown, index: number) =>
+  index % 4 === 0
+    ? { badge: { variant: "kale" as const, icon: <CheckIcon weight="bold" />, label: "Accepted review" } }
+    : index % 4 === 3
+      ? { faded: true }
+      : undefined;
+
+/** `max="auto"`: the stack draws the avatars its container holds and gives the last slot to +N. Resize the boxes. */
+export const FitsContainer: Story = {
+  args: { max: "auto", size: "large", overflow: "list" },
+  render: (args) => (
+    <div className="flex flex-col gap-base">
+      {[96, 180, 320, 520].map((width) => (
+        <div
+          key={width}
+          className="resize-x overflow-hidden rounded-small border border-neutral-border p-tight"
+          style={{ width }}
+        >
+          <AvatarStack {...args} />
+        </div>
+      ))}
+    </div>
+  ),
+};
+
+/** The list holds three of twelve people: opening +N asks `loadUsers` for everyone, once. */
+export const LoadsEveryone: Story = {
+  args: {
+    users: people.slice(0, 3),
+    count: people.length,
+    overflow: "list",
+    getAvatarProps: reviewBadges,
+    loadUsers: () => new Promise((resolve) => setTimeout(() => resolve(people), 1200)),
+  },
+};
+
+/** Loading failed: the list keeps what it had and offers to try again. */
+export const LoadFails: Story = {
+  args: {
+    users: people.slice(0, 3),
+    count: people.length,
+    overflow: "list",
+    loadUsers: () => new Promise((_resolve, reject) => setTimeout(() => reject(new Error("offline")), 600)),
+  },
+};
+
+/** Badges and the faded state follow each person into the list. */
+export const ListWithBadges: Story = {
+  args: { overflow: "list", size: "large", getAvatarProps: reviewBadges },
+};
+
+/** Every avatar is a button (click, Enter or Space). */
+export const ClickableAvatars: Story = {
+  args: {
+    showUsernameTooltip: true,
+    onAvatarClick: (user) => alert(`Open ${String(user.first_name)}`),
   },
 };

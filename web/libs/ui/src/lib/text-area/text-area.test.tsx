@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
-import { createRef } from "react";
+import { createRef, useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { TextArea } from "./text-area";
 
@@ -73,5 +73,61 @@ describe("TextArea", () => {
     expect(container.firstElementChild?.getAttribute("data-resize")).toBe("vertical");
     rerender(<TextArea aria-label="Notes" resize="none" />);
     expect(container.firstElementChild?.getAttribute("data-resize")).toBe("none");
+  });
+  describe("storedSecret", () => {
+    function Secret({ onValue }: { onValue?: (value: string) => void }) {
+      const [value, setValue] = useState("");
+      return (
+        <>
+          <TextArea
+            label="Key file"
+            storedSecret
+            value={value}
+            onChange={(event) => {
+              setValue(event.target.value);
+              onValue?.(event.target.value);
+            }}
+          />
+          <button type="button">Elsewhere</button>
+        </>
+      );
+    }
+
+    const savedSecret = () => screen.queryByRole("textbox", { name: "Key file" });
+
+    it("shows the saved secret as one masked row, not a textarea, with Change", () => {
+      render(<Secret />);
+      expect(savedSecret()?.tagName).toBe("SPAN");
+      expect(savedSecret()).toHaveAttribute("aria-readonly", "true");
+      expect(document.querySelector("textarea")).toBeNull();
+      expect(screen.getByRole("button", { name: "Change" })).toBeInTheDocument();
+    });
+
+    it("opens an empty multi-line field on Change, and Cancel drops what was typed", () => {
+      const onValue = mock();
+      render(<Secret onValue={onValue} />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Change" }));
+      const textarea = screen.getByLabelText(/Key file/) as HTMLTextAreaElement;
+      expect(textarea.tagName).toBe("TEXTAREA");
+      expect(textarea.value).toBe("");
+      expect(textarea).toHaveFocus();
+
+      fireEvent.change(textarea, { target: { value: '{\n  "type": "service_account"\n}' } });
+      expect(onValue).toHaveBeenLastCalledWith('{\n  "type": "service_account"\n}');
+
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(onValue).toHaveBeenLastCalledWith("");
+      expect(savedSecret()).toBeInTheDocument();
+    });
+
+    it("goes back to saved when the field is left with nothing typed", () => {
+      render(<Secret />);
+      fireEvent.click(screen.getByRole("button", { name: "Change" }));
+      fireEvent.blur(screen.getByLabelText(/Key file/), {
+        relatedTarget: screen.getByRole("button", { name: "Elsewhere" }),
+      });
+      expect(savedSecret()).toBeInTheDocument();
+    });
   });
 });

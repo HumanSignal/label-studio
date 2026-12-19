@@ -39,6 +39,17 @@ class SsrfBlockedUrlError(LabelStudioAPIException):
     status_code = status.HTTP_403_FORBIDDEN
 
 
+class StorageKeysRequiredError(LabelStudioAPIException):
+    """Raised when a storage without its own access keys would fall back to the app's credentials."""
+
+    status_code = status.HTTP_400_BAD_REQUEST
+
+    def __init__(self, message: str):
+        super().__init__(message)
+        # shown on the storage card when a background sync fails
+        self.user_message = message
+
+
 def extract_message(exc):
     if not exc.args:
         return ''

@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { ColumnBrowser, ColumnBrowserColumn, ColumnBrowserItem } from "./column-browser";
 
-jest.mock("./column-browser.module.css", () => ({
+mockModule("./column-browser.module.css", () => ({
   root: "root",
   column: "column",
   header: "header",

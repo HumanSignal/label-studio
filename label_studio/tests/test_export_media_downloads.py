@@ -2,6 +2,7 @@
 copyright information and LICENSE for a copy of the license.
 """
 
+import gzip
 import json
 import threading
 import zipfile
@@ -255,6 +256,84 @@ def test_snapshot_conversion_fetches_media_as_the_user_who_converts(business_cli
     assert _images(converted.file.open('rb')) == [b'internal bytes']
     [(_, authorization)] = _MediaHandler.requests_seen
     assert AccessToken(authorization.split(' ')[1])['user_id'] == str(member.id)
+
+
+class _LargeMediaHandler(BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+    body = b'\0' * (1024 * 1024)
+
+    def do_GET(self):
+        encoded = self.path.startswith('/gzip/')
+        payload = gzip.compress(self.body) if encoded else self.body
+        self.send_response(200)
+        self.send_header('Content-Type', 'image/png')
+        if encoded:
+            self.send_header('Content-Encoding', 'gzip')
+        self.send_header('Content-Length', str(len(payload)))
+        self.end_headers()
+        for start in range(0, len(payload), 64 * 1024):
+            try:
+                self.wfile.write(payload[start : start + 64 * 1024])
+            except (BrokenPipeError, ConnectionResetError):
+                return
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture
+def large_media_server():
+    server = ThreadingHTTPServer(('127.0.0.1', 0), _LargeMediaHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f'http://127.0.0.1:{server.server_address[1]}'
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('encoding', ['plain', 'gzip'])
+def test_export_skips_media_over_the_download_limit(business_client, large_media_server, settings, encoding):
+    # The limit counts the stored bytes, so a small compressed response that expands past it is skipped too
+    settings.SSRF_PROTECTION_ENABLED = False
+    settings.EXPORT_MEDIA_MAX_DOWNLOAD_SIZE = 64 * 1024
+    project = make_project({'label_config': IMAGE_CONFIG}, business_client.user, use_ml_backend=False)
+
+    images = _exported_images(project, [_task(1, f'{large_media_server}/{encoding}/large.png')], hostname=None)
+
+    assert images == []
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('encoding', ['plain', 'gzip'])
+def test_export_keeps_media_within_the_download_limit(business_client, large_media_server, settings, encoding):
+    settings.SSRF_PROTECTION_ENABLED = False
+    settings.EXPORT_MEDIA_MAX_DOWNLOAD_SIZE = 2 * 1024 * 1024
+    project = make_project({'label_config': IMAGE_CONFIG}, business_client.user, use_ml_backend=False)
+
+    images = _exported_images(project, [_task(1, f'{large_media_server}/{encoding}/large.png')], hostname=None)
+
+    assert images == [_LargeMediaHandler.body]
+
+
+@pytest.mark.django_db
+def test_snapshot_conversion_skips_media_over_the_download_limit(business_client, large_media_server, settings):
+    settings.SSRF_PROTECTION_ENABLED = False
+    settings.EXPORT_MEDIA_MAX_DOWNLOAD_SIZE = 64 * 1024
+    project = make_project({'label_config': IMAGE_CONFIG}, business_client.user, use_ml_backend=False)
+    export = Export.objects.create(project=project, status=Export.Status.COMPLETED, created_by=business_client.user)
+    tasks = [_task(1, f'{large_media_server}/gzip/large.png')]
+    export.file.save(f'{project.id}/snapshot.json', ContentFile(json.dumps(tasks).encode()))
+
+    response = business_client.post(
+        f'/api/projects/{project.id}/exports/{export.id}/convert',
+        data=json.dumps({'export_type': 'YOLO_WITH_IMAGES', 'download_resources': True}),
+        content_type='application/json',
+    )
+
+    assert response.status_code == 200, response.content
+    converted = ConvertedFormat.objects.get(id=response.json()['converted_format'])
+    assert converted.status == ConvertedFormat.Status.COMPLETED, converted.traceback
+    assert _images(converted.file.open('rb')) == []
 
 
 @pytest.mark.parametrize(

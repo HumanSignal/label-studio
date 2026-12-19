@@ -4,6 +4,8 @@ This file tests TaskPagination: .only('id') during pagination and the
 single-Sum totals path (FIT-2416) used by the live DM list endpoint.
 """
 
+import json
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -13,7 +15,8 @@ from data_manager.prepare_params import Filter, Filters, PrepareParams
 from django.core.paginator import Paginator
 from django.db import connection
 from django.test import TestCase
-from django.test.utils import CaptureQueriesContext
+from django.test.utils import CaptureQueriesContext, override_settings
+from django.utils import timezone
 from organizations.tests.factories import OrganizationFactory
 from projects.models import ProjectMember
 from projects.tests.factories import ProjectFactory
@@ -170,6 +173,281 @@ class TestTaskPaginationTotalsIntegration(APITestCase):
                 assert pagination.page.paginator.count == Paginator(queryset.only('id'), 2).count
 
 
+class TestTaskListPresets(APITestCase):
+    """GET /api/tasks/ with fields=status / fields=results: slim shape, per-preset page caps, cheap totals."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.project = ProjectFactory()
+        cls.owner = cls.project.created_by
+        cls.annotator = UserFactory()
+        cls.tasks = [TaskFactory(project=cls.project, data={'text': f't{i}'}) for i in range(4)]
+        cls.annotation = AnnotationFactory(
+            task=cls.tasks[0], project=cls.project, completed_by=cls.owner, result=[{'value': 1}]
+        )
+        cls.cancelled = AnnotationFactory(
+            task=cls.tasks[0], project=cls.project, completed_by=cls.annotator, was_cancelled=True
+        )
+        AnnotationFactory(task=cls.tasks[1], project=cls.project, completed_by=cls.owner)
+        PredictionFactory(task=cls.tasks[1], project=cls.project)
+
+    def setUp(self):
+        self.client.force_authenticate(self.owner)
+
+    def _get(self, **params):
+        return self.client.get('/api/tasks/', {'project': self.project.id, **params})
+
+    def test_status_returns_ids_timestamps_and_annotation_status_only(self):
+        response = self._get(fields='status', page_size=10)
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body['total'] == 4
+        task = next(t for t in body['tasks'] if t['id'] == self.tasks[0].id)
+        assert set(task) == {'id', 'created_at', 'updated_at', 'data', 'annotations'}
+        assert task['data'] == {}
+        assert task['annotations'] == [
+            {'id': self.annotation.id, 'completed_by': self.owner.id, 'was_cancelled': False},
+            {'id': self.cancelled.id, 'completed_by': self.annotator.id, 'was_cancelled': True},
+        ]
+
+    def test_results_adds_task_data_and_annotation_results(self):
+        response = self._get(fields='results', page_size=10)
+
+        assert response.status_code == 200
+        task = next(t for t in response.json()['tasks'] if t['id'] == self.tasks[0].id)
+        assert set(task) == {'id', 'created_at', 'updated_at', 'data', 'annotations'}
+        assert task['data'] == {'text': 't0'}
+        assert set(task['annotations'][0]) == {'id', 'completed_by', 'was_cancelled', 'created_at', 'result'}
+        assert task['annotations'][0]['result'] == [{'value': 1}]
+
+    def test_annotation_and_prediction_totals_only_on_first_page(self):
+        first = self._get(fields='status', page_size=2, page=1).json()
+        with CaptureQueriesContext(connection) as queries:
+            second = self._get(fields='status', page_size=2, page=2).json()
+
+        assert first['total'] == 4
+        assert first['total_annotations'] == 2
+        assert first['total_predictions'] == 1
+        assert second['total'] == 4
+        assert 'total_annotations' not in second
+        assert 'total_predictions' not in second
+        assert not [q['sql'] for q in queries if 'SUM(' in q['sql'].upper()]
+
+    def test_first_page_aliases_keep_totals(self):
+        for page in ('', '01', '+1'):
+            with self.subTest(page=page):
+                body = self._get(fields='status', page_size=2, page=page).json()
+                assert body['total_annotations'] == 2
+                assert body['total_predictions'] == 1
+
+    def test_invalid_page_is_not_found(self):
+        for page in ('\u00b2', 'x'):
+            with self.subTest(page=page):
+                assert self._get(fields='status', page_size=2, page=page).status_code == 404
+
+    def test_include_trims_both_presets(self):
+        for fields in ('status', 'results'):
+            with self.subTest(fields=fields):
+                tasks = self._get(fields=fields, include='id', page_size=10).json()['tasks']
+                assert all(set(task) == {'id'} for task in tasks)
+
+    def test_results_replace_undefined_data_key(self):
+        project = ProjectFactory(
+            created_by=self.owner,
+            organization=self.project.organization,
+            label_config='<View><Text name="text" value="$text"/>'
+            '<Choices name="label" toName="text"><Choice value="a"/></Choices></View>',
+        )
+        task = TaskFactory(project=project, data={'$undefined$': 'raw'})
+
+        response = self.client.get('/api/tasks/', {'project': project.id, 'fields': 'results', 'page_size': 10})
+
+        assert response.json()['tasks'] == [
+            {
+                'id': task.id,
+                'created_at': response.json()['tasks'][0]['created_at'],
+                'updated_at': response.json()['tasks'][0]['updated_at'],
+                'data': {'text': 'raw'},
+                'annotations': [],
+            }
+        ]
+
+    def test_default_and_all_keep_totals_on_every_page(self):
+        for fields in (None, 'all'):
+            with self.subTest(fields=fields):
+                params = {'page_size': 2, 'page': 2}
+                if fields:
+                    params['fields'] = fields
+                body = self._get(**params).json()
+                assert body['total_annotations'] == 2
+                assert body['total_predictions'] == 1
+
+    def test_page_past_last_is_not_found(self):
+        assert self._get(fields='status', page_size=2, page=3).status_code == 404
+
+    def test_review_is_rejected(self):
+        response = self._get(fields='status', review='true')
+
+        assert response.status_code == 400
+        assert 'review' in response.json()['validation_errors']
+
+    def test_disabled_review_values_are_accepted(self):
+        for value in ('false', '0', 'no', 'off'):
+            with self.subTest(review=value):
+                assert self._get(fields='status', review=value).status_code == 200
+
+    def test_preset_page_size_replaces_the_global_cap(self):
+        with (
+            patch.object(TaskPagination, 'max_page_size', 2),
+            override_settings(
+                TASK_API_PAGE_SIZE_MAX=2, TASK_API_STATUS_PAGE_SIZE_MAX=3, TASK_API_RESULTS_PAGE_SIZE_MAX=1
+            ),
+        ):
+            assert len(self._get(fields='status', page_size=4).json()['tasks']) == 3
+            assert len(self._get(fields='all', page_size=4).json()['tasks']) == 2
+            # never lower than the global cap
+            assert len(self._get(fields='results', page_size=4).json()['tasks']) == 2
+
+        with override_settings(TASK_API_PAGE_SIZE_MAX=4, TASK_API_STATUS_PAGE_SIZE_MAX=3):
+            assert len(self._get(fields='status', page_size=4).json()['tasks']) == 4
+
+        with override_settings(TASK_API_PAGE_SIZE_MAX=None, TASK_API_STATUS_PAGE_SIZE_MAX=1):
+            body = self._get(fields='status', page_size=3).json()
+            assert len(body['tasks']) == 3
+            assert body['total'] == 4
+
+    def test_query_count_does_not_grow_with_tasks_or_annotations(self):
+        project = ProjectFactory(created_by=self.owner, organization=self.project.organization)
+        tasks = [TaskFactory(project=project) for _ in range(6)]
+        for task in tasks:
+            AnnotationFactory(task=task, project=project, completed_by=self.owner)
+
+        def count_queries(page_size, fields):
+            with CaptureQueriesContext(connection) as queries:
+                response = self.client.get(
+                    '/api/tasks/', {'project': project.id, 'fields': fields, 'page_size': page_size}
+                )
+            assert response.status_code == 200
+            return len(queries)
+
+        for fields in ('status', 'results'):
+            with self.subTest(fields=fields):
+                assert count_queries(2, fields) == count_queries(6, fields)
+
+    def test_predictions_are_not_evaluated(self):
+        self.project.evaluate_predictions_automatically = True
+        self.project.save(update_fields=['evaluate_predictions_automatically'])
+
+        with patch('data_manager.api.evaluate_predictions') as evaluate:
+            response = self._get(fields='status', page_size=10)
+
+        assert response.status_code == 200
+        evaluate.assert_not_called()
+
+    def test_results_drop_hidden_data_columns(self):
+        from data_manager.models import View
+
+        summary = self.project.summary
+        summary.all_data_columns = {'text': 1, 'drop': 1}
+        summary.save(update_fields=['all_data_columns'])
+        task = TaskFactory(project=self.project, data={'text': 'keep', 'drop': 'no'})
+        view = View.objects.create(
+            project=self.project,
+            data={'hiddenColumns': {'explore': ['tasks:data.drop'], 'labeling': ['tasks:data.drop']}},
+        )
+
+        response = self._get(fields='results', view=view.id, resolve_uri='0', page_size=10)
+
+        payload = next(t for t in response.json()['tasks'] if t['id'] == task.id)
+        assert payload['data'] == {'text': 'keep'}
+
+    def test_changed_since_keyset_loop_survives_deletes_and_shared_timestamps(self):
+        now = timezone.now()
+        window_from = now - timedelta(minutes=15)
+        Task.objects.filter(project=self.project).update(updated_at=window_from)  # all on the lower bound
+        ids = sorted(t.id for t in self.tasks)
+
+        def page_after(last_id):
+            query = {
+                'filters': {
+                    'conjunction': 'and',
+                    'items': [
+                        {
+                            'filter': 'filter:tasks:updated_at',
+                            'operator': 'greater_or_equal',
+                            'type': 'Datetime',
+                            'value': window_from.isoformat(),
+                        },
+                        {
+                            'filter': 'filter:tasks:updated_at',
+                            'operator': 'less',
+                            'type': 'Datetime',
+                            'value': now.isoformat(),
+                        },
+                        {'filter': 'filter:tasks:id', 'operator': 'greater', 'type': 'Number', 'value': last_id},
+                    ],
+                }
+            }
+            return self._get(fields='status', page=1, page_size=2, query=json.dumps(query)).json()['tasks']
+
+        seen = [t['id'] for t in page_after(0)]
+        Task.objects.filter(id=seen[0]).delete()  # a task already returned is deleted mid-sweep
+        for _ in range(len(ids)):  # bounded: a cursor regression must fail, not hang
+            page = page_after(seen[-1])
+            if not page:
+                break
+            assert page[0]['id'] > seen[-1]
+            seen += [t['id'] for t in page]
+
+        assert seen == ids
+
+    def test_changed_since_keyset_loop_returns_each_task_once_and_ends_on_empty_page(self):
+        now = timezone.now()
+        Task.objects.filter(project=self.project).update(updated_at=now - timedelta(hours=2))
+        changed = sorted(t.id for t in self.tasks[1:])
+        Task.objects.filter(id__in=changed).update(updated_at=now - timedelta(minutes=5))
+        window_from, window_to = (now - timedelta(minutes=15)).isoformat(), now.isoformat()
+
+        def page_after(last_id):
+            query = {
+                'filters': {
+                    'conjunction': 'and',
+                    'items': [
+                        {
+                            'filter': 'filter:tasks:updated_at',
+                            'operator': 'greater_or_equal',
+                            'type': 'Datetime',
+                            'value': window_from,
+                        },
+                        {
+                            'filter': 'filter:tasks:updated_at',
+                            'operator': 'less',
+                            'type': 'Datetime',
+                            'value': window_to,
+                        },
+                        {'filter': 'filter:tasks:id', 'operator': 'greater', 'type': 'Number', 'value': last_id},
+                    ],
+                }
+            }
+            response = self._get(fields='status', page=1, page_size=2, query=json.dumps(query))
+            assert response.status_code == 200
+            return response.json()
+
+        first = page_after(0)
+        assert first['total'] == 3
+        # a task updated mid-sweep leaves the window, the rest are still returned
+        Task.objects.filter(id=changed[0]).update(updated_at=now + timedelta(minutes=1))
+        seen = [t['id'] for t in first['tasks']]
+        last_page = page_after(seen[-1])
+        seen += [t['id'] for t in last_page['tasks']]
+        end = page_after(seen[-1])
+
+        assert seen == changed
+        assert end['tasks'] == []
+        assert end['total'] == 0
+
+
 class TestTaskListVisibleDataPayload(APITestCase):
     """FIT-2416: DM list omits task.data keys hidden in both explore and labeling."""
 
@@ -284,6 +562,61 @@ class TestTaskListUnqueryableDataColumnFilter(APITestCase):
 
         assert response.status_code == 200
         assert [task['id'] for task in response.json()['tasks']] == [self.task.id]
+
+
+class TestTaskListUnknownFieldFilter(APITestCase):
+    """FIT-3897: a filter on a field Task does not have is a client error, not a 500."""
+
+    def _list_with_filter(self, project, field, operator='greater_or_equal', value=5, value_type='Number'):
+        self.client.force_authenticate(project.created_by)
+        query = {
+            'filters': {
+                'conjunction': 'and',
+                'items': [
+                    {'filter': f'filter:tasks:{field}', 'operator': operator, 'value': value, 'type': value_type}
+                ],
+            }
+        }
+        return self.client.get(
+            '/api/tasks/', {'project': project.id, 'query': json.dumps(query), 'fields': 'all', 'page_size': 100}
+        )
+
+    def test_unknown_field_returns_bad_request_naming_the_field(self):
+        project = ProjectFactory()
+        TaskFactory(project=project, data={'priority': 7})
+
+        response = self._list_with_filter(project, 'priority')
+
+        assert response.status_code == 400
+        assert 'priority' in str(response.json())
+
+    def test_unknown_field_on_project_without_tasks_returns_bad_request(self):
+        project = ProjectFactory()
+
+        response = self._list_with_filter(project, 'priority')
+
+        assert response.status_code == 400
+        assert 'priority' in str(response.json())
+
+    def test_predictions_score_filter_on_project_without_tasks_returns_empty_list(self):
+        # predictions_score is a real column: it must not be reported as an unknown field just
+        # because the project has no tasks yet.
+        project = ProjectFactory()
+
+        response = self._list_with_filter(project, 'predictions_score', operator='greater', value=0)
+
+        assert response.status_code == 200
+        assert response.json()['tasks'] == []
+
+    def test_data_key_filter_still_returns_matching_tasks(self):
+        project = ProjectFactory()
+        high = TaskFactory(project=project, data={'priority': 7})
+        TaskFactory(project=project, data={'priority': 1})
+
+        response = self._list_with_filter(project, 'data.priority')
+
+        assert response.status_code == 200
+        assert [task['id'] for task in response.json()['tasks']] == [high.id]
 
 
 class TestProjectUsersOptionsAPI(APITestCase):

@@ -1,3 +1,4 @@
+import { ChatTeardropTextIcon } from "@humansignal/icons";
 import { observer } from "mobx-react";
 import { isAlive } from "mobx-state-tree";
 import type React from "react";
@@ -8,21 +9,6 @@ import { guidGenerator } from "../../utils/unique";
 import NodesConnector from "./NodesConnector";
 
 import styles from "./CommentsOverlay.module.css";
-
-const CommentIcon = () => {
-  return (
-    <g className={styles.commentIcon}>
-      <path
-        className={styles.commentIconBackground}
-        d="M0 12C0 5.3726 5.3726 0 12 0C18.6274 0 24 5.3726 24 12C24 18.6274 18.6274 24 12 24H0V12Z"
-      />
-      <path
-        className={styles.commentIconLines}
-        d="M18 8V9.3333H6V8H18ZM6 16H12V14.6667H6V16ZM6 12.6667H18V11.3333H6V12.6667Z"
-      />
-    </g>
-  );
-};
 
 const ICON_SIZE = 24;
 const PADDING_COMPENSATION = 3;
@@ -84,7 +70,13 @@ const CommentItem: React.FC<CommentItemProps> = observer(({ comment, rootRef }) 
       onMouseLeave={onUnHover}
       onClick={comment.scrollIntoView}
     >
-      <CommentIcon />
+      <ChatTeardropTextIcon
+        className={`${styles.commentIcon} text-accent-fig-bold`}
+        size={ICON_SIZE}
+        weight="fill"
+        role="img"
+        aria-label="Show linked comment"
+      />
     </g>
   );
 });

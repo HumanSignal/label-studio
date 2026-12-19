@@ -1,11 +1,11 @@
 import {
+  AnnotationPredictionIcon,
   IconBoundingBox,
   IconClockTimeFourOutline,
   IconCursor,
   IconList,
   IconOutlinerEyeClosed,
   IconOutlinerEyeOpened,
-  IconPredictions,
   IconSortDown,
   IconSortUp,
   IconTimelineRegion,
@@ -121,11 +121,11 @@ export const ViewControls: FC<ViewControlsProps> = observer(
           return {
             label: (
               <>
-                <IconPredictions /> Order by Score
+                <AnnotationPredictionIcon className="text-accent-fig-base" /> Order by Score
               </>
             ),
             selectedLabel: "By Score",
-            icon: <IconPredictions width={16} height={16} />,
+            icon: <AnnotationPredictionIcon size={16} className="text-accent-fig-base" />,
           };
         case "mediaStartTime":
           return {

@@ -1,292 +1,65 @@
-import { useCallback } from "react";
-import { useMutation } from "@tanstack/react-query";
-import { isDefined, useAPI } from "@humansignal/core";
-import { getProviderConfig } from "../providers";
-import { omitHiddenProviderFields } from "../types/provider";
-import { emitAppCommonEvent } from "../../../utils/appCommonTelemetry";
+import { useMemo } from "react";
+import { useAPI } from "@humansignal/core";
+import type { ProviderConfig } from "../types/common";
+import { requestBody, type StorageTarget, type StorageValues } from "../values";
 
-interface UseStorageApiProps {
-  target?: "import" | "export";
-  storage?: any;
-  project?: number;
-  onSubmit: () => void;
-  onClose: () => void;
-  onValidationError?: (errors: Record<string, string>) => void;
-}
-
-const normalizeValidationErrors = (errors: Record<string, string | string[]>) => {
-  const normalized: Record<string, string> = {};
-
-  Object.entries(errors).forEach(([field, messages]) => {
-    if (Array.isArray(messages)) {
-      normalized[field] = messages.filter(Boolean).join(" ");
-    } else if (typeof messages === "string") {
-      normalized[field] = messages;
-    }
-  });
-
-  return normalized;
+type UseStorageApiProps = {
+  target?: StorageTarget;
+  storage?: StorageValues;
+  project?: unknown;
+  providers: Record<string, ProviderConfig>;
 };
 
-export const useStorageApi = ({
-  target,
-  storage,
-  project,
-  onSubmit,
-  onClose,
-  onValidationError,
-}: UseStorageApiProps) => {
+type ApiResult = { $meta?: { ok?: boolean; status?: number }; id?: number; files?: unknown[] } | null;
+
+/**
+ * A validation error (400) is shown by the form. Everything else keeps the app's global handling, which also
+ * signs out a deactivated user (403) and leaves a storage that no longer exists (404).
+ */
+const errorFilter = (result: any) => result?.$meta?.status === 400;
+
+export const isOk = (result: unknown) => Boolean((result as ApiResult)?.$meta?.ok);
+
+/** The wizard's requests. Each resolves with the API result, which the form reads for errors. */
+export const useStorageApi = ({ target, storage, project, providers }: UseStorageApiProps) => {
   const api = useAPI();
-  const isEditMode = Boolean(storage);
-  const action = storage ? "updateStorage" : "createStorage";
 
-  const handleValidationErrors = useCallback(
-    (result: any) => {
-      const validationErrors = result?.response?.validation_errors;
-      if (validationErrors && onValidationError) {
-        onValidationError(normalizeValidationErrors(validationErrors));
-      }
-    },
-    [onValidationError],
-  );
+  return useMemo(() => {
+    const body = (values: StorageValues) => requestBody(values, providers[values.provider], storage);
 
-  const errorFilter = useCallback((result: any) => {
-    return result?.$meta?.status === 400;
-  }, []);
+    return {
+      test: (values: StorageValues): Promise<ApiResult> =>
+        api.callApi("validateStorage", {
+          params: { target, type: values.provider },
+          body: body(values),
+          errorFilter,
+        }) as Promise<ApiResult>,
 
-  // Clean form data for submission
-  const cleanFormDataForSubmission = useCallback(
-    (data: any) => {
-      const providerConfig = getProviderConfig(data.provider);
-      const cleanedData = omitHiddenProviderFields({ ...data }, providerConfig?.fields);
+      preview: (values: StorageValues): Promise<ApiResult> =>
+        api.callApi("storageFiles", {
+          params: { target, type: values.provider },
+          body: storage ? { ...body(values), limit: 30 } : body(values),
+          errorFilter,
+        }) as Promise<ApiResult>,
 
-      if (!isEditMode) return cleanedData;
+      /** Saves the storage; with `sync`, an import storage starts syncing once it is saved. */
+      save: async (values: StorageValues, sync: boolean): Promise<ApiResult> => {
+        const result = (await api.callApi(storage ? "updateStorage" : "createStorage", {
+          params: { target, type: values.provider, project, pk: storage?.id },
+          body: body(values),
+          errorFilter,
+        })) as ApiResult;
 
-      // Get all field names from the current provider schema
-      const validFieldNames = new Set([
-        "project", // Always include project
-        "provider", // Always include provider
-        "title", // Always include title
-        "prefix", // Common field for bucket prefix
-        "path", // Common field for file path (used by redis)
-        "use_blob_urls", // Common field for import method
-        "regex_filter", // Common field for file filtering
-        "recursive_scan", // Common field for recursive scanning
-        "can_delete_objects", // Common field for export
-        ...(providerConfig?.fields.map((field) => field.name) || []),
-      ]);
-
-      // Remove fields that aren't in the current provider's schema
-      Object.keys(cleanedData).forEach((key) => {
-        if (!validFieldNames.has(key)) {
-          delete cleanedData[key];
+        if (sync && isOk(result) && target !== "export" && result?.id) {
+          try {
+            await api.callApi("syncStorage", { params: { target, type: values.provider, pk: result.id } });
+          } catch (error) {
+            // The storage is saved: a sync that could not start does not undo that.
+            console.error("Failed to auto-sync storage:", error);
+          }
         }
-      });
-
-      // Remove empty values only for access key fields in edit mode
-      Object.keys(cleanedData).forEach((key) => {
-        const field = providerConfig?.fields.find((f) => f.name === key);
-        const isAccessKey = field && "type" in field && (field as any).accessKey;
-
-        // Only remove empty values for access key fields
-        if (
-          isAccessKey &&
-          (cleanedData[key] === "" || cleanedData[key] === undefined || cleanedData[key] === "••••••••••••••••")
-        ) {
-          delete cleanedData[key];
-        }
-      });
-
-      return cleanedData;
-    },
-    [isEditMode],
-  );
-
-  // Test connection mutation
-  const testConnectionMutation = useMutation({
-    mutationFn: async (connectionData: any) => {
-      if (!api) throw new Error("API context not available");
-
-      const cleanedData = cleanFormDataForSubmission(connectionData);
-      const body = { ...cleanedData };
-
-      if (isDefined(storage?.id)) {
-        body.id = storage.id;
-      }
-
-      const result = await api.callApi("validateStorage", {
-        params: {
-          target,
-          type: connectionData.provider,
-        },
-        body,
-        errorFilter,
-      });
-      if (result?.error) {
-        handleValidationErrors(result);
-      }
-      return result;
-    },
-  });
-
-  // Sync storage mutation
-  const syncStorageMutation = useMutation({
-    mutationFn: async (storageData: any) => {
-      if (!api) throw new Error("API context not available");
-
-      return api.callApi("syncStorage", {
-        params: {
-          target,
-          type: storageData.provider,
-          pk: storageData.id,
-        },
-      });
-    },
-  });
-
-  // Create/Update storage mutation (with sync)
-  const createStorageMutation = useMutation({
-    mutationFn: async (storageData: any) => {
-      if (!api) throw new Error("API context not available");
-
-      const cleanedData = cleanFormDataForSubmission(storageData);
-      const body = { ...cleanedData };
-
-      if (isDefined(storage?.id)) {
-        body.id = storage.id;
-      }
-
-      // First, save the storage
-      const result = await api.callApi(action, {
-        params: {
-          target,
-          type: storageData.provider,
-          project,
-          pk: storage?.id,
-        },
-        body,
-        errorFilter,
-      });
-      if (result?.error) {
-        handleValidationErrors(result);
-      }
-
-      // Only if storage save was successful, then trigger sync for import storages
-      if (result?.$meta?.ok && target !== "export" && result?.id) {
-        try {
-          await api.callApi("syncStorage", {
-            params: {
-              target,
-              type: storageData.provider,
-              pk: result.id,
-            },
-          });
-        } catch (error) {
-          console.error("Failed to auto-sync storage:", error);
-          // Don't fail the entire operation if sync fails
-        }
-      }
-
-      return result;
-    },
-    onSuccess: (response, storageData) => {
-      if (response?.$meta?.ok) {
-        onSubmit();
-        onClose();
-      }
-      emitAppCommonEvent("storage_saved", {
-        surface: "project_setup",
-        provider: storageData?.provider ?? null,
-        target,
-        project_id: project ?? null,
-        edit: isDefined(storage?.id),
-        sync: target !== "export",
-        success: Boolean(response?.$meta?.ok),
-      });
-    },
-  });
-
-  // Save storage mutation (without sync)
-  const saveStorageMutation = useMutation({
-    mutationFn: async (storageData: any) => {
-      if (!api) throw new Error("API context not available");
-
-      const cleanedData = cleanFormDataForSubmission(storageData);
-      const body = { ...cleanedData };
-
-      if (isDefined(storage?.id)) {
-        body.id = storage.id;
-      }
-
-      // Only save the storage, don't sync
-      const result = await api.callApi(action, {
-        params: {
-          target,
-          type: storageData.provider,
-          project,
-          pk: storage?.id,
-        },
-        body,
-        errorFilter,
-      });
-      if (result?.error) {
-        handleValidationErrors(result);
-      }
-
-      return result;
-    },
-    onSuccess: (response, storageData) => {
-      if (response?.$meta?.ok) {
-        onSubmit();
-        onClose();
-      }
-      emitAppCommonEvent("storage_saved", {
-        surface: "project_setup",
-        provider: storageData?.provider ?? null,
-        target,
-        project_id: project ?? null,
-        edit: isDefined(storage?.id),
-        sync: false,
-        success: Boolean(response?.$meta?.ok),
-      });
-    },
-  });
-
-  // Load files preview mutation
-  const loadFilesPreviewMutation = useMutation({
-    mutationFn: async (previewData: any) => {
-      if (!api) throw new Error("API context not available");
-
-      const cleanedData = cleanFormDataForSubmission(previewData);
-      const body = { ...cleanedData };
-
-      if (isDefined(storage?.id)) {
-        body.id = storage.id;
-        body.limit = 30;
-      }
-
-      const result = await api.callApi<{ files: any[] }>("storageFiles", {
-        params: {
-          target,
-          type: previewData.provider,
-        },
-        body,
-        errorFilter,
-      });
-      if ((result as any)?.error) {
-        handleValidationErrors(result);
-      }
-      return result;
-    },
-  });
-
-  return {
-    testConnectionMutation,
-    createStorageMutation,
-    saveStorageMutation,
-    loadFilesPreviewMutation,
-    syncStorageMutation,
-    isEditMode,
-    action,
-  };
+        return result;
+      },
+    };
+  }, [api, target, storage, project, providers]);
 };

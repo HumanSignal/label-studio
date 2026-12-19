@@ -1,8 +1,7 @@
-import { Button, buttonVariant, ModalWindow, ToastContext, ToastType } from "@humansignal/ui";
+import { Button, buttonVariant, ModalWindow, ToastContext, ToastType, Spinner } from "@humansignal/ui";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { generatePath, useHistory } from "react-router";
 import { Link, NavLink } from "react-router-dom";
-import { Spinner } from "../../components";
 import { Space } from "../../components/Space/Space";
 import { useAPI } from "../../providers/ApiProvider";
 import { useProject } from "../../providers/ProjectProvider";
@@ -222,8 +221,8 @@ export const DataManagerPage = ({ ...props }) => {
   ) : (
     <>
       {loading && (
-        <div className="flex-1 absolute inset-0 flex items-center justify-center">
-          <Spinner size={64} />
+        <div className="flex-1 absolute inset-0">
+          <Spinner size="large" fill />
         </div>
       )}
       {/* Allow this to exist before the DataManager is initialized as the async app.fetchData call eventually calls startLabeling, and that requires the root element to exist */}

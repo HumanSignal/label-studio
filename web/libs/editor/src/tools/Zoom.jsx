@@ -6,14 +6,14 @@ import BaseTool from "./Base";
 import ToolMixin from "../mixins/Tool";
 import { Tool } from "../components/Toolbar/Tool";
 import { FlyoutMenu } from "../components/Toolbar/FlyoutMenu";
-import { IconExpandTool, IconHandTool, IconZoomIn, IconZoomOut } from "@humansignal/icons";
+import { ArrowsOutIcon, HandIcon, MagnifyingGlassMinusIcon, MagnifyingGlassPlusIcon } from "@humansignal/icons";
 
 const ToolView = observer(({ item }) => {
   return (
     <Fragment>
       <Tool
         active={item.selected}
-        icon={<IconHandTool />}
+        icon={<HandIcon />}
         ariaLabel="pan"
         label="Pan Image"
         shortcut="tool:pan-image"
@@ -24,7 +24,7 @@ const ToolView = observer(({ item }) => {
         }}
       />
       <Tool
-        icon={<IconZoomIn />}
+        icon={<MagnifyingGlassPlusIcon />}
         ariaLabel="zoom-in"
         label="Zoom In"
         shortcut="tool:zoom-in"
@@ -33,7 +33,7 @@ const ToolView = observer(({ item }) => {
         }}
       />
       <FlyoutMenu
-        icon={<IconExpandTool />}
+        icon={<ArrowsOutIcon />}
         items={[
           {
             label: "Zoom to fit",
@@ -52,7 +52,7 @@ const ToolView = observer(({ item }) => {
         ]}
       />
       <Tool
-        icon={<IconZoomOut />}
+        icon={<MagnifyingGlassMinusIcon />}
         ariaLabel="zoom-out"
         label="Zoom Out"
         shortcut="tool:zoom-out"

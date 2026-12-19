@@ -1,6 +1,6 @@
 import path from "node:path";
 import { describe, expect, test } from "bun:test";
-import { buildContext, scanSource } from "../scan";
+import { COLOR_DATA_FILES, buildContext, scanSource } from "../scan";
 
 const repoRoot = "/repo";
 const webRoot = "/repo/services/lse/web";
@@ -43,6 +43,22 @@ describe("ds-check scanner", () => {
       "color-literal",
       "color-literal",
     ]);
+  });
+
+  test("a raw token with an alpha is a token, a literal with one is not", () => {
+    const css =
+      ".a { box-shadow: 0 1px rgb(var(--color-neutral-shadow-raw) / 10%); color: rgba( var( --color-primary-shadow-raw ), 0.5); }";
+    expect(rules(css, file.replace(".tsx", ".css"))).not.toContain("color-literal");
+    expect(rules("const shadow = `0 0 0 2px rgb(var(--color-primary-border-subtle-raw) / 20%)`;")).toEqual([]);
+    expect(
+      rules(".a { color: rgb(0 0 0 / 10%); background: rgba(var(--local), 0.5); }", file.replace(".tsx", ".css")),
+    ).toEqual(["color-literal", "color-literal"]);
+  });
+
+  test("colour data files are not styling; any other file still counts", () => {
+    const source = `export const colorNames = { red: "#ff0000" };`;
+    for (const data of Object.keys(COLOR_DATA_FILES)) expect(rules(source, path.join(webRoot, data))).toEqual([]);
+    expect(rules(source, path.join(webRoot, "apps/labelstudio/src/config/Other.ts"))).toEqual(["color-literal"]);
   });
 
   test("css comments and url() payloads never count", () => {
@@ -183,7 +199,11 @@ describe("ds-check scanner", () => {
       scanSource(file, source, formCtx).map((f) => `${f.rule} ${f.message.split(" ")[0]}`);
 
     test("export * into a barrel that re-exports the copy as a default", () => {
-      expect(found(`import { Label, Input, Form } from "../components/Form";`)).toEqual(["replaced-import Label"]);
+      // Form itself is the engine, counted by its own rule; the copy it re-exports is Label.
+      expect(found(`import { Label, Input, Form } from "../components/Form";`)).toEqual([
+        "replaced-import Label",
+        "form-engine-import ../components/Form",
+      ]);
     });
 
     test("the barrel reached through the @/ and baseUrl aliases", () => {
@@ -255,6 +275,21 @@ describe("ds-check scanner", () => {
       "Tailwind numeric spacing class gap-2: use a spacing token class (p-tight, gap-base, m-wide…).",
     ]);
     expect(rules("a { @apply p-4 bg-red-500; }", path.join(webRoot, "apps/labelstudio/src/a.css"))).toEqual([]);
+  });
+
+  test("ds-allow-spacing with a reason allows spacing on its line and the next, never colours", () => {
+    expect(rules('<div className="pb-[30vh]" /> {/* ds-allow-spacing: lifts above centre */}')).toEqual([]);
+    expect(rules('// ds-allow-spacing: editor gutter\nconst PAD = "px-[54px]";')).toEqual([]);
+    expect(rules('// ds-allow-spacing: editor gutter\nconst A = "px-[54px]";\nconst B = "p-3";')).toEqual([
+      "tailwind-primitive",
+    ]);
+    expect(rules('// ds-allow-spacing:\nconst PAD = "px-[54px]";')).toEqual(["tailwind-primitive"]);
+    expect(rules('<a className="pb-[30vh]" /> {/* ds-allow-spacing: lifts */}\n<b className="p-3" />')).toEqual([
+      "tailwind-primitive",
+    ]);
+    expect(rules('// ds-allow-spacing: decoration\n<i className="ml-[2%] text-red-500" />')).toEqual([
+      "tailwind-primitive",
+    ]);
   });
 
   test("dialogs opened from a function", () => {

@@ -1,13 +1,6 @@
 import { Hotkeys, Labels, LabelStudio, Sidebar, VideoView } from "@humansignal/frontend-test/helpers/LSF/index";
 import { videoVectorConfig, videoVectorData } from "../../data/video_segmentation/vector";
 
-const suiteConfig = {
-  retries: {
-    runMode: 3,
-    openMode: 0,
-  },
-};
-
 const pointCount = () =>
   LabelStudio.serialize().then((results) => {
     const vertices = results?.[0]?.value?.sequence?.[0]?.vertices ?? [];
@@ -19,7 +12,7 @@ const pointCount = () =>
 // points. Previously the video tool's `complete()` force-unselected the region,
 // which disabled the Shift+Click ghost-point insertion handled by KonvaVector
 // (it only allows point editing on a selected region).
-describe("Video vector - Shift+Click point insertion", suiteConfig, () => {
+describe("Video vector - Shift+Click point insertion", () => {
   it("adds a point with Shift+Click after finishing the drawing", () => {
     LabelStudio.params().config(videoVectorConfig).data(videoVectorData).withResult([]).init();
 

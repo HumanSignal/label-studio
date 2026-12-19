@@ -103,6 +103,13 @@ export const FF_LSE_PROJECT_DASHBOARDS_V3_MEMBERS = "fflag_feat_lse_project_dash
 export const FF_LSE_PROJECT_DASHBOARDS_V3_DATA_QUALITY = "fflag_feat_lse_project_dashboards_v3_data_quality_short";
 
 /**
+ * LSE project hub: Data Quality → Agreement Analysis → Agreement Over Time chart and endpoint.
+ * Fail-closed: defaults to OFF when absent even when `feature_flags_default_value` is `true`.
+ */
+export const FF_LSE_PROJECT_DASHBOARDS_V3_AGREEMENT_OVER_TIME =
+  "fflag_feat_lse_project_dashboards_v3_agreement_over_time_short";
+
+/**
  * Enables filtered Label Distribution reads and their Data Quality filter-state shell.
  */
 export const FF_FILTERED_LABEL_DISTRIBUTION = "fflag_feat_all_fit_2318_filtered_label_distribution";
@@ -159,6 +166,12 @@ export const FF_INTERFACES_SCENARIOS = "fflag_feat_interfaces_scenarios";
  * apply the reviewer's fixes (at most two rounds). Requires FF_INTERFACES_AGENT_WORKFLOW.
  */
 export const FF_INTERFACES_VISUAL_REVIEW = "fflag_feat_fit_3504_interface_visual_review_short";
+
+/**
+ * FIT-3628: kill switch for recording Interfaces Agent chat sessions server-side (sync, `agent_session` on Save,
+ * finalize on Discard). Requires FF_INTERFACES_AGENT_WORKFLOW.
+ */
+export const FF_INTERFACE_AGENT_SESSIONS = "fflag_feat_fit_3628_interface_agent_sessions";
 
 /**
  * Dynamic Interface Components (e.g. AudioCanvas) and component-level skills/hotkeys for Custom Interfaces.
@@ -311,3 +324,27 @@ export const FF_MANUAL_PROJECT_DONE = "fflag_feat_utc_1459_manual_project_done";
  * Read by the backend for the Data Manager column; the review settings label follows it.
  */
 export const FF_UNIFIED_REVIEWED_STATUS = "fflag_fix_utc_1339_unified_reviewed_status_short";
+
+/**
+ * Low agreement by dimension and partial annotations: Low Agreement Resolution's project cap on extra
+ * annotations, its dimension trigger and partial annotations on Interfaces. Ships with the backend flag of the
+ * same name.
+ */
+export const FF_UTC_1724_LOW_AGREEMENT_BY_DIMENSION = "fflag_feat_utc_1724_low_agreement_by_dimension";
+
+/**
+ * Data Manager Reviews filter with reviewer, result and current-verdict children. Ships with the backend flag of
+ * the same name.
+ */
+export const FF_REVIEW_CHILD_FILTERS = "fflag_feat_utc_1368_review_child_filters";
+
+/**
+ * Workflow Automation & legacy Lambda-to-WASM upgrade entry points: gates `/workflows`, the sidebar
+ * Workflows link, `/api/workflows/*`, `AGREEMENT_COMPUTED` workflow event emission, and the legacy
+ * cloud-function upgrade banner. Checked with an explicit `false` default so an absent flag evaluates
+ * to OFF even when `feature_flags_default_value` is `true` on-prem.
+ *
+ * On-prem prerequisite: enabling this flag requires RQ workers serving the `workflows` queue with
+ * `--with-scheduler` (so `rq:scheduler-lock:workflows` is active for fair-share multiplexer backoff).
+ */
+export const FF_WORKFLOWS = "fflag_feat_all_fit_workflows_automation";

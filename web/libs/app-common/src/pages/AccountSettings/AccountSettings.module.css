@@ -27,18 +27,12 @@
     gap: var(--spacing-wide);
     width: min(56rem, 100%);
     margin-inline: auto;
-    padding-block: var(--spacing-wide);
 
     & h1 {
-      font-size: var(--font-size-header, 28px);
+      font-size: var(--font-size-headline-small);
       margin: 0;
     }
   }
-}
-
-.accountSettingsPadding {
-  padding-left: 0;
-  padding-right: 0;
 }
 
 .section {
@@ -49,11 +43,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-tighter);
-}
-
-.section :global(.lsf-input-ls[aria-invalid="true"]) {
-  border-color: var(--color-negative-border-subtle);
-  box-shadow: 0 0 0 1px var(--color-negative-border-subtle);
 }
 
 .sectionContent {

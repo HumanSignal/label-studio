@@ -284,6 +284,58 @@ describe("project_column_defaults (FIT-2846)", () => {
     });
   });
 
+  describe("per-role order (order_by_role.AN)", () => {
+    const surface = {
+      order: ["data.text", "id", "agreement"],
+      order_by_role: { AN: ["agreement", "id", "data.text"] },
+      visible: { OW: ["id"], AN: ["id"] },
+    };
+
+    it("annotator uses order_by_role.AN when non-empty", () => {
+      const order = resolveColumnOrderFromProjectDefaults({ surface, columns, role: "ANNOTATOR" });
+      expect(order["tasks:agreement"]).toBe(1);
+      expect(order["tasks:id"]).toBe(2);
+      expect(order["tasks:data.text"]).toBe(3);
+    });
+
+    it("annotator falls back to explore.order when order_by_role.AN is empty or absent", () => {
+      for (const s of [
+        { ...surface, order_by_role: { AN: [] } },
+        { ...surface, order_by_role: undefined },
+      ]) {
+        const order = resolveColumnOrderFromProjectDefaults({ surface: s, columns, role: "AN" });
+        expect(order["tasks:data.text"]).toBe(1);
+        expect(order["tasks:id"]).toBe(2);
+      }
+    });
+
+    it.each([
+      "OWNER",
+      "ADMINISTRATOR",
+      "MANAGER",
+      "REVIEWER",
+      "OW",
+      "AD",
+      "MA",
+      "RE",
+    ])("%s always uses explore.order", (role) => {
+      const order = resolveColumnOrderFromProjectDefaults({ surface, columns, role });
+      expect(order["tasks:data.text"]).toBe(1);
+      expect(order["tasks:id"]).toBe(2);
+    });
+
+    it("projectDefaultsForNewTab passes the role through", () => {
+      const result = projectDefaultsForNewTab({
+        enabled: true,
+        defaults: { explore: surface },
+        role: "ANNOTATOR",
+        columns,
+        catalogDefaultHidden,
+      });
+      expect(result.columnOrder["tasks:agreement"]).toBe(1);
+    });
+  });
+
   describe("projectDefaultsForNewTab", () => {
     it("returns empty when flag off, customization present, or no project defaults", () => {
       expect(

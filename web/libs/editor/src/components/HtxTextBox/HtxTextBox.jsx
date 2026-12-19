@@ -3,6 +3,7 @@ import { IconPencil, IconTrashAlt, IconCheck } from "@humansignal/icons";
 import { Button, Tooltip, Typography } from "@humansignal/ui";
 import { throttle } from "@humansignal/core/lib/utils/lodash-replacements";
 import { cn } from "../../utils/bem";
+import "./HtxTextBox.prefix.css";
 
 // used for correct auto-height calculation
 const BORDER_WIDTH = 1;

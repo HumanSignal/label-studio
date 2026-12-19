@@ -1,4 +1,4 @@
-import { applySnapshot, clone, destroy, flow, getRoot, getSnapshot, types } from "mobx-state-tree";
+import { applySnapshot, clone, destroy, flow, getRoot, getSnapshot, isAlive, types } from "mobx-state-tree";
 import { History } from "../../utils/history";
 import { guidGenerator } from "../../utils/random";
 import { isDefined, unique } from "../../utils/utils";
@@ -282,6 +282,8 @@ export const TabStore = types
 
         if (selected.saved && selected.id) {
           const latest = yield root.apiCall("tab", { tabId: selected.id });
+          // Navigating away destroys the store while this request is in flight.
+          if (!isAlive(self)) return;
           if (self.selected === selected && !latest?.error && (latest.id == null || latest.id === selected.id)) {
             applySnapshot(selected, serverViewSnapshot(selected, self.columns, latest));
             // View-list payload can be stale on later tab switches. If the
@@ -293,6 +295,7 @@ export const TabStore = types
         }
 
         yield tasksPromise;
+        if (!isAlive(self)) return;
         notifyUnavailableOrdering(selected);
         root.SDK.invoke("tabChanged", selected);
         selected.selected._invokeChangeEvent();

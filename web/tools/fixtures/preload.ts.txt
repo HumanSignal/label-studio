@@ -1,0 +1,3 @@
+// Only the second registration loads a dependency from the app.
+mock.module("@/feature", () => ({}));
+mock.module("@/other", () => requireActual("@/real"));

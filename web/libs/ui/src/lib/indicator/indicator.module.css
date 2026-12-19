@@ -10,6 +10,8 @@
   --indicator-content: var(--color-primary-surface-content);
   --indicator-ring: var(--color-neutral-background);
   --indicator-offset: 50%;
+  --indicator-nudge: 0px;
+  --indicator-shift: calc(var(--indicator-offset) + var(--indicator-nudge));
 
   position: absolute;
   z-index: 1;
@@ -24,8 +26,8 @@
   pointer-events: none;
 
   & svg {
-    width: 8px;
-    height: 8px;
+    width: 10px;
+    height: 10px;
     flex: none;
   }
 
@@ -37,25 +39,25 @@
   &[data-position="topRight"] {
     top: 0;
     right: 0;
-    transform: translate(var(--indicator-offset), calc(-1 * var(--indicator-offset)));
+    transform: translate(var(--indicator-shift), calc(-1 * var(--indicator-shift)));
   }
 
   &[data-position="topLeft"] {
     top: 0;
     left: 0;
-    transform: translate(calc(-1 * var(--indicator-offset)), calc(-1 * var(--indicator-offset)));
+    transform: translate(calc(-1 * var(--indicator-shift)), calc(-1 * var(--indicator-shift)));
   }
 
   &[data-position="bottomRight"] {
     bottom: 0;
     right: 0;
-    transform: translate(var(--indicator-offset), var(--indicator-offset));
+    transform: translate(var(--indicator-shift), var(--indicator-shift));
   }
 
   &[data-position="bottomLeft"] {
     bottom: 0;
     left: 0;
-    transform: translate(calc(-1 * var(--indicator-offset)), var(--indicator-offset));
+    transform: translate(calc(-1 * var(--indicator-shift)), var(--indicator-shift));
   }
 
   &[data-content="none"] {
@@ -98,6 +100,13 @@
 
   &[data-shape="pill"] {
     border-radius: 999px;
+  }
+
+  /* A circle reads smaller than a square of the same size, so it gets 2px more around an icon. */
+  &[data-shape="pill"][data-content="icon"] {
+    width: 12px;
+    height: 12px;
+    --indicator-nudge: 1px;
   }
 
   &[data-variant="positive"] {

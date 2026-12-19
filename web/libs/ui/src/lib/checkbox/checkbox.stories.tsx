@@ -23,6 +23,14 @@ export const Default: Story = {
   },
 };
 
+/** The box stays level with the label when there is a description, however long it is. */
+export const WithDescription: Story = {
+  args: {
+    label: "Send me a weekly summary",
+    description: "One email every Monday with the projects that changed and the tasks waiting for review.",
+  },
+};
+
 export const Checked: Story = {
   args: {
     children: "Checked Checkbox",

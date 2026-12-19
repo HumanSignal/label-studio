@@ -1,5 +1,5 @@
 import { type ChangeEvent, type FC, useEffect, useMemo, useState, useCallback } from "react";
-import { JsonViewer, type FilterConfig, Toggle } from "@humansignal/ui";
+import { JsonViewer, type FilterConfig, Toggle, Skeleton } from "@humansignal/ui";
 import { CodeView } from "./CodeView";
 import styles from "./TaskSourceViewer.module.css";
 import { ViewToggle, type ViewMode } from "./ViewToggle";
@@ -170,7 +170,11 @@ export const TaskSourceViewer: FC<TaskSourceViewerProps> = ({ content, onTaskLoa
         {loading ? (
           <div className={styles.skeletonContainer}>
             {Array.from({ length: 16 }).map((_, i) => (
-              <div key={i} className={styles.skeletonLine} style={{ width: `${65 + Math.sin(i * 1.8) * 25}%` }} />
+              <Skeleton
+                key={i}
+                className="h-[14px] rounded-smaller"
+                style={{ width: `${65 + Math.sin(i * 1.8) * 25}%` }}
+              />
             ))}
           </div>
         ) : (

@@ -12,6 +12,7 @@ from core.permissions import all_permissions
 from core.redis import start_job_async_or_sync
 from core.utils.common import batch
 from core.utils.exceptions import extract_message
+from core.utils.org_urls import get_org_origin_or
 from django.conf import settings
 from django.core.files import File
 from django.core.files.storage import FileSystemStorage
@@ -243,13 +244,17 @@ class ExportAPI(generics.RetrieveAPIView):
             ).data
         logger.debug('Prepare export files')
 
+        # FIT-2966: org primary domain when host enforcement is on. Otherwise the
+        # SSRF-safe export hostname (PLT-1331). That is None when the request Host
+        # is not trustworthy, and the converter then skips Label Studio media fetches.
+        hostname = get_org_origin_or(project.organization, get_export_hostname(request))
         export_file, content_type, filename = DataExport.generate_export_file(
             project,
             tasks,
             export_type,
             download_resources,
             request.GET,
-            hostname=get_export_hostname(request),
+            hostname=hostname,
             user=request.user,
         )
 
@@ -587,8 +592,17 @@ class ExportDownloadAPI(generics.RetrieveAPIView):
         if flag_set('fflag_fix_all_lsdv_4813_async_export_conversion_22032023_short', request.user):
             file = snapshot.file
             if export_type is not None and export_type != 'JSON':
-                converted_file = snapshot.converted_formats.filter(export_type=export_type).first()
+                # A failed conversion may be retried, which creates a new row: use the latest one.
+                converted_file = snapshot.converted_formats.filter(export_type=export_type).order_by('-id').first()
                 if converted_file is None:
+                    raise NotFound(f'{export_type} format is not converted yet')
+                # The stored traceback is internal: never return it to the client.
+                if converted_file.status == ConvertedFormat.Status.FAILED:
+                    raise ValidationError(
+                        f'{export_type} conversion failed; check the export conversion error and retry'
+                    )
+                # Unfinished conversions have no file yet; presigning an empty storage key raises a 500.
+                if converted_file.status != ConvertedFormat.Status.COMPLETED or not converted_file.file:
                     raise NotFound(f'{export_type} format is not converted yet')
                 file = converted_file.file
 
@@ -655,7 +669,11 @@ def async_convert(converted_format_id, export_type, project, hostname, download_
         export_type, download_resources=download_resources, hostname=hostname, user=user
     )
     if converted_file is None:
-        raise ValidationError('No converted file found, probably there are no annotations in the export snapshot')
+        # The converter wrote nothing: usually the format doesn't apply to the regions this config produces
+        raise ValidationError(
+            f"{export_type} conversion produced no output for this project's labeling configuration "
+            'and the annotations in the export snapshot'
+        )
     md5 = Export.eval_md5(converted_file)
     ext = converted_file.name.split('.')[-1]
 
@@ -738,12 +756,15 @@ class ExportConvertAPI(generics.CreateAPIView):
         if not created:
             raise ValidationError(f'Conversion to {export_type} already started')
 
+        # FIT-2966: resolved at enqueue time (request is not available inside the RQ job).
+        # Org primary domain when enforcement is on; otherwise the SSRF-safe hostname.
+        hostname = get_org_origin_or(snapshot.project.organization, get_export_hostname(request))
         start_job_async_or_sync(
             async_convert,
             converted_format.id,
             export_type,
             snapshot.project,
-            get_export_hostname(request),
+            hostname,
             download_resources=download_resources,
             on_failure=set_convert_background_failure,
         )

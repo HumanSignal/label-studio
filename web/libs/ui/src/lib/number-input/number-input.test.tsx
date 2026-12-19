@@ -29,6 +29,44 @@ describe("NumberInput", () => {
     expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([10, 9, 8]);
   });
 
+  it.each([
+    ["min 1", { min: 1 }, 1],
+    ["min 0", { min: 0 }, 1],
+    ["no min", {}, 1],
+    ["min above the step", { min: 5 }, 5],
+  ])("steps an empty field with %s to the first allowed value", (_, bounds, expected) => {
+    render(<NumberInput aria-label="Limit" defaultValue={null} {...bounds} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Increase" }));
+    expect(field().value).toBe(String(expected));
+  });
+
+  it("empties a field below min when empty means no limit, and stops there", () => {
+    const onValueChange = mock();
+    render(<NumberInput aria-label="Limit" defaultValue={2} min={1} emptyBelowMin onValueChange={onValueChange} />);
+    const decrease = () => screen.getByRole("button", { name: "Decrease" }) as HTMLButtonElement;
+
+    fireEvent.click(decrease());
+    expect(decrease().disabled).toBe(false);
+    fireEvent.click(decrease());
+    expect(field().value).toBe("");
+    expect(decrease().disabled).toBe(true);
+    expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([1, null]);
+  });
+
+  it("takes the wide width when asked", () => {
+    const { container } = render(<NumberInput aria-label="Limit" wide />);
+
+    expect(container.querySelector("[class*='wide']")).not.toBeNull();
+  });
+
+  it("takes the narrow width when asked", () => {
+    const { container } = render(<NumberInput aria-label="Weight" narrow max={1} />);
+
+    expect(container.querySelector("[class*='narrow']")).not.toBeNull();
+    expect(container.querySelector("[class*='wide']")).toBeNull();
+  });
+
   it("lets the user type freely and clamps when the field is left", () => {
     const onValueChange = mock();
     render(<NumberInput aria-label="Score" defaultValue={50} min={0} max={100} onValueChange={onValueChange} />);
@@ -38,6 +76,73 @@ describe("NumberInput", () => {
     fireEvent.blur(field());
     expect(field().value).toBe("100");
     expect(onValueChange.mock.calls.at(-1)?.[0]).toBe(100);
+  });
+
+  it("with clampTyped off, keeps a typed number out of range so a form can refuse it, and still steps within range", () => {
+    const onValueChange = mock();
+    render(
+      <NumberInput
+        aria-label="Days"
+        defaultValue={30}
+        min={10}
+        max={73000}
+        clampTyped={false}
+        onValueChange={onValueChange}
+      />,
+    );
+
+    fireEvent.change(field(), { target: { value: "5" } });
+    fireEvent.blur(field());
+    expect(field().value).toBe("5");
+    fireEvent.change(field(), { target: { value: "99999999" } });
+    fireEvent.blur(field());
+    expect(field().value).toBe("99999999");
+    expect(onValueChange.mock.calls.at(-1)?.[0]).toBe(99999999);
+
+    fireEvent.keyDown(field(), { key: "ArrowUp" });
+    expect(field().value).toBe("73000");
+  });
+
+  it("is the browser's number field, so the browser reads and shows decimals in the user's format", () => {
+    render(<NumberInput aria-label="Score" defaultValue={95.5} step={0.1} />);
+    expect(field().type).toBe("number");
+    expect(field().getAttribute("step")).toBe("any");
+    expect(field().value).toBe("95.5");
+  });
+
+  it("keeps the value while the browser cannot read the text, and goes back to it when the field is left", () => {
+    const onValueChange = mock();
+    render(<NumberInput aria-label="Score" defaultValue={95} onValueChange={onValueChange} />);
+    const unreadable = (bad: boolean) =>
+      Object.defineProperty(field(), "validity", { value: { badInput: bad }, configurable: true });
+
+    fireEvent.focus(field());
+    // The browser reports text it cannot read, such as `1,2,3`, as an empty value with badInput.
+    unreadable(true);
+    fireEvent.change(field(), { target: { value: "" } });
+    expect(onValueChange).not.toHaveBeenCalled();
+    fireEvent.blur(field());
+    unreadable(false);
+    expect(field().value).toBe("95");
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
+  it("shows the value again when an emptied field is left and its owner keeps the value", () => {
+    const Kept = () => {
+      const [value, setValue] = useState(20);
+      return <NumberInput aria-label="Maximum" value={value} onValueChange={(next) => setValue(next ?? value)} />;
+    };
+    render(<Kept />);
+
+    fireEvent.change(field(), { target: { value: "" } });
+    expect(field().value).toBe("");
+    fireEvent.blur(field());
+    expect(field().value).toBe("20");
+  });
+
+  it("allows callers to override inputMode", () => {
+    render(<NumberInput aria-label="Score" defaultValue={3.123} inputMode="decimal" />);
+    expect(field().getAttribute("inputmode")).toBe("decimal");
   });
 
   it("rounds to precision when the field is left", () => {
@@ -91,5 +196,29 @@ describe("NumberInput", () => {
     render(<NumberInput label="Overlap" error="Must be at least 1" defaultValue={0} />);
     expect(screen.getByLabelText("Overlap").getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByText("Must be at least 1")).toBeTruthy();
+  });
+
+  it("takes the wider width when its largest number has five digits", () => {
+    const { rerender } = render(<NumberInput aria-label="Days" defaultValue={30} min={10} max={73000} />);
+    const frame = () => field().parentElement as HTMLElement;
+    const wide = frame().className;
+    rerender(<NumberInput aria-label="Days" defaultValue={30} min={10} max={9999} />);
+    expect(wide).not.toBe(frame().className);
+    expect(wide.split(" ").length).toBe(frame().className.split(" ").length + 1);
+  });
+
+  it("takes the wider width when its unit is a word, and keeps the text inset at the end", () => {
+    const frame = () => field().parentElement as HTMLElement;
+    const classes = () => new Set(frame().className.split(" "));
+    const { rerender } = render(<NumberInput aria-label="Time" defaultValue={50} max={100} stepper="none" />);
+    const plain = classes();
+    rerender(<NumberInput aria-label="Time" defaultValue={50} max={100} unit="Minutes" stepper="none" />);
+    const word = [...classes()].filter((c) => !plain.has(c));
+    rerender(<NumberInput aria-label="Time" defaultValue={50} max={100} unit="%" stepper="none" />);
+    const short = [...classes()].filter((c) => !plain.has(c));
+    // A word gets the wide width only; a short unit gets the slot by the edge only.
+    expect(word).toHaveLength(1);
+    expect(short).toHaveLength(1);
+    expect(word[0]).not.toBe(short[0]);
   });
 });

@@ -1,13 +1,17 @@
-import { forwardRef, useCallback, useEffect, useMemo, useState } from "react";
+import { InfoIcon } from "@humansignal/icons";
+import { forwardRef, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
-import { Label } from "@humansignal/ui";
+import { Tooltip } from "../Tooltip/Tooltip";
 import styles from "./toggle.module.css";
 
 type ToggleProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange"> & {
   className?: string;
-  label?: string;
-  labelProps?: Partial<React.ComponentProps<typeof Label>>;
-  description?: string;
+  label?: ReactNode;
+  /** Attributes for the label element that wraps the switch and its text. */
+  labelProps?: React.LabelHTMLAttributes<HTMLLabelElement>;
+  description?: ReactNode;
+  /** More help, behind an info icon next to the label, like a field's `info`. */
+  info?: ReactNode;
   checked?: boolean;
   defaultChecked?: boolean;
   onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -31,6 +35,7 @@ export const Toggle = forwardRef<HTMLInputElement, ToggleProps>(
       label,
       labelProps,
       description,
+      info,
       checked,
       defaultChecked,
       onChange,
@@ -78,6 +83,7 @@ export const Toggle = forwardRef<HTMLInputElement, ToggleProps>(
           ref={ref}
           className={clsx(styles.toggle__input)}
           type="checkbox"
+          required={required}
           checked={isChecked}
           aria-invalid={invalid || undefined}
           onChange={onChangeHandler}
@@ -86,19 +92,32 @@ export const Toggle = forwardRef<HTMLInputElement, ToggleProps>(
       </div>
     );
 
-    return label ? (
-      <Label
-        placement={align === "end" ? "left" : "right"}
-        required={required}
-        text={label}
-        description={description}
-        className={clsx(styles.toggle_label, align === "end" && styles.toggle_alignEnd)}
-        {...(labelProps ?? {})}
+    if (!label) return formField;
+
+    // The same label as Checkbox: the switch and its words in one clickable row, help under the words.
+    const text = (
+      <span className={styles.toggle__text}>
+        <span className={styles.toggle__title}>
+          {label}
+          {info && (
+            <Tooltip title={info}>
+              <span className={styles.toggle__info} role="img" aria-label="More information">
+                <InfoIcon size={14} />
+              </span>
+            </Tooltip>
+          )}
+        </span>
+        {description && <span className={styles.toggle__description}>{description}</span>}
+      </span>
+    );
+    return (
+      <label
+        {...labelProps}
+        className={clsx(styles.toggle_label, align === "end" && styles.toggle_alignEnd, labelProps?.className)}
       >
-        {formField}
-      </Label>
-    ) : (
-      formField
+        {align === "end" ? text : formField}
+        {align === "end" ? formField : text}
+      </label>
     );
   },
 );

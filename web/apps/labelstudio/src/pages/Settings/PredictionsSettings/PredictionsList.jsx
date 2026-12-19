@@ -3,7 +3,7 @@ import { useCallback, useContext, useState } from "react";
 import { format, formatDistanceToNow, parseISO } from "date-fns";
 import { Menu } from "../../../components";
 import { Button, ConfirmDialog, Dropdown } from "@humansignal/ui";
-import { IconInfoOutline, IconPredictions, IconEllipsis } from "@humansignal/icons";
+import { IconInfoOutline, AnnotationPredictionIcon, IconEllipsis } from "@humansignal/icons";
 import { Tooltip } from "@humansignal/ui";
 import { ApiContext } from "../../../providers/ApiProvider";
 import { cn } from "../../../utils/bem";
@@ -57,7 +57,7 @@ const VersionCard = ({ version, selected, onSelect, editable, onDelete }) => {
         </div>
         <div className={rootClass.elem("meta").toClassName()}>
           <div className={rootClass.elem("group").toClassName()}>
-            <IconPredictions />
+            <AnnotationPredictionIcon className="text-accent-fig-base" />
             &nbsp;{version.count}
           </div>
           <div className={rootClass.elem("group").toClassName()}>

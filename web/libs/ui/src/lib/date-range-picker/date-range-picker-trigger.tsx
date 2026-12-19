@@ -139,7 +139,7 @@ export const DateRangePickerTrigger = ({
         aria-expanded={isOpen}
         aria-disabled={disabled || undefined}
         className={cnm(
-          "flex items-center cursor-pointer",
+          "flex items-center justify-between cursor-pointer",
           ownChrome && "gap-tight",
           "hover:border-neutral-border-bold",
           // FilterShell supplies its own value-trigger chrome: shape, border and height. Leaving the

@@ -16,11 +16,10 @@ const mockAnnotationStore = {
   selectedHistory: mockAnnotation,
 };
 
-mockModule("../../../components/Infomodal/Infomodal", () => ({
-  __esModule: true,
-  __skipMerge: true,
-  default: { error: mock(), warning: mock(), success: mock(), info: mock() },
-}));
+beforeEach(() => {
+  spyOn(InfoModal, "warning").mockImplementation(() => {});
+  spyOn(InfoModal, "error").mockImplementation(() => {});
+});
 
 // Extended model so we have .regions and .states()/.activeStates() (required by findRegion and getAvailableStates)
 const ObjectTagWithRegions = types

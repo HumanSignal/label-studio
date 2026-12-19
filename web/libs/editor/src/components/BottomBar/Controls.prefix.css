@@ -107,7 +107,7 @@
       font-size: 16px;
 
       & svg {
-        color: var(--color-negative-icon);
+        color: var(--color-accent-persimmon-base);
         margin: 0 8px 0 4px;
       }
     }

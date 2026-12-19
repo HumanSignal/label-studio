@@ -80,6 +80,23 @@ describe("RadioGroup", () => {
     expect(screen.getByRole("radiogroup", { name: "Density" })).toBeTruthy();
   });
 
+  it("takes its name, description and required state from outside when it has no visible label", () => {
+    render(
+      <>
+        <span id="question">Sentiment</span>
+        <span id="question-error">Pick one</span>
+        <RadioGroup aria-labelledby="question" aria-describedby="question-error" aria-required invalid>
+          <Radio value="a" label="A" />
+        </RadioGroup>
+      </>,
+    );
+    const group = screen.getByRole("radiogroup", { name: "Sentiment" });
+    expect(group.hasAttribute("aria-label")).toBe(false);
+    expect(group.getAttribute("aria-describedby")).toBe("question-error");
+    expect(group.getAttribute("aria-required")).toBe("true");
+    expect(group.getAttribute("aria-invalid")).toBe("true");
+  });
+
   it("draws the card variant with the optional icon", () => {
     render(
       <RadioGroup variant="card" defaultValue="consensus">
@@ -94,5 +111,16 @@ describe("RadioGroup", () => {
         .closest("label")
         ?.getAttribute("data-checked"),
     ).toBe("true");
+  });
+
+  it("puts a radio's help behind an info icon after its label", () => {
+    render(
+      <RadioGroup aria-label="Order" defaultValue="a">
+        <Radio value="a" label="By Task ID" />
+        <Radio value="b" label="Prediction Score" info="Used for Active Learning mode." />
+      </RadioGroup>,
+    );
+    expect(screen.getAllByRole("img", { name: "More information" })).toHaveLength(1);
+    expect(screen.getByRole("radio", { name: /Prediction Score/ })).toBeTruthy();
   });
 });

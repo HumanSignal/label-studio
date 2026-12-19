@@ -7,9 +7,9 @@ from unittest import mock
 import pytest
 from core.redis import redis_healthcheck
 from django.apps import apps
-from django.db.models import Q
+from django.db.models import Case, Q, When
 from django.test import TestCase
-from projects.functions.next_task import _try_breadth_first
+from projects.functions.next_task import _try_breadth_first, get_next_task
 from projects.models import Project
 from projects.tests.factories import ProjectFactory
 from tasks.models import Annotation, Prediction, Task
@@ -1425,3 +1425,76 @@ class TestTryBreadthFirst(TestCase):
 
         # Assert: should return None
         assert result is None
+
+
+class TestDataManagerQueueRespectsLocks(TestCase):
+    """UTC-1793: "Label Tasks As Displayed" (dm_queue) must skip tasks other users have reserved."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user_a = UserFactory()
+        cls.user_b = UserFactory()
+        cls.project = ProjectFactory(maximum_annotations=1, sampling=Project.SEQUENCE)
+        cls.task_1 = TaskFactory(project=cls.project)
+        cls.task_2 = TaskFactory(project=cls.project)
+        cls.task_3 = TaskFactory(project=cls.project)
+
+    def _displayed(self, *order):
+        # The tab's sort order: tasks in the given order, like a DM ordering
+        preserved = Case(*[When(pk=t.pk, then=pos) for pos, t in enumerate(order)])
+        return Task.objects.filter(project=self.project).order_by(preserved)
+
+    def test_skips_task_locked_by_another_user(self):
+        prepared = self._displayed(self.task_1, self.task_2, self.task_3)
+
+        task_for_a, queue_a = get_next_task(self.user_a, prepared, self.project, dm_queue=True)
+        task_for_b, queue_b = get_next_task(self.user_b, prepared, self.project, dm_queue=True)
+
+        assert task_for_a == self.task_1
+        assert 'Data manager queue' in queue_a
+        assert task_for_b == self.task_2
+        assert 'Data manager queue' in queue_b
+
+    def test_keeps_tab_sort_order(self):
+        prepared = self._displayed(self.task_3, self.task_1, self.task_2)
+        self.task_3.set_lock(self.user_a)
+
+        task_for_b, _ = get_next_task(self.user_b, prepared, self.project, dm_queue=True)
+
+        assert task_for_b == self.task_1
+
+    def test_serves_own_locked_task_back(self):
+        prepared = self._displayed(self.task_1, self.task_2, self.task_3)
+        self.task_1.set_lock(self.user_a)
+
+        task_for_a, _ = get_next_task(self.user_a, prepared, self.project, dm_queue=True)
+
+        assert task_for_a == self.task_1
+
+    def test_no_more_tasks_when_all_reserved(self):
+        prepared = self._displayed(self.task_1, self.task_2, self.task_3)
+        for task in (self.task_1, self.task_2, self.task_3):
+            task.set_lock(self.user_a)
+
+        task_for_b, _ = get_next_task(self.user_b, prepared, self.project, dm_queue=True)
+
+        assert task_for_b is None
+
+    def test_manually_assigned_stream_ignores_locks(self):
+        # Manual distribution: locks don't apply, the assignee gets the first task of the tab as before
+        prepared = self._displayed(self.task_1, self.task_2, self.task_3)
+        self.task_1.set_lock(self.user_a)
+
+        task_for_b, _ = get_next_task(self.user_b, prepared, self.project, dm_queue=True, assigned_flag=True)
+
+        assert task_for_b == self.task_1
+
+    def test_scans_past_a_fully_reserved_batch(self):
+        prepared = self._displayed(self.task_1, self.task_2, self.task_3)
+        self.task_1.set_lock(self.user_a)
+        self.task_2.set_lock(self.user_a)
+
+        with mock.patch('projects.functions.next_task.DM_QUEUE_SCAN_BATCH_SIZE', 2):
+            task_for_b, _ = get_next_task(self.user_b, prepared, self.project, dm_queue=True)
+
+        assert task_for_b == self.task_3

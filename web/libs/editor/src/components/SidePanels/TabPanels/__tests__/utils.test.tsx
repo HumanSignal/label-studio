@@ -23,7 +23,7 @@ import {
   syncHostView,
 } from "../utils";
 
-const dummyPanels: Record<string, PanelBBox> = {
+const makePanels = (): Record<string, PanelBBox> => ({
   p1: {
     top: 0,
     left: 0,
@@ -58,7 +58,7 @@ const dummyPanels: Record<string, PanelBBox> = {
     maxHeight: 800,
     panelViews: [{ title: "Tab 4", name: "Tab4", component: () => null, active: true }],
   },
-};
+});
 
 describe("determineLeftOrRight", () => {
   it("returns DroppableSide.right when the event x position is greater than half the droppable element width", () => {
@@ -105,7 +105,7 @@ describe("determineDroppableArea", () => {
 });
 
 describe("stateRemovedTab", () => {
-  const state = { ...dummyPanels };
+  const state = makePanels();
 
   it("should remove the specified tab from the specified panel", () => {
     const panelName = "p1";
@@ -164,20 +164,21 @@ describe("setActive", () => {
       },
     ];
 
-    const stateBefore = { ...dummyPanels };
+    const stateBefore = makePanels();
     const newState = setActive(stateBefore, panelName, tabIndex);
 
     expect(JSON.stringify(newState[panelName].panelViews)).toEqual(JSON.stringify(expectedState));
   });
 
   it("should not modify the original state object", () => {
-    const stateBefore = { ...dummyPanels };
-
+    const dummyPanels = makePanels();
+    const stateBefore = JSON.stringify(dummyPanels);
     setActive(dummyPanels, panelName, tabIndex);
-    expect(dummyPanels).toEqual(stateBefore);
+    expect(JSON.stringify(dummyPanels)).toEqual(stateBefore);
   });
 
   it("should return a new state object", () => {
+    const dummyPanels = makePanels();
     const newState = setActive(dummyPanels, panelName, tabIndex);
 
     expect(newState).not.toBe(dummyPanels);
@@ -240,9 +241,12 @@ describe("stateAddedTab", () => {
     { title: "Tab 2", name: "Tab2", component: () => null, active: false },
   ];
 
-  const state: Record<string, PanelBBox> = {
-    [panelName]: { panelViews: initialPanelViews } as unknown as PanelBBox,
-  };
+  let state: Record<string, PanelBBox>;
+  beforeEach(() => {
+    state = {
+      [panelName]: { panelViews: initialPanelViews.map((tab) => ({ ...tab })) } as unknown as PanelBBox,
+    };
+  });
 
   it("adds a new tab to the receiving panel on the right", () => {
     const movingTabData = { title: "Tab 3", name: "Tab3", component: () => null, active: false };
@@ -277,7 +281,6 @@ describe("stateAddedTab", () => {
     const expectedPanelViews = [
       { title: "Tab 3", name: "Tab3", component: () => null, active: false },
       { title: "Tab 1", name: "Tab1", component: () => null, active: false },
-      { title: "Tab 3", name: "Tab3", component: () => null, active: false },
       { title: "Tab 2", name: "Tab2", component: () => null, active: false },
     ];
 
@@ -438,7 +441,7 @@ describe("joinPanelColumns", () => {
     height: 400,
     top: 0,
     left: 500,
-    order: 2,
+    order: 0,
     detached: false,
     alignment: Side.right,
     panelViews: [],
@@ -453,20 +456,20 @@ describe("joinPanelColumns", () => {
     alignment: Side.right,
     panelViews: [],
   };
-  const state = {
-    panel1,
-    panel2,
-    panel3,
-    panel4,
-  };
+  const state = () => ({
+    panel1: { ...panel1 },
+    panel2: { ...panel2 },
+    panel3: { ...panel3 },
+    panel4: { ...panel4 },
+  });
 
   it("should join two columns on the left", () => {
-    const result = joinPanelColumns(state, "panel4", Side.left, 300, 600);
+    const result = joinPanelColumns(state(), "panel4", Side.left, 300, 600);
 
     expect(result).toEqual({
-      panel1,
-      panel2,
-      panel3,
+      panel1: { ...panel1, zIndex: 10 },
+      panel2: { ...panel2, zIndex: 10 },
+      panel3: { ...panel3, zIndex: 10 },
       panel4: {
         width: 300,
         zIndex: 10,
@@ -482,12 +485,12 @@ describe("joinPanelColumns", () => {
   });
 
   it("should join two columns on the right", () => {
-    const result = joinPanelColumns(state, "panel4", Side.right, 400, 600);
+    const result = joinPanelColumns(state(), "panel4", Side.right, 400, 600);
 
     expect(result).toEqual({
-      panel1,
-      panel2,
-      panel3,
+      panel1: { ...panel1, zIndex: 10 },
+      panel2: { ...panel2, zIndex: 10 },
+      panel3: { ...panel3, zIndex: 10 },
       panel4: {
         width: 250,
         zIndex: 10,
@@ -503,7 +506,7 @@ describe("joinPanelColumns", () => {
   });
 
   it("should adjust the order when joining two columns", () => {
-    const result = joinPanelColumns(state, "panel4", Side.left, 300, 600, JoinOrder.top);
+    const result = joinPanelColumns(state(), "panel4", Side.left, 300, 600, JoinOrder.top);
 
     expect(result.panel1.order).toBe(1);
     expect(result.panel2.order).toBe(2);

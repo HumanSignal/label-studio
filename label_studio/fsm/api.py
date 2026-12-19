@@ -31,7 +31,7 @@ class FSMAPIMixin:
         entity_name = self.kwargs['entity_name']
         permission = self.permission_map.get(entity_name)
         if not permission:
-            raise ValueError(f'Invalid entity name: {entity_name}')
+            raise NotFound()
         return permission
 
     def get_entity(self):

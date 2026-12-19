@@ -21,13 +21,23 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { FORM_KIT, countKitForms } from "../ds-check/forms";
 import { DS_RULES } from "../ds-check/rules";
+import { listScanFiles } from "../ds-check/scan";
 import { TEMPLATE_RULE, listTemplateFiles, scanTemplateSource } from "../ds-check/templates";
 import { renderComparison, ruleIncreases } from "./compare";
 import { appendSnapshot, readHistory, staleCommits, upsertSnapshot } from "./history";
 import { mergedPrs } from "./prs";
 import { buildSeries } from "./series";
-import { type CheckAll, type Manifest, type Snapshot, type TemplateMeasure, type Web, buildSnapshot } from "./snapshot";
+import {
+  type CheckAll,
+  type FormMeasure,
+  type Manifest,
+  type Snapshot,
+  type TemplateMeasure,
+  type Web,
+  buildSnapshot,
+} from "./snapshot";
 
 const lsoWebRoot = path.resolve(import.meta.dir, "../..");
 
@@ -82,6 +92,18 @@ function measureTemplates(): TemplateMeasure {
   };
 }
 
+/** The forms built on the kit: every call of its hook outside the kit itself, in both webs. */
+function measureForms(): FormMeasure {
+  let onKit = 0;
+  for (const webRoot of ["lso", "lse"].map((web) => path.join(repoRoot, "services", web, "web"))) {
+    for (const file of listScanFiles(webRoot)) {
+      if (file.startsWith(`${FORM_KIT}/`) || !/\.[jt]sx?$/.test(file)) continue;
+      onKit += countKitForms(fs.readFileSync(path.join(webRoot, file), "utf-8"));
+    }
+  }
+  return { onKit };
+}
+
 const git = (...cmd: string[]) => Bun.spawnSync(["git", ...cmd], { cwd: repoRoot, stdout: "pipe", stderr: "pipe" });
 const gitRunner = (args: string[]) => {
   const r = git(...args);
@@ -114,6 +136,7 @@ function snapshot(): Snapshot {
     webs: { lso: checkAll("lso"), lse: checkAll("lse") },
     exists: (p) => fs.existsSync(path.join(repoRoot, p)),
     templates: measureTemplates(),
+    forms: measureForms(),
     measuredRules: DS_RULES,
   });
 }

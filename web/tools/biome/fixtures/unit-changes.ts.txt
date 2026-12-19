@@ -1,0 +1,12 @@
+mock.module('module', () => ({}));
+mockModule('feature', () => ({}));
+await new Promise<void>((resolve) => setTimeout(resolve, 25));
+beforeAll(() => { jest.useFakeTimers(); });
+await Bun.sleep(100);
+jest.doMock('other', fn);
+beforeEach(() => useFakeTimers());
+afterEach(() => useRealTimers());
+await new Promise((resolve) => setTimeout(resolve, 0));
+spyOn(api, 'send');
+// mockModule('comment', fn);
+const example = 'Bun.sleep(100)';

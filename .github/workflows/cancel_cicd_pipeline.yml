@@ -1,13 +1,18 @@
 name: "Cancel PR CI/CD pipeline"
 
+# Cancels a running "CI/CD Pipeline" for a PR by joining its concurrency group.
+# Uses pull_request (not pull_request_target): GitHub blocks pull_request_target on public
+# repositories by default, and this workflow needs no token permissions or secrets.
 on:
   pull_request:
     types:
       - closed
       - converted_to_draft
-      - locked
     branches:
       - develop
+      - 'ls-release/**'
+
+permissions: {}
 
 concurrency:
   group: CI/CD Pipeline-${{ github.event.pull_request.number || github.event.pull_request.head.ref || github.ref_name }}
@@ -15,7 +20,10 @@ concurrency:
 
 jobs:
   cancel:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
+    timeout-minutes: 1
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-      - run: echo CI/CD Pipeline-${{ github.event.pull_request.number || github.event.pull_request.head.ref || github.ref_name }}
+      - name: Cancelled pipeline group
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: echo "Cancelled CI/CD Pipeline-${PR_NUMBER}"

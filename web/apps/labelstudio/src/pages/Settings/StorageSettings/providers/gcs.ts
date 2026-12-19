@@ -66,11 +66,11 @@ export const gcsProvider: ProviderConfig = {
     },
   ],
   layout: [
-    { fields: ["bucket"] },
-    { fields: ["prefix"] },
-    { fields: ["google_application_credentials"] },
-    { fields: ["google_project_id"] },
-    { fields: ["presign", "presign_ttl"] },
+    { fields: ["bucket"], group: "Location" },
+    { fields: ["prefix"], group: "Location" },
+    { fields: ["google_application_credentials"], group: "Credentials" },
+    { fields: ["google_project_id"], group: "Credentials" },
+    { fields: ["presign", "presign_ttl"], spans: [8, 4], group: "File access" },
   ],
 };
 

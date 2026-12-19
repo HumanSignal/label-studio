@@ -1,0 +1,4 @@
+mockModule("same", factory);
+mockModule("new", factory);
+mockModule("inline", () => Bun.sleep(50));
+mockModule("same", factory);

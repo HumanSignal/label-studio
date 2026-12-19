@@ -16,6 +16,11 @@ export interface NumberInputProps
   onValueChange?: (value: number | null) => void;
   min?: number;
   max?: number;
+  /**
+   * With false, min and max bound only the buttons and the arrow keys: a typed number outside them is kept when the
+   * field is left, so a form can refuse it with a message instead of the value changing silently.
+   */
+  clampTyped?: boolean;
   /** Amount added or removed by the buttons and the arrow keys. */
   step?: number;
   /** Decimal places kept when the field is left. */
@@ -27,7 +32,19 @@ export interface NumberInputProps
    * arrows at the right edge, for tight layouts. `none`: no buttons; arrow keys still step.
    */
   stepper?: "side" | "compact" | "none";
+  /** The wide width, for a word placeholder such as "No limit", or to line up with a field that has a unit. */
+  wide?: boolean;
+  /** The narrow width, for a number of a few characters, such as a weight or a threshold between 0 and 1. */
+  narrow?: boolean;
+  /** For a field where empty means "no limit": stepping down from min empties the field instead of stopping there. */
+  emptyBelowMin?: boolean;
 }
+
+/** From five digits on, the largest number would not fit the standard width of a field. */
+const WIDE_FROM = 10000;
+
+/** A unit written as a word ("Minutes", "days") takes most of a standard field, leaving the number no room. */
+const isWordUnit = (unit: ReactNode) => typeof unit === "string" && /[a-z]{3,}/i.test(unit);
 
 const parse = (text: string): number | null => {
   const trimmed = text.trim();
@@ -36,9 +53,13 @@ const parse = (text: string): number | null => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
+const format = (value: number | null): string => (value === null ? "" : String(value));
+
 /**
- * A number field whose value is a number, never a string. Typing is free; the value is clamped to
- * min and max and rounded to precision when the field is left. Arrow keys and the buttons step.
+ * A number field whose value is a number, never a string. It is the browser's own number field, so the browser reads
+ * a comma or a dot as the decimal separator and shows the value in the user's regional format. The value is clamped
+ * to min and max and rounded to precision when the field is left; text that is not a number goes back to the value
+ * the field had when it was entered. Arrow keys and the buttons step.
  */
 export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
   (
@@ -48,16 +69,22 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
       onValueChange,
       min,
       max,
+      clampTyped = true,
       step = 1,
       precision,
       unit,
       stepper = "side",
+      wide = false,
+      narrow = false,
+      emptyBelowMin = false,
       size = "medium",
       disabled,
       readOnly,
       onBlur,
+      onFocus,
       onKeyDown,
       leading,
+      inputMode,
       className,
       wrapperClassName,
       ...props
@@ -67,12 +94,18 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
     const controlled = value !== undefined;
     const [inner, setInner] = useState<number | null>(defaultValue);
     const current = controlled ? (value ?? null) : inner;
-    const [draft, setDraft] = useState<string>(current === null ? "" : String(current));
+    const [draft, setDraft] = useState<string>(format(current));
     const editing = useRef(false);
+    // The value when the field was entered: text that is not a number goes back to it on leave.
+    const valueOnFocus = useRef<number | null>(current);
+
+    // Counts the times the field was left, so the text is read again from the value even when the value did not
+    // change (a field emptied over a value its owner keeps shows that value again).
+    const [leaves, setLeaves] = useState(0);
 
     useEffect(() => {
-      if (!editing.current) setDraft(current === null ? "" : String(current));
-    }, [current]);
+      if (!editing.current) setDraft(format(current));
+    }, [current, leaves]);
 
     const clamp = (n: number) => {
       let next = n;
@@ -84,18 +117,23 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
 
     const commit = (next: number | null) => {
       if (!controlled) setInner(next);
-      setDraft(next === null ? "" : String(next));
+      setDraft(format(next));
       if (next !== current) onValueChange?.(next);
     };
 
     const stepBy = (direction: 1 | -1) => {
       if (disabled || readOnly) return;
-      const base = parse(draft) ?? current ?? min ?? 0;
+      // An empty field steps from 0, so the first step lands on the first allowed value, as in the browser's field.
+      const base = parse(draft) ?? current ?? 0;
+      if (direction === -1 && emptyBelowMin && min !== undefined && base <= min) {
+        commit(null);
+        return;
+      }
       commit(clamp(Number((base + direction * step).toFixed(10))));
     };
 
     const editable = !disabled && !readOnly;
-    const atMin = min !== undefined && current !== null && current <= min;
+    const atMin = emptyBelowMin ? current === null : min !== undefined && current !== null && current <= min;
     const atMax = max !== undefined && current !== null && current >= max;
 
     const stepButton = (direction: 1 | -1, compact = false) => (
@@ -125,15 +163,20 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
       />
     );
 
-    const unitNode = unit !== undefined && <span className={clsx(stepper === "none" && styles.unitSlot)}>{unit}</span>;
+    // A short unit ($, %) takes the plus button's slot; a word keeps the text's own inset from the edge.
+    const shortUnitEnd = stepper === "none" && unit !== undefined && !isWordUnit(unit);
+    const unitNode = unit !== undefined && <span className={clsx(shortUnitEnd && styles.unitSlot)}>{unit}</span>;
 
     return (
       <Input
         {...props}
         ref={ref}
         size={size}
-        type="text"
-        inputMode={precision === 0 || (precision === undefined && Number.isInteger(step)) ? "numeric" : "decimal"}
+        type="number"
+        step="any"
+        inputMode={
+          inputMode ?? (precision === 0 || (precision === undefined && Number.isInteger(step)) ? "numeric" : "decimal")
+        }
         role="spinbutton"
         aria-valuenow={current ?? undefined}
         aria-valuemin={min}
@@ -145,7 +188,9 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
         wrapperClassName={clsx(
           styles.field,
           stepper === "side" && styles.side,
-          stepper === "none" && unit !== undefined && styles.unitEnd,
+          shortUnitEnd && styles.unitEnd,
+          (wide || (max !== undefined && Math.abs(Math.trunc(max)) >= WIDE_FROM) || isWordUnit(unit)) && styles.wide,
+          narrow && styles.narrow,
           wrapperClassName,
         )}
         leading={stepper === "side" ? stepButton(-1) : leading}
@@ -170,6 +215,8 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
         onChange={(event) => {
           editing.current = true;
           setDraft(event.target.value);
+          // Text the browser cannot read yet (`0,` on the way to `0,5`) comes as an empty value: not a cleared field.
+          if (event.target.validity?.badInput) return;
           const parsed = parse(event.target.value);
           if (parsed !== null || event.target.value.trim() === "") {
             if (!controlled) setInner(parsed);
@@ -183,10 +230,19 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
           }
           onKeyDown?.(event);
         }}
+        onFocus={(event: FocusEvent<HTMLInputElement>) => {
+          valueOnFocus.current = current;
+          onFocus?.(event);
+        }}
         onBlur={(event: FocusEvent<HTMLInputElement>) => {
           editing.current = false;
           const parsed = parse(draft);
-          commit(parsed === null ? null : clamp(parsed));
+          if (event.target.validity?.badInput) {
+            // The browser shows text it could not read; writing the old value needs the field emptied first.
+            event.target.value = "";
+            commit(valueOnFocus.current);
+          } else commit(parsed === null ? null : clampTyped ? clamp(parsed) : parsed);
+          setLeaves((count) => count + 1);
           onBlur?.(event);
         }}
       />

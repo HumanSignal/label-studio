@@ -1,53 +1,87 @@
-import { isValid } from "date-fns";
+import { format, isValid } from "date-fns";
 import { observer } from "mobx-react";
 import React from "react";
-import { DatePicker } from "../../Common/DatePicker/DatePicker";
+import { DateRangePicker, DateRangePickerTrigger, Input } from "@humansignal/ui";
 
-export const DateTimeInput = observer(({ value, range, time, onChange, disabled }) => {
-  const onValueChange = React.useCallback(
-    (selectedDate) => {
-      if (disabled) return;
-      let value;
+/** An ISO string as the picker's numbers, in local time; without `time`, the day alone. */
+const toNumbers = (iso, time) => {
+  const date = iso ? new Date(iso) : null;
+  if (!date || !isValid(date)) return null;
+  const day = { day: date.getDate(), month: date.getMonth(), year: date.getFullYear() };
+  return time ? { ...day, hour: date.getHours(), minute: date.getMinutes() } : day;
+};
 
-      if (Array.isArray(selectedDate)) {
-        const [min, max] = selectedDate
-          .map((d) => (d ? new Date(d) : null))
-          .map((d) => (isValid(d) ? d.toISOString() : null));
+/** The picker's numbers as the ISO string the filter stores: local midnight without a time, as before. */
+const toIso = (numbers, time) => {
+  if (!numbers) return null;
+  const { day, month, year, hour, minute } = numbers;
+  const date = time ? new Date(year, month, day, hour ?? 0, minute ?? 0) : new Date(year, month, day);
+  return isValid(date) ? date.toISOString() : null;
+};
 
-        value = { min, max };
-      } else {
-        value = selectedDate?.toISOString();
-      }
+const RangeInput = ({ value, time, onChange, disabled, size }) => {
+  const selected = React.useMemo(() => {
+    const start = toNumbers(value?.min, time);
+    const end = toNumbers(value?.max, time);
+    return start && end ? { start, end } : null;
+  }, [value?.min, value?.max, time]);
 
-      onChange(value);
-    },
-    [onChange, disabled],
-  );
-
-  const dateValue = React.useMemo(() => {
-    if (range) {
-      const { min, max } = value ?? {};
-
-      return [min, max]
-        .map((d) => (d === null ? undefined : d))
-        .map((d) => new Date(d))
-        .map((d) => (isValid(d) ? d : undefined));
-    }
-    const date = new Date(value === null ? undefined : value);
-
-    return isValid(date) ? date : undefined;
-  }, [range, value]);
+  const today = toNumbers(new Date().toISOString(), time);
 
   return (
-    <DatePicker
-      value={dateValue}
-      selectRange={range}
-      showTime={time === true}
-      onChange={onValueChange}
-      size="small"
+    <DateRangePickerTrigger
+      selected={selected}
+      size={size}
       disabled={disabled}
+      alignment="bottom-left"
+      className="w-full"
+      dataTestId="filter-date-range"
+      triggerProps={{ "aria-label": "Date range" }}
+    >
+      <DateRangePicker
+        // The picker keeps its own selection: start it again from the filter whenever the filter changes.
+        key={selected ? `${value?.min}-${value?.max}` : "empty"}
+        initialDates={selected ?? { start: today, end: today }}
+        setAppliedDates={(range) => {
+          if (disabled || !range?.start || !range?.end) return;
+          onChange({ min: toIso(range.start, time), max: toIso(range.end, time) });
+        }}
+      />
+    </DateRangePickerTrigger>
+  );
+};
+
+/** One date, or a date and a time: the design system's Input with the browser's date picker. */
+const SingleInput = ({ value, time, onChange, disabled, size }) => {
+  const date = value ? new Date(value) : null;
+  const shown = date && isValid(date) ? format(date, time ? "yyyy-MM-dd'T'HH:mm" : "yyyy-MM-dd") : "";
+
+  return (
+    <Input
+      type={time ? "datetime-local" : "date"}
+      size={size}
+      className="min-w-[100px]"
+      aria-label="Date"
+      value={shown}
+      disabled={disabled}
+      onChange={(event) => {
+        if (disabled || !event.target.value) return;
+        if (time) {
+          // A date and time with no offset is read as local time.
+          const next = new Date(event.target.value);
+          if (isValid(next)) onChange(next.toISOString());
+          return;
+        }
+        const [year, month, day] = event.target.value.split("-").map(Number);
+        onChange(toIso({ year, month: month - 1, day }, false));
+      }}
     />
   );
+};
+
+export const DateTimeInput = observer(({ value, range, time, onChange, disabled }) => {
+  const props = { value, time: time === true, onChange, disabled, size: "smaller" };
+  return range ? <RangeInput {...props} /> : <SingleInput {...props} />;
 });
 
 export const DateFields = (extraProps) => {

@@ -18,7 +18,7 @@ duration: 10-15 mins
 ---
 ## 0. Label Studio Requirements
 
-After section 5, this tutorial showcases one or more features available only in Label Studio paid products. We recommend [creating a Starter Cloud trial](https://app.humansignal.com/user/cloud-trial?offer=d9a5&) to follow the tutorial.
+After section 5, this tutorial showcases one or more features available only in Label Studio paid products. To follow the tutorial, [request a Starter Cloud trial](https://humansignal.com/pricing/) on the HumanSignal pricing page.
 
 
 ## 1. Installation & Setup

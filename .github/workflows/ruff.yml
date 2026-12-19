@@ -1,4 +1,4 @@
-name: "Ruff"
+name: "Python lint"
 
 on:
   workflow_call:
@@ -7,21 +7,49 @@ on:
         required: true
         type: string
 
+permissions:
+  contents: read
+
 jobs:
   ruff:
     name: Ruff
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           ref: ${{ inputs.head_sha }}
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
           python-version: '3.14'
 
-      - uses: pre-commit/action@v3.0.1
+      - name: Ruff check
+        uses: pre-commit/action@v3.0.1
         with:
           extra_args: ruff-check --all-files --hook-stage pre-push
+
+      - name: Ruff format check
+        uses: pre-commit/action@v3.0.1
+        with:
+          extra_args: ruff-format --all-files --hook-stage pre-push
+
+  uv-lock:
+    name: uv lock
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.head_sha }}
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+
+      # Fails if uv.lock is out of date with pyproject.toml (uv sync --frozen does not catch this)
+      - name: Check uv.lock is up to date
+        run: uv lock --check

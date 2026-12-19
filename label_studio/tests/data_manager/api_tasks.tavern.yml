@@ -1991,5 +1991,5 @@ stages:
     method: GET
     url: '{django_live_url}/api/tasks?view={view_pk}'
   response:
-    # 500 actually expected here
-    status_code: 500
+    # FIT-3897: an unresolvable filter field is a client error, not a 500
+    status_code: 400

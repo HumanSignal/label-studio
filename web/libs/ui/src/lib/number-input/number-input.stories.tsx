@@ -44,6 +44,18 @@ export const Sizes: Story = {
   ),
 };
 
+/** The three widths of a number in a form field: narrow for a few characters, the standard one, and wide. */
+export const Widths: Story = {
+  render: () => (
+    <div className="flex flex-col gap-base">
+      <NumberInput label="Narrow" narrow defaultValue={0.5} min={0} max={1} step={0.1} stepper="compact" />
+      <NumberInput label="Narrow, small" narrow size="small" defaultValue={0.333} min={0} max={1} stepper="compact" />
+      <NumberInput label="Standard" defaultValue={10} min={0} />
+      <NumberInput label="Wide" wide placeholder="No limit" min={0} />
+    </div>
+  ),
+};
+
 export const States: Story = {
   render: () => (
     <div className="flex flex-col gap-base" style={{ width: 260 }}>
@@ -60,6 +72,28 @@ export const Controlled: Story = {
     return (
       <div className="flex flex-col gap-tight" style={{ width: 220 }}>
         <NumberInput aria-label="Skips" value={value} onValueChange={setValue} min={0} max={50} />
+        <span>Value: {value === null ? "empty" : value}</span>
+      </div>
+    );
+  },
+};
+
+/** The browser reads a comma or a dot as the decimal separator and shows the value in the user's regional format. Try `0,5`. */
+export const DecimalSeparators: Story = {
+  render: function DecimalNumber() {
+    const [value, setValue] = useState<number | null>(95);
+    return (
+      <div className="flex flex-col gap-tight" style={{ width: 220 }}>
+        <NumberInput
+          label="Minimum score"
+          value={value}
+          onValueChange={setValue}
+          min={0.1}
+          max={100}
+          step={0.1}
+          unit="%"
+          stepper="none"
+        />
         <span>Value: {value === null ? "empty" : value}</span>
       </div>
     );

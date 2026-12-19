@@ -1,4 +1,4 @@
-import { createRef, memo, useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import {
   type DateOrDateTimeByNumbers,
   type DateOrDateTimeRange,
@@ -24,7 +24,6 @@ export const CalendarPicker = memo(({ month, year, selectedDates, dayClickCallba
   const today = new Date();
   const dateToday = new Date().getDate();
   const currentMonth = month === today.getMonth() && year === today.getFullYear();
-  const calendarRef = createRef<HTMLDivElement>();
 
   useEffect(() => {
     setCalendarDates(getAllDaysInMonth(month, year));
@@ -35,13 +34,6 @@ export const CalendarPicker = memo(({ month, year, selectedDates, dayClickCallba
     else setSelectedDatesMap(undefined);
   }, [calendarDates, selectedDates, month, year]);
 
-  useEffect(() => {
-    calendarRef.current?.addEventListener("click", handleDayClick);
-    return () => {
-      calendarRef.current?.removeEventListener("click", handleDayClick);
-    };
-  }, [calendarRef]);
-
   const handleDayClick = (e: { target: any }) => {
     if (e.target.id === "month_wrapper" || e.target.querySelectorAll("div").length > 1) return;
 
@@ -50,7 +42,7 @@ export const CalendarPicker = memo(({ month, year, selectedDates, dayClickCallba
     day && dayClickCallback && dayClickCallback({ day, month, year });
   };
 
-  const DayLabels = () => (
+  const dayLabelsRow = (
     <div className={styles.daysWeek}>
       {dayLabels.map((day, index) => (
         <div key={`label-${month}-${day}-${index}`} className={styles.labels}>
@@ -60,7 +52,7 @@ export const CalendarPicker = memo(({ month, year, selectedDates, dayClickCallba
     </div>
   );
 
-  const Week = ({ week, weekIndex }: { week: Day[]; weekIndex: number }) => (
+  const renderWeek = (week: Day[], weekIndex: number) => (
     <>
       {week.map((day, dayIndex) => {
         const { selectionStart, selectionEnd, selected } = selectedDatesMap?.[weekIndex]?.[dayIndex] ?? {};
@@ -98,21 +90,19 @@ export const CalendarPicker = memo(({ month, year, selectedDates, dayClickCallba
     </>
   );
 
-  const Calendar = () => (
-    <div id="month_wrapper" ref={calendarRef} className={styles.monthWrapper}>
-      {calendarDates &&
-        calendarDates.map((week, index) => (
-          <div key={`${week}-${month}`} className={styles.week}>
-            <Week week={week} weekIndex={index} />
-          </div>
-        ))}
-    </div>
-  );
-
   return (
     <div className={styles.monthCalendar}>
-      <DayLabels />
-      <Calendar />
+      {dayLabelsRow}
+      {/* Rendered inline, not as inner components: a re-render between mousedown and mouseup
+          (a date input blurring) would otherwise replace the day and the browser drops the click. */}
+      <div id="month_wrapper" className={styles.monthWrapper} onClick={handleDayClick}>
+        {calendarDates &&
+          calendarDates.map((week, index) => (
+            <div key={`${week}-${month}`} className={styles.week}>
+              {renderWeek(week, index)}
+            </div>
+          ))}
+      </div>
     </div>
   );
 });

@@ -9,11 +9,9 @@ import random
 import traceback
 import uuid
 from typing import Any, Mapping, Optional, Union, cast
-from urllib.parse import urljoin
 
 import ujson as json
 from core.current_request import CurrentContext, get_current_request
-from core.feature_flags import flag_set
 from core.label_config import SINGLE_VALUED_TAGS
 from core.utils.common import (
     find_first_one_to_one_related_field_by_prefix,
@@ -22,6 +20,7 @@ from core.utils.common import (
     temporary_disconnect_list_signal,
 )
 from core.utils.db import batch_delete, fast_first
+from core.utils.org_urls import build_org_url
 from core.utils.params import get_env
 from data_import.models import FileUpload
 from data_manager.managers import PreparedTaskManager, TaskManager
@@ -378,14 +377,22 @@ class Task(TaskMixin, FsmHistoryStateModel):
             hasattr(self.project, 'lse_project')
             and self.project.lse_project
             and self.project.lse_project.agreement_threshold is not None
+            # Once the project used up its extra annotations, it behaves as if it had no agreement threshold
+            and not self.project.lse_project.extra_annotations_cap_reached()
         ):
             try:
                 from stats.models import get_task_agreement
             except (ModuleNotFoundError, ImportError):
                 return
 
-            agreement = get_task_agreement(self)
-            if agreement is not None and agreement < self.project.lse_project.agreement_threshold:
+            dimension_rule_for = load_func(settings.LOW_AGREEMENT_BY_DIMENSION)
+            dimension_rule = dimension_rule_for(self.project) if dimension_rule_for else None
+            if dimension_rule:
+                is_low = dimension_rule.is_low(self)
+            else:
+                agreement = get_task_agreement(self)
+                is_low = agreement is not None and agreement < self.project.lse_project.agreement_threshold
+            if is_low:
                 return (
                     min(self.overlap + self.project.lse_project.max_additional_annotators_assignable, num + 1)
                     if num_locks == 0
@@ -417,10 +424,7 @@ class Task(TaskMixin, FsmHistoryStateModel):
         num_locks = self.num_locks
         if num_locks < self.overlap:
             lock_ttl = settings.TASK_LOCK_TTL
-            if (
-                flag_set('fflag_feat_all_leap_1534_custom_task_lock_timeout_short', user=user)
-                and self.project.custom_task_lock_ttl
-            ):
+            if self.project.custom_task_lock_ttl:
                 lock_ttl = self.project.custom_task_lock_ttl
             expire_at = now() + datetime.timedelta(seconds=lock_ttl)
             try:
@@ -432,7 +436,7 @@ class Task(TaskMixin, FsmHistoryStateModel):
                 task_lock.save()
             logger.log(
                 get_next_task_logging_level(user),
-                f'User={user} acquires a lock for the task={self} ttl: {lock_ttl}',
+                f'User={user.id} acquires a lock for the task={self} ttl: {lock_ttl}',
             )
         else:
             logger.error(
@@ -499,7 +503,9 @@ class Task(TaskMixin, FsmHistoryStateModel):
                         + '&sig='
                         + sign_file_proxy_url(project.pk, value)
                     )
-                    value = urljoin(settings.HOSTNAME, path)
+                    # FIT-2966: org primary domain when host enforcement is enabled for this
+                    # project's org; otherwise byte-for-byte today's HOSTNAME-based value.
+                    value = build_org_url(path, project.organization)
                 protected_data[key] = value
             return protected_data
 
@@ -511,7 +517,7 @@ class Task(TaskMixin, FsmHistoryStateModel):
             if settings.CLOUD_FILE_STORAGE_ENABLED and self.is_upload_file(prepared_filename):
                 file_upload = fast_first(FileUpload.objects.filter(project=project, file=prepared_filename))
                 if file_upload is not None:
-                    task_data[field] = file_upload.url
+                    task_data[field] = file_upload.get_url(project.organization_id)
                 else:
                     task_data[field] = task_data[field] + '?not_uploaded_project_file'
                 continue
@@ -703,6 +709,20 @@ class Annotation(AnnotationMixin, FsmHistoryStateModel):
         default=None,
         help_text='The main value of annotator work - labeling result in JSON format',
     )
+    asked_dimensions = JSONField(
+        _('asked dimensions'),
+        null=True,
+        default=None,
+        help_text='Names of the dimensions the annotator was asked, for a partial annotation. '
+        'Null for a full annotation',
+    )
+    locked_answers = JSONField(
+        _('locked answers'),
+        null=True,
+        default=None,
+        help_text='For a partial annotation, the answers it was given pre-selected and locked, as result items. '
+        'Never part of the result. Null when none',
+    )
 
     task = models.ForeignKey(
         'tasks.Task',
@@ -843,12 +863,40 @@ class Annotation(AnnotationMixin, FsmHistoryStateModel):
     def increase_project_summary_counters(self):
         if hasattr(self.project, 'summary'):
             logger.debug(f'Increase project.summary counters from {self}')
+            from projects.functions.summary_delta import (
+                SummaryDelta,
+                add_annotation_results,
+                schedule_summary_increment,
+                use_summary_increment,
+            )
+
+            organization_id = self.project.organization_id
+            if use_summary_increment(organization_id):
+                # applied after commit: the summary row is not held for the rest of the annotation request
+                delta = add_annotation_results(SummaryDelta(), [self.result])
+                schedule_summary_increment(self.project_id, organization_id, delta)
+                return
             summary = self.project.summary
             summary.update_created_annotations_and_labels([self])
 
     def decrease_project_summary_counters(self):
         if hasattr(self.project, 'summary'):
             logger.debug(f'Decrease project.summary counters from {self}')
+            from projects.functions.summary_delta import (
+                SummaryDelta,
+                add_annotation_results,
+                schedule_summary_delta,
+                use_summary_increment,
+            )
+
+            organization_id = self.project.organization_id
+            if use_summary_increment(organization_id):
+                # increments run after commit, so decrements must too: on_commit keeps them in order, and a
+                # decrement waits behind a parked increment. Exact counts, no reset: a reset applied before a
+                # parked increment would bring the deleted labels back.
+                delta = add_annotation_results(SummaryDelta(), [self.result])
+                schedule_summary_delta(self.project_id, organization_id, delta)
+                return
             summary = self.project.summary
             summary.remove_created_annotations_and_labels([self])
 
@@ -1071,6 +1119,35 @@ class AnnotationDraft(FsmHistoryStateModel):
     def delete(self, *args, **kwargs):
         with transaction.atomic():
             project = self.task.project
+            if hasattr(project, 'summary'):
+                from projects.functions.summary_delta import (
+                    SummaryDelta,
+                    add_draft_results,
+                    schedule_summary_delta,
+                    use_summary_increment,
+                )
+
+                if use_summary_increment(project.organization_id):
+                    # applied after commit: the summary row is not locked for the rest of the annotation request
+                    delta = add_draft_results(SummaryDelta(), [self.result])
+                    project_id, organization_id = project.id, project.organization_id
+
+                    def remove_draft_labels():
+                        # decided after commit, so drafts deleted by concurrent requests are seen as gone
+                        if not AnnotationDraft.objects.filter(task__project_id=project_id).exists():
+                            # no drafts left: clear the column as remove_created_drafts_and_labels does, every
+                            # draft save adds its labels again, so exact decrements would leave a surplus
+                            delta.reset.add('created_labels_drafts')
+                        schedule_summary_delta(project_id, organization_id, delta)
+
+                    # the draft row is still locked as in the legacy path, so rows referencing the draft (comments)
+                    # cannot be added while Django collects and deletes them
+                    AnnotationDraft.objects.select_for_update().filter(pk=self.pk).first()
+                    _, deleted = super().delete(*args, **kwargs)
+                    if deleted.get(self._meta.label):
+                        transaction.on_commit(remove_draft_labels, robust=True)
+                    # else: a concurrent delete of the same draft has already removed its labels
+                    return
             # Lock projectsummary first to match save() and annotation-reviews lock ordering.
             # This prevents deadlocks with concurrent operations that access
             # projectsummary before annotationdraft.

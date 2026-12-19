@@ -5,7 +5,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
-from data_manager.actions.data_columns import _json_value, _record_data_column_in_summary
+from data_manager.actions.data_columns import _record_data_column_in_summary
 from django.db import connection
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
@@ -281,7 +281,9 @@ def test_failure_in_a_later_batch_writes_nothing(business_client, project, colum
     first = Task.objects.create(project=project, data={'text': 'a'})
     second = Task.objects.create(project=project, data={'text': 'b'})
 
-    with patch('data_manager.actions.data_columns._json_value', side_effect=[_json_value('x'), RuntimeError('boom')]):
+    # `now()` stamps updated_at once per batch on both PostgreSQL and SQLite, so failing its second call fails the
+    # second batch on either backend (`_json_value` is only built on PostgreSQL).
+    with patch('data_manager.actions.data_columns.now', side_effect=[timezone.now(), RuntimeError('boom')]):
         response = _post(
             business_client, project, {'column_name': 'feedback', 'values': {str(first.id): 'x', str(second.id): 'y'}}
         )

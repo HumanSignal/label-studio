@@ -22,7 +22,7 @@ import {
   SortDescendingIcon,
   XIcon,
 } from "@humansignal/icons";
-import { Badge, Button, Dropdown, Label, Message, Popover, Tooltip, type DropdownRef } from "@humansignal/ui";
+import { Badge, Button, Dropdown, Field, Message, Popover, Tooltip, type DropdownRef } from "@humansignal/ui";
 import { SegmentedControl } from "@humansignal/ui";
 import { cnb as cn } from "../utils/bem";
 import {
@@ -206,7 +206,7 @@ interface TypeFilterControlProps {
 
 function TypeFilterControl({ value, onChange }: TypeFilterControlProps) {
   return (
-    <Label text="Result type" flat simple className={cn("annotations-list-filter").elem("typeFilter").toClassName()}>
+    <Field label="Result type" group className={cn("annotations-list-filter").elem("typeFilter").toClassName()}>
       <SegmentedControl
         size="small"
         fullWidth
@@ -221,7 +221,7 @@ function TypeFilterControl({ value, onChange }: TypeFilterControlProps) {
           "data-testid": `annotations-list-filter-type-${option.value}`,
         }))}
       />
-    </Label>
+    </Field>
   );
 }
 

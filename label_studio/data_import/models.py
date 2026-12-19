@@ -14,6 +14,7 @@ except:  # noqa: E722
     import json
 
 from core.utils.exceptions import extract_message
+from core.utils.org_urls import build_org_url
 from django.conf import settings
 from django.db import models
 from django.utils.functional import cached_property
@@ -49,10 +50,29 @@ class FileUpload(models.Model):
 
     @property
     def url(self):
+        return self.get_url()
+
+    def get_url(self, organization_id=None):
+        """Absolute-ish URL for this file.
+
+        FIT-2966: the cloud-storage proxy URL is pinned to this file's project org, since
+        Django's ``Storage.url()`` cannot carry a model and ``StorageProxyMixin`` would otherwise
+        resolve the org from ``CurrentContext`` (wrong or missing in RQ jobs). Callers that already
+        hold the project pass ``organization_id`` so no extra lookup is needed.
+        """
+        from core.storage import StorageProxyMixin
+
+        if settings.CLOUD_FILE_STORAGE_ENABLED and isinstance(self.file.storage, StorageProxyMixin):
+            if organization_id is None:
+                organization_id = self.project.organization_id
+            url = build_org_url(f'/storage-data/uploaded/?filepath={self.file.name}', organization_id)
+            if settings.FORCE_SCRIPT_NAME and not settings.HOSTNAME and url.startswith('/'):
+                return settings.FORCE_SCRIPT_NAME + '/' + url.lstrip('/')
+            return url
+        # Storages without the proxy mixin (local, MinIO) keep serving their own URL.
         if settings.FORCE_SCRIPT_NAME and not (settings.HOSTNAME and settings.CLOUD_FILE_STORAGE_ENABLED):
             return settings.FORCE_SCRIPT_NAME + '/' + self.file.url.lstrip('/')
-        else:
-            return self.file.url
+        return self.file.url
 
     @property
     def format(self):

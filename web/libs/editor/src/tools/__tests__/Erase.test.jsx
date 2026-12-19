@@ -83,7 +83,7 @@ describe("Erase tool", () => {
     expect(typeof tool.viewClass).toBe("function");
   });
 
-  it("iconComponent is IconEraserTool", () => {
+  it("iconComponent is defined", () => {
     const tool = createTool();
     expect(tool.iconComponent).toBeDefined();
   });

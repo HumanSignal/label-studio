@@ -1008,14 +1008,14 @@ const TaxonomyEcho466 = ({
         sideOffset={4}
         onInteractOutside={handleTaxonomyPopoverDismissInterruption}
         onPointerDownOutside={handleTaxonomyPopoverDismissInterruption}
-        className="htx-taxonomy-dropdown w-[var(--radix-popover-trigger-width,100%)] max-w-[min(100vw-2rem,40rem)] min-w-0 min-h-0 rounded-smaller border border-neutral-border bg-neutral-background p-0 flex flex-col overflow-hidden shadow-md"
+        className="htx-taxonomy-dropdown w-[var(--radix-popover-trigger-width,100%)] max-w-[min(100vw-2rem,40rem)] min-w-0 min-h-0 rounded-small border border-neutral-border bg-neutral-background p-0 flex flex-col overflow-hidden shadow-md"
         trigger={
           <div
             role="button"
             tabIndex={isEditable ? 0 : -1}
             aria-disabled={!isEditable || undefined}
             data-testid="taxonomy-trigger"
-            className={`htx-taxonomy-trigger flex flex-nowrap items-center gap-tighter w-full pl-base pr-tight py-tight text-left rounded-smaller border border-neutral-border bg-neutral-background text-body-small text-neutral-content transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-neutral-border-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-focus [&_.htx-taxonomy-selection-item]:max-w-[min(100%,18rem)] ${open ? "border-neutral-border-bold bg-neutral-surface-active shadow-[inset_0_1px_2px_1px_rgb(0_0_0/0.06)]" : ""} ${!isEditable ? "cursor-not-allowed pointer-events-none bg-neutral-surface opacity-50 shadow-[inset_0_1px_2px_1px_rgb(0_0_0/0.06)]" : "cursor-pointer"}`}
+            className={`htx-taxonomy-trigger flex flex-nowrap items-center gap-tighter w-full pl-base pr-tight py-tight text-left rounded-small border border-neutral-border bg-neutral-background text-body-small text-neutral-content transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-neutral-border-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-focus [&_.htx-taxonomy-selection-item]:max-w-[min(100%,18rem)] ${open ? "border-neutral-border-bold bg-neutral-surface-active shadow-[inset_0_1px_2px_1px_rgb(0_0_0/0.06)]" : ""} ${!isEditable ? "cursor-not-allowed pointer-events-none bg-neutral-surface opacity-50 shadow-[inset_0_1px_2px_1px_rgb(0_0_0/0.06)]" : "cursor-pointer"}`}
             style={style}
             aria-expanded={open}
             aria-haspopup="listbox"

@@ -1,5 +1,5 @@
 import { Badge, Select, cnm } from "@humansignal/ui";
-import { IconSpark } from "@humansignal/icons";
+import { SparkleIcon } from "@humansignal/icons";
 import { useCallback, useMemo } from "react";
 
 // ── Adapters ─────────────────────────────────────────────────────────────────
@@ -293,7 +293,7 @@ export const ColumnPickerOptionContent = ({ option, truncate = false }) => {
 
       <div className="flex items-center gap-tight flex-shrink-0 pointer-events-none">
         {enterpriseBadge && (
-          <Badge variant="gradient" look="ghost" icon={<IconSpark />}>
+          <Badge variant="gradient" look="ghost" icon={<SparkleIcon weight="bold" />}>
             Enterprise
           </Badge>
         )}
@@ -349,6 +349,7 @@ export function ColumnPicker({
   triggerProps,
   triggerClassName,
   dataTestid,
+  open,
   footer,
   onOpen,
   onClose,
@@ -398,6 +399,7 @@ export function ColumnPicker({
       dataTestid={dataTestid}
       triggerClassName={triggerClassName}
       showGroupActions={multiple}
+      open={open}
       footer={footer}
       onOpen={onOpen}
       onClose={onClose}

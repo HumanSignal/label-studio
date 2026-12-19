@@ -218,10 +218,11 @@ export class LSFWrapper {
       });
     }
 
-    const queueTotal = dm.store.project.reviewer_queue_total || dm.store.project.queue_total;
-    const queueDone = dm.store.project.queue_done;
-    const queueLeft = dm.store.project.queue_left;
-    const queuePosition = queueDone ? queueDone + 1 : queueLeft ? queueTotal - queueLeft + 1 : 1;
+    // The label stream counts the labeling queue for every role (FIT-3847): reviewer_queue_total
+    // and queue_left (reviewer_queue_left in LSE) describe the review queue, so neither is used here.
+    const queueTotal = dm.store.project.queue_total ?? 0;
+    const queueDone = dm.store.project.queue_done ?? 0;
+    const queuePosition = queueTotal > 0 ? Math.min(queueDone + 1, queueTotal) : queueDone + 1;
     const commentClassificationConfig = dm.store.project.comment_classification_config;
 
     const lsfProperties = {
@@ -355,8 +356,14 @@ export class LSFWrapper {
         return nextTask;
       });
 
+      if (!newTask) return;
+
+      // next_task served this task: make it the newest history entry, so "next" cannot jump
+      // from it to older entries left over from previous sessions (FIT-3847).
+      if (!isDefined(taskID)) this.lsf.moveTaskToHistoryEnd?.(newTask.id);
+
       // Add new data from received task
-      if (newTask) await this.selectTask(newTask, annotationID, fromHistory);
+      await this.selectTask(newTask, annotationID, fromHistory);
     };
 
     if (this.lsf?.commentStore?.hasUnsaved) {
@@ -397,6 +404,10 @@ export class LSFWrapper {
   async setLSFTask(task, annotationID, fromHistory, selectPrediction = false) {
     if (!this.lsf) return;
 
+    // Present the task we were given. Only selectTask() refreshes this.task, and the direct task URL
+    // path (AppStore.setTask) calls this method without it, so the copy can be missing or stale (FIT-3936).
+    if (task) this.task = task;
+
     if (isFF(FF_FIT_1304_STRICT_OVERLAP)) {
       this.dismissOverlapToast();
     }
@@ -425,21 +436,6 @@ export class LSFWrapper {
       // Pure data preparation (no MobX mutations)
       const lsfTask = taskToLSFormat(task);
       const isRejectedQueue = isDefined(task.default_selected_annotation);
-      const taskList = this.datamanager.store.taskStore.list;
-      const taskHistory = taskList
-        .map((task) => this.taskHistory.find((item) => item.taskId === task.id))
-        .filter(Boolean);
-
-      const extracted = taskHistory.find((item) => item.taskId === task.id);
-
-      if (!fromHistory && extracted) {
-        taskHistory.splice(taskHistory.indexOf(extracted), 1);
-        taskHistory.push(extracted);
-      }
-
-      if (!extracted) {
-        taskHistory.push({ taskId: task.id, annotationId: null });
-      }
 
       if (isRejectedQueue && !annotationID) {
         annotationID = task.default_selected_annotation;
@@ -520,7 +516,7 @@ export class LSFWrapper {
               this.datamanager.invoke("toast:dismiss", { id: OVERLAP_TOAST_ID });
               this.handleOverlapNextTask();
             }}
-            className="ml-4"
+            className="ml-base"
             size="small"
             look="outlined"
           >
@@ -748,6 +744,27 @@ export class LSFWrapper {
     this.lsf.userLabels.init(controls);
   }
 
+  /**
+   * Read the "M of N" counter of a Data Manager stream once, without holding up its first task. The total does
+   * not change as the user submits, and the editor moves the position itself, so tasks submitted or skipped while
+   * the request was out are added on top (FIT-3976). On failure the project counter stays.
+   * @private
+   */
+  loadLabelStreamCounts(streamScope) {
+    const startPosition = this.lsf.queuePosition;
+
+    return this.datamanager.store
+      .apiCall("labelStreamCounts", { projectId: this.datamanager.store.project.id, ...streamScope }, undefined, {
+        errorHandler: () => true,
+      })
+      .then((counts) => {
+        if (!this.lsf || !counts || counts.error || !isDefined(counts.queue_total)) return;
+        const movedMeanwhile = Math.max(0, (this.lsf.queuePosition ?? startPosition) - startPosition);
+        this.lsf.setQueueCounts?.(counts.queue_total, counts.queue_done + movedMeanwhile);
+      })
+      .catch(() => {});
+  }
+
   onLabelStudioLoad = async (ls) => {
     this.datamanager.invoke("labelStudioLoad", ls);
     this.lsf = ls;
@@ -759,8 +776,14 @@ export class LSFWrapper {
 
     if (!this.lsf.task) this.setLoading(true);
 
+    // A Data Manager stream ("Label Tasks As Displayed", selected tasks) covers only its filtered or selected
+    // tasks: its history keeps only those, and its counter counts only those (FIT-3976)
+    const streamScope = this.labelStream ? this.datamanager.store.labelStreamHistoryParams : {};
+    if (streamScope.query) this.loadLabelStreamCounts(streamScope);
+
     const _taskHistory = await this.datamanager.store.taskStore.loadTaskHistory({
       projectId: this.datamanager.store.project.id,
+      ...streamScope,
     });
 
     this.lsf.setTaskHistory(_taskHistory);
@@ -815,10 +838,14 @@ export class LSFWrapper {
     }
   };
 
-  /** @private */
-  showOperationToast(status, successMessage, errorAction, result) {
+  /**
+   * @private
+   * `isWork` marks the success toast of work the user submits (annotation saved or updated, task skipped), so the host
+   * can add to it, e.g. a note that the work was made while the user acts as another role.
+   */
+  showOperationToast(status, successMessage, errorAction, result, isWork = false) {
     if (status === 200 || status === 201) {
-      this.datamanager.invoke("toast", { message: successMessage, type: "info" });
+      this.datamanager.invoke("toast", { message: successMessage, type: "info", isWork });
     } else if (status !== undefined) {
       // Skip toast for errors that are handled by global modal handlers via display_context
       // These errors bubble up to ApiProvider which shows appropriate modals
@@ -900,7 +927,7 @@ export class LSFWrapper {
     );
     const status = result?.$meta?.status;
 
-    this.showOperationToast(status, "Annotation saved successfully", "Annotation is not saved", result);
+    this.showOperationToast(status, "Annotation saved successfully", "Annotation is not saved", result, true);
 
     // FIT-720: Invalidate caches after successful submit
     if (status < 400) {
@@ -938,7 +965,7 @@ export class LSFWrapper {
     });
     const status = result?.$meta?.status;
 
-    this.showOperationToast(status, "Annotation updated successfully", "Annotation is not updated", result);
+    this.showOperationToast(status, "Annotation updated successfully", "Annotation is not updated", result, true);
 
     this.datamanager.invoke("updateAnnotation", ls, annotation, result);
 
@@ -1180,7 +1207,7 @@ export class LSFWrapper {
     );
     const status = result?.$meta?.status;
 
-    this.showOperationToast(status, "Task skipped successfully", "Task is not skipped", result);
+    this.showOperationToast(status, "Task skipped successfully", "Task is not skipped", result, true);
   };
 
   onUnskipTask = async () => {

@@ -132,7 +132,35 @@ function tokenNameToPath(tokenName: string): string[] {
   return path;
 }
 
+/**
+ * Walks the token tree matching the longest hyphenated segment at each level: `neutral-content-subtle` is the leaf
+ * `content-subtle` under `$neutral`, while `accent-blueberry-base` is `base` under `$accent.$blueberry`.
+ */
+function findTokenByName(node: TokenCollection, parts: string[]): TokenValue | null {
+  for (let i = parts.length; i >= 1; i--) {
+    const key = parts.slice(0, i).join("-");
+    if (i === parts.length) {
+      const leaf = node[key];
+      if (leaf && typeof leaf === "object" && ("$value" in leaf || "$variable_metadata" in leaf)) {
+        return leaf as TokenValue;
+      }
+      continue;
+    }
+    const group = node[`$${key}`];
+    if (group && typeof group === "object") {
+      const found = findTokenByName(group as TokenCollection, parts.slice(i));
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
 function findColorToken(tokenName: string, theme: Theme, tokens: TokenCollection): string | null {
+  const colors = getNestedValue(tokens, ["@color", "$color"]);
+  const match =
+    colors && typeof colors === "object" ? findTokenByName(colors as TokenCollection, tokenName.split("-")) : null;
+  if (match) return resolveTokenValue(match, theme, tokens);
+
   const path = tokenNameToPath(tokenName);
   const tokenObj = getNestedValue(tokens, path);
 

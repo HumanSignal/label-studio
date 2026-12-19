@@ -7,6 +7,9 @@ on:
         required: true
         type: string
 
+permissions:
+  contents: read
+
 env:
   PROJECT_PATH: 'label_studio'
   PYTHON_VERSION: '3.14'
@@ -16,14 +19,13 @@ jobs:
   bandit:
     name: "Bandit"
     timeout-minutes: 10
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
-      - uses: hmarr/debug-action@v3.0.0
-
       - name: Checkout
         uses: actions/checkout@v7
         with:
           ref: ${{ inputs.head_sha }}
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v7

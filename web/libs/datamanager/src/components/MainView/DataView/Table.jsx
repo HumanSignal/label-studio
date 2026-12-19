@@ -215,7 +215,7 @@ function DataViewInner({
       if (isLoading && total === 0 && !isLabeling) {
         return (
           <div className={cn("fill-container").toClassName()}>
-            <Spinner size="large" />
+            <Spinner size="large" fill />
           </div>
         );
       }

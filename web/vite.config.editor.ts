@@ -110,7 +110,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       target: "esnext",
       outDir,
       emptyOutDir: true,
-      sourcemap: mode === "production",
+      sourcemap: mode === "production" ? (instrumentCoverage ? "hidden" : true) : false,
       cssMinify: "esbuild",
       rollupOptions: {
         input: path.resolve(__dirname, "libs/editor/index.html"),

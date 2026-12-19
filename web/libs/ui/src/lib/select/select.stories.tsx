@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react";
-import { Select } from "./select";
+import { SELECT_LIST_ROW_CLASS, Select } from "./select";
 import { Badge } from "../badge/badge";
 import { SummaryLabel } from "../summary-label";
 import { Button } from "../button/button";
@@ -84,6 +84,14 @@ export const Disabled: Story = {
   },
 };
 
+const readOnlySkills = [
+  { value: "py", label: "Python", status: "Verified", variant: "positive" },
+  { value: "sql", label: "SQL", status: "Verified", variant: "positive" },
+  { value: "stats", label: "Statistics", status: "Self-reported", variant: "neutral" },
+  { value: "nlp", label: "Natural language processing", status: "Failed", variant: "negative" },
+  { value: "cv", label: "Computer vision", status: "Self-reported", variant: "neutral" },
+] as const;
+
 /**
  * Read-only: trigger stays clickable so the dropdown can open for inspection,
  * but options and bulk actions cannot change the value. Search remains available.
@@ -106,6 +114,113 @@ export const ReadOnly: Story = {
     showGroupActions: true,
     readOnly: true,
     label: "read-only select (openable, non-editable)",
+  },
+};
+
+/**
+ * `readOnly="display"`: the trigger summarises a set of values and opens the full list to read, as a table cell
+ * does. Rows show at full contrast with no checkbox, and a click or Enter does nothing. Compose it with
+ * `renderSelected` (here a `SummaryLabel`), `optionRenderer` and `listMeta`. Contrast with `ReadOnly`, which
+ * shows a choice that cannot be changed.
+ */
+export const ReadOnlyDisplay: Story = {
+  render: () => (
+    <div style={{ width: 220 }}>
+      <Select
+        readOnly="display"
+        options={[...readOnlySkills] as any[]}
+        value={readOnlySkills.map((skill) => skill.value) as any}
+        multiple
+        renderSelected={() => (
+          <SummaryLabel items={readOnlySkills.map((skill) => ({ id: skill.value, label: skill.label }))} max={1} />
+        )}
+        optionRenderer={({ option }: any) => (
+          <span className="flex items-center justify-between gap-wide">
+            <span className="min-w-0 truncate">{option.label}</span>
+            <Badge size="small" variant={option.variant}>
+              {option.status}
+            </Badge>
+          </span>
+        )}
+        listMeta={`${readOnlySkills.length} skills`}
+        contentClassName="min-w-[350px]"
+        triggerProps={{ "aria-label": "Skills" }}
+      />
+    </div>
+  ),
+};
+
+/**
+ * `trigger`: another element opens the list in place of the Select button, here a count. With
+ * `readOnly="display"` it is how a +N opens everything behind it (see `AvatarStack` with `overflow="list"`).
+ */
+export const CustomTrigger: Story = {
+  render: () => (
+    <Select
+      readOnly="display"
+      options={[...readOnlySkills] as any[]}
+      trigger={
+        <Button look="outlined" variant="neutral" size="small" aria-label="Show all 5 skills">
+          +5
+        </Button>
+      }
+      listMeta={`${readOnlySkills.length} skills`}
+      contentClassName="min-w-[240px]"
+    />
+  ),
+};
+
+/**
+ * One or several options disabled among many, side by side: a disabled row is dimmed and cannot be picked, the
+ * rest work as usual.
+ */
+export const WithDisabledOptions: Story = {
+  render: () => {
+    const fruits = ["Apple", "Banana", "Blueberry", "Cherry", "Grape"];
+    const withDisabled = (disabled: string[]) =>
+      fruits.map((fruit) => ({ value: fruit, label: fruit, disabled: disabled.includes(fruit) })) as any[];
+    return (
+      <div className="flex gap-wide">
+        <div style={{ width: 220 }}>
+          <Select label="One disabled" placeholder="Select fruit" multiple options={withDisabled(["Banana"])} />
+        </div>
+        <div style={{ width: 220 }}>
+          <Select
+            label="Several disabled"
+            placeholder="Select fruit"
+            multiple
+            options={withDisabled(["Banana", "Cherry", "Grape"])}
+          />
+        </div>
+      </div>
+    );
+  },
+};
+
+/**
+ * `listMeta` is pinned between the search field and the rows, for a count that follows the search. `listMaxHeight`
+ * raises the 300px cap, and `emptyLabel` replaces "No results found.".
+ */
+export const WithListMeta: Story = {
+  render: () => {
+    const skills = Array.from({ length: 20 }, (_, index) => `Skill ${index + 1}`);
+    const [query, setQuery] = useState("");
+    const shown = skills.filter((skill) => skill.toLowerCase().includes(query.toLowerCase())).length;
+    return (
+      <div style={{ width: 280 }}>
+        <Select
+          placeholder="Select skills"
+          multiple
+          searchable
+          searchPlaceholder="Search skills"
+          onSearch={setQuery}
+          options={skills as any[]}
+          listMeta={query ? `${shown} of ${skills.length} skills` : `${skills.length} skills`}
+          listMaxHeight={480}
+          emptyLabel="No skills match"
+        />
+      </div>
+    );
   },
 };
 
@@ -413,8 +528,50 @@ export const WithGroupByAndOptionRenderer: Story = {
 };
 
 /**
+ * `look="ghost"` draws only the value, in the outlined trigger's box: transparent border, no fill, no caret, never
+ * opens. Give a read-only row the same props as its editable neighbours and the text and badges line up.
+ */
+export const GhostLook: Story = {
+  render: () => {
+    const roles = [
+      { value: "AN", label: "Annotator" },
+      { value: "RE", label: "Reviewer" },
+      { value: "MA", label: "Manager" },
+    ];
+    const roleCell = (value: string, look?: "ghost", inactive?: boolean) => (
+      <Select
+        look={look}
+        value={value}
+        options={roles}
+        size="small"
+        renderSelected={(selected) => (
+          <span className="flex w-full items-center justify-between gap-tight">
+            <span>{(selected?.[0] as any)?.label}</span>
+            {inactive && (
+              <Badge variant="warning" size="small">
+                Inactive
+              </Badge>
+            )}
+          </span>
+        )}
+      />
+    );
+    return (
+      <div className="flex w-[240px] flex-col gap-tight">
+        {roleCell("AN")}
+        {roleCell("MA", "ghost")}
+        {roleCell("RE", undefined, true)}
+        {roleCell("MA", "ghost", true)}
+      </div>
+    );
+  },
+};
+
+/**
  * `listHeader` sits under the search field and above the options, so column headings for a custom
- * `optionRenderer` stay pinned while the list scrolls.
+ * `optionRenderer` stay pinned while the list scrolls. `SELECT_LIST_ROW_CLASS` gives the header the option rows'
+ * inset (the `--select-option-inset-start` and `--select-option-inset-end` variables), so its columns line up
+ * with the options' text and cells.
  */
 export const WithListHeader: Story = {
   args: {
@@ -427,7 +584,9 @@ export const WithListHeader: Story = {
       { value: "author", label: "author", readableType: "str" },
     ] as any[],
     listHeader: (
-      <div className="flex items-center justify-between px-4 py-2 text-body-smaller text-neutral-content-subtle">
+      <div
+        className={`${SELECT_LIST_ROW_CLASS} flex items-center justify-between py-tight text-body-smaller text-neutral-content-subtle`}
+      >
         <span>Column</span>
         <span>Type</span>
       </div>

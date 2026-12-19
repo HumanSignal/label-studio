@@ -21,8 +21,10 @@ mockModule("../../../core/Hotkey", () => {
 });
 
 import ToolsManager from "../../../tools/Manager";
-spyOn(ToolsManager, "getInstance").mockReturnValue({
-  addToolsFromControl: mock(),
+beforeEach(() => {
+  spyOn(ToolsManager, "getInstance").mockReturnValue({
+    addToolsFromControl: mock(),
+  });
 });
 
 let PolygonModel;

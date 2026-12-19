@@ -40,16 +40,17 @@ beforeEach(() => {
   });
 });
 
-mockModule("../../../components/Infomodal/Infomodal", () => ({
-  __esModule: true,
-  __skipMerge: true,
-  default: { error: mock(), warning: mock(), success: mock(), info: mock() },
-}));
+import InfoModal from "../../../components/Infomodal/Infomodal";
+beforeEach(() => {
+  spyOn(InfoModal, "warning").mockImplementation(() => {});
+});
 
 import ToolsManager from "../../../tools/Manager";
-spyOn(ToolsManager, "getInstance").mockReturnValue({
-  findSelectedTool: mock(() => null),
-  selectTool: mock(),
+beforeEach(() => {
+  spyOn(ToolsManager, "getInstance").mockReturnValue({
+    findSelectedTool: mock(() => null),
+    selectTool: mock(),
+  });
 });
 
 const CONFIG_WITH_LABELS = `<View>
@@ -256,7 +257,6 @@ describe("Label model", () => {
   });
 
   it("toggleSelected shows warning when maxUsages would be exceeded", () => {
-    const InfoModal = require("../../../components/Infomodal/Infomodal").default;
     const storeRef = { task: { dataObj: { text: "Hi" } } };
     const config = Tree.treeToModel(
       `<View><Labels name="l" toName="t" maxUsages="1"><Label value="A" /></Labels><Text name="t" value="$text" /></View>`,

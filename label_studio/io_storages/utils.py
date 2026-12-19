@@ -23,6 +23,41 @@ uri_regex = r"([\"'])(?P<uri>(?P<storage>{})://[^\1=]*)\1"
 # data (``StorageProxyMixin.url``). Automax re-exports this as ``UPLOAD_PROXY_ROUTE``.
 UPLOAD_PROXY_FILEPATH_ROUTE = '/storage-data/uploaded/?filepath='
 
+# Storage objects and uploads are served from the app origin, so a response the browser renders as a
+# document would run its scripts with the viewer's session. Such responses get an empty sandbox (opaque
+# origin, no scripts). The rule fails closed: only a Content-Type that is exactly one well-formed media
+# type on the inline-safe list below is left as is; a list of types, an unparseable or missing value, and
+# any other type are sandboxed. Media loaded by <img>/<audio>/<video>/fetch ignores the policy, and the
+# PDF viewer, which does not render under sandbox, is on the list.
+# Mirrored by the streamer (internal/storageproxy) and the $uploaded_file_csp map in the nginx configs.
+INLINE_SAFE_MEDIA_TYPES = frozenset(
+    ['application/pdf', 'application/json', 'application/octet-stream', 'text/plain', 'text/csv']
+)
+# Any subtype of these families is inline-safe, except one naming xml or svg (image/svg+xml).
+INLINE_SAFE_MEDIA_FAMILIES = frozenset(['image', 'audio', 'video'])
+DOCUMENT_SANDBOX_CSP = 'sandbox'
+
+_MEDIA_TOKEN = r'[a-z0-9][a-z0-9!#&^_.+-]*'
+# One media type with optional parameters. A comma anywhere means a list of types, which browsers
+# resolve to the last valid one, so it never matches.
+_SINGLE_MEDIA_TYPE_RE = re.compile(
+    rf'(?P<type>{_MEDIA_TOKEN})/(?P<subtype>{_MEDIA_TOKEN})[ \t]*(?:;[^,]*)?', re.IGNORECASE
+)
+
+
+def is_sandboxed_document_type(content_type: Optional[str]) -> bool:
+    """True when a response with this Content-Type must carry the document sandbox.
+
+    False only for a single, well-formed, inline-safe media type (see INLINE_SAFE_MEDIA_TYPES).
+    """
+    match = _SINGLE_MEDIA_TYPE_RE.fullmatch((content_type or '').strip(' \t'))
+    if not match:
+        return True
+    media_type, subtype = match['type'].lower(), match['subtype'].lower()
+    if f'{media_type}/{subtype}' in INLINE_SAFE_MEDIA_TYPES:
+        return False
+    return not (media_type in INLINE_SAFE_MEDIA_FAMILIES and 'xml' not in subtype and 'svg' not in subtype)
+
 
 def decode_resolve_fileuri(url: str) -> Optional[str]:
     """Decode the storage URI embedded in a resolve/proxy ``fileuri`` query param.

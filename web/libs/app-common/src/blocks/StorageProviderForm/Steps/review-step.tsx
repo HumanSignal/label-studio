@@ -1,105 +1,58 @@
+import { Message, Typography } from "@humansignal/ui";
+import { FormSection, useFormValues, formStack } from "../../../forms";
+import type { ProviderConfig } from "../types/common";
+import type { StorageFile, StorageForm } from "../values";
+
 interface ReviewStepProps {
-  formData: any;
-  filesPreview?: any;
-  formatSize?: (bytes: number) => string;
+  form: StorageForm;
+  config?: ProviderConfig;
+  filesPreview?: StorageFile[] | null;
+  formatSize: (bytes: number) => string;
 }
 
-export const ReviewStep = ({ formData, filesPreview, formatSize }: ReviewStepProps) => {
-  const getProviderDisplayName = (provider: string) => {
-    const providerMap: Record<string, string> = {
-      s3: "Amazon S3",
-      gcp: "Google Cloud Storage",
-      azure: "Azure Blob Storage",
-      redis: "Redis",
-      localfiles: "Local Files",
-    };
-    return providerMap[provider] || provider;
+const Detail = ({ label, value }: { label: string; value: string }) => (
+  <div className="flex min-w-0 flex-col gap-tightest">
+    <Typography variant="body" size="small" className="text-neutral-content-subtler">
+      {label}
+    </Typography>
+    <Typography variant="label" size="medium">
+      {value}
+    </Typography>
+  </div>
+);
+
+/** The preview ends with a row without a key when the storage holds more files than the preview lists. */
+const summarize = (files: StorageFile[], formatSize: (bytes: number) => string) => {
+  const hasMore = files[files.length - 1]?.key === null;
+  const listed = hasMore ? files.slice(0, -1) : files;
+  const bytes = listed.reduce((sum, file) => sum + (file.size || 0), 0);
+  return {
+    count: hasMore ? `More than ${listed.length} files` : `${listed.length} files`,
+    size: hasMore ? `More than ${formatSize(bytes)}` : formatSize(bytes),
   };
+};
 
-  const getBucketName = () => {
-    return formData.bucket || formData.container || "Not specified";
-  };
-
-  const getFileCount = () => {
-    if (!filesPreview) return "0 files";
-
-    // Check if the last file is the "preview limit reached" indicator
-    const lastFile = filesPreview[filesPreview.length - 1];
-    const hasMoreFiles = lastFile && lastFile.key === null;
-
-    if (hasMoreFiles) {
-      // Subtract 1 to exclude the placeholder file
-      const visibleFileCount = filesPreview.length - 1;
-      return `More than ${visibleFileCount} files`;
-    }
-
-    return `${filesPreview.length} files`;
-  };
-
-  const getTotalSize = () => {
-    if (!filesPreview || !formatSize) return "0 Bytes";
-
-    // Check if the last file is the "preview limit reached" indicator
-    const lastFile = filesPreview[filesPreview.length - 1];
-    const hasMoreFiles = lastFile && lastFile.key === null;
-
-    // Calculate total size excluding the placeholder file if it exists
-    const filesToCount = hasMoreFiles ? filesPreview.slice(0, -1) : filesPreview;
-    const totalBytes = filesToCount.reduce((sum: number, file: any) => sum + (file.size || 0), 0);
-
-    if (hasMoreFiles) {
-      return `More than ${formatSize(totalBytes)}`;
-    }
-
-    return formatSize(totalBytes);
-  };
+export const ReviewStep = ({ form, config, filesPreview, formatSize }: ReviewStepProps) => {
+  const values = useFormValues(form);
+  const summary = filesPreview ? summarize(filesPreview, formatSize) : null;
 
   return (
-    <div>
-      <div className="border-b pb-4 mb-6">
-        <h2 className="text-2xl font-bold text-gray-900">Ready to Connect</h2>
-        <p className="text-gray-600 mt-1">Review your connection details and confirm to start importing</p>
-      </div>
-
-      {/* Connection Details Section */}
-      <div className="grid grid-cols-2 gap-y-4 mb-8">
-        <div>
-          <p className="text-sm text-gray-500">Provider</p>
-          <p className="font-medium">{getProviderDisplayName(formData.provider)}</p>
-        </div>
-
-        <div>
-          <p className="text-sm text-gray-500">Storage Location</p>
-          <p className="font-medium">{getBucketName()}</p>
-        </div>
-
-        {formData.prefix && (
-          <div>
-            <p className="text-sm text-gray-500">Prefix</p>
-            <p className="font-medium">{formData.prefix}</p>
-          </div>
-        )}
-
-        {filesPreview && (
+    <div className={formStack}>
+      <div className="grid grid-cols-2 gap-base">
+        <Detail label="Provider" value={config?.title ?? values.provider} />
+        <Detail label="Storage Location" value={values.bucket || values.container || "Not specified"} />
+        {values.prefix && <Detail label="Prefix" value={values.prefix} />}
+        {summary && (
           <>
-            <div>
-              <p className="text-sm text-gray-500">Files to import</p>
-              <p className="font-medium">{getFileCount()}</p>
-            </div>
-
-            <div>
-              <p className="text-sm text-gray-500">Total size</p>
-              <p className="font-medium">{getTotalSize()}</p>
-            </div>
+            <Detail label="Files to import" value={summary.count} />
+            <Detail label="Total size" value={summary.size} />
           </>
         )}
       </div>
 
-      {/* Import Process Section */}
-      <div className="bg-primary-background border border-primary-border-subtler rounded-small p-4 mb-8">
-        <h3 className="text-lg font-semibold mb-2">Import Process</h3>
-        <p>Files will be imported in the background. You can continue working while the import is in progress.</p>
-      </div>
+      <Message variant="primary" title="Import Process">
+        Files will be imported in the background. You can continue working while the import is in progress.
+      </Message>
     </div>
   );
 };

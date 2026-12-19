@@ -690,6 +690,19 @@ export default types
     }
 
     /**
+     * Make a task the newest history entry, keeping its annotation id when it is already there.
+     * Used for tasks served by next_task, so "next" cannot jump from them to older entries.
+     * @param {number} taskId
+     */
+    function moveTaskToHistoryEnd(taskId) {
+      const index = self.taskHistory.findIndex((x) => x.taskId === taskId);
+      const entry = index === -1 ? { taskId, annotationId: null } : getSnapshot(self.taskHistory[index]);
+
+      if (index !== -1) self.taskHistory.splice(index, 1);
+      self.taskHistory.push(entry);
+    }
+
+    /**
      *
      * @param {*} taskObject
      * @param {*[]} taskHistory
@@ -773,6 +786,17 @@ export default types
 
     function incrementQueuePosition(number = 1) {
       self.queuePosition = clamp(self.queuePosition + number, 1, self.queueTotal);
+    }
+
+    /**
+     * Set the counter of a Data Manager stream (FIT-3976): its filtered or selected tasks, not the whole project.
+     * Submit and skip move the position from there.
+     * @param {number} total
+     * @param {number} done
+     */
+    function setQueueCounts(total, done) {
+      self.queueTotal = total;
+      self.queuePosition = total > 0 ? Math.min(done + 1, total) : done + 1;
     }
 
     function submitAnnotation() {
@@ -1241,6 +1265,7 @@ export default types
       skipTask,
       unskipTask,
       setTaskHistory,
+      moveTaskToHistoryEnd,
       submitDraft,
       waitForDraftSubmission,
       submitAnnotation,
@@ -1267,6 +1292,7 @@ export default types
       prevTask,
       postponeTask,
       incrementQueuePosition,
+      setQueueCounts,
       beforeDestroy() {
         ToolsManager.removeAllTools();
       },

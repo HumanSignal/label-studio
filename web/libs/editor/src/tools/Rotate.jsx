@@ -4,14 +4,14 @@ import { types } from "mobx-state-tree";
 import BaseTool from "./Base";
 import ToolMixin from "../mixins/Tool";
 import { Tool } from "../components/Toolbar/Tool";
-import { IconRotateLeftTool, IconRotateRightTool } from "@humansignal/icons";
+import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon } from "@humansignal/icons";
 
 const ToolView = observer(({ item }) => {
   return (
     <>
       <Tool
         active={item.selected}
-        icon={<IconRotateLeftTool />}
+        icon={<ArrowCounterClockwiseIcon />}
         ariaLabel="rotate-left"
         label="Rotate Left"
         shortcut="tool:rotate-left"
@@ -21,7 +21,7 @@ const ToolView = observer(({ item }) => {
       />
       <Tool
         active={item.selected}
-        icon={<IconRotateRightTool />}
+        icon={<ArrowClockwiseIcon />}
         ariaLabel="rotate-right"
         label="Rotate Right"
         shortcut="tool:rotate-right"

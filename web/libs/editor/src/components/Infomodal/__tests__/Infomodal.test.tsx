@@ -1,9 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, mock } from "bun:test";
 
-// Other editor tests mock @humansignal/ui and Infomodal for the whole run; these tests need the real ones.
-const actualUi = requireActual("@humansignal/ui");
-mockModule("@humansignal/ui", () => actualUi);
 const { InfoModalRoot } = await import("../InfoModalRoot");
 const { showConfirmModal, showInfoModal } = await import("../infomodal-dispatch");
 

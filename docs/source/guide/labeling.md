@@ -38,7 +38,7 @@ You can also select the checkboxes next to specific tasks and then click **Label
 When labeling a task, annotation information is contained within multiple side panels. You can rearrange the position of these panels by dragging and dropping them to your desired location. You can also collapse individual panels or the entire group of panels with the **Collapse** and **Collapse Group** buttons.
 
 <center>
-    <img src="../images/label-interface-panels.png" class="gif-border">
+    <img src="/images/label-interface-panels.png" class="gif-border">
     <i>Labeling interface example</i>
 </center>
 
@@ -54,14 +54,14 @@ When an annotation region is selected, this panel displays the properties, metad
 
 #### Comments
 
-This panel allows you to create and view [comments](/guide/comments_notifications.html) within the annotation. Annotators and Reviewers can use comments to share additional context or request clarification directly within Label Studio.
+This panel allows you to create and view [comments](https://docs.humansignal.com/guide/comments_notifications.html) within the annotation. Annotators and Reviewers can use comments to share additional context or request clarification directly within Label Studio.
 
 #### History
 
 A list of updates made to the annotation. This includes when an annotation is submitted, updated, reviewed, or when a draft is created. A draft is only visible to the user that created it. You can click an entry to see the state of the annotation at that time. This action does not overwrite the current state of the annotation.
 
 <center>
-    <img src="../images/history-panel.png" style="width:50%" class="gif-border">
+    <img src="/images/history-panel.png" style="width:50%" class="gif-border">
     <i>View an annotation's history</i>
 </center>
 
@@ -69,7 +69,7 @@ A list of updates made to the annotation. This includes when an annotation is su
 
 This panel lists all regions created within the annotation. You can drag and drop regions to group them manually, or choose to group them by tool or label. You can also lock a region to prevent it from being edited or hide a region.
 
-Regions created by a [prediction](/guide/prompts_predictions.html) are marked with a sparkle symbol.
+Regions created by a [prediction](https://docs.humansignal.com/guide/prompts_predictions.html) are marked with a sparkle symbol.
 
 #### Relations
 
@@ -148,7 +148,7 @@ You can create relations between two regions with both directions and labels. To
 3. Select the second region for the annotation to complete the relation.
 
 <center>
-    <img src="../images/relation.png" class="gif-border">
+    <img src="/images/relation.png" class="gif-border">
     <i>Add relations between regions</i>
 </center>
 
@@ -160,12 +160,12 @@ After you relate two annotation regions, you can modify the relation in the **Re
     Relations do not support multi-level listings for regions. 
 
 ### Exit the labeling stream 
-When annotators want to submit their current annotation but would like to exit their labeling stream to, for example, pause the [lead time](/guide/dashboard_annotator#Annotation-performance-summaries) calculation on their annotations, they can click the drop-down menu next to **Submit** and then select **Submit and Exit** (or **Update and Exit**). This will submit the current annotation and redirect them to the **Projects** page instead of the next task. 
+When annotators want to submit their current annotation but would like to exit their labeling stream to, for example, pause the [lead time](https://docs.humansignal.com/guide/dashboard_annotator#Annotation-performance-summaries) calculation on their annotations, they can click the drop-down menu next to **Submit** and then select **Submit and Exit** (or **Update and Exit**). This will submit the current annotation and redirect them to the **Projects** page instead of the next task. 
 
-If they are not ready to submit their annotation, they can check to make sure their draft was saved in the **History** panel and then navigate to the **Projects** page to stop the [lead time](/guide/dashboard_annotator#Annotation-performance-summaries) calculation from running. 
+If they are not ready to submit their annotation, they can check to make sure their draft was saved in the **History** panel and then navigate to the **Projects** page to stop the [lead time](https://docs.humansignal.com/guide/dashboard_annotator#Annotation-performance-summaries) calculation from running. 
 
 <center>
-    <img src="../images/submit-and-exit.png" style="width: 80%" class="gif-border">
+    <img src="/images/submit-and-exit.png" style="width: 80%" class="gif-border">
     <i>Exit the labeling stream</i>
 </center>
 
@@ -176,7 +176,7 @@ You can label tasks with multiple annotators. When task assignment is automatic,
 
 !!! note
     By default, tasks only require a single annotation.
-    You can set the number of annotations required per task in the project's [Quality settings](/guide/project_settings_lse.html#Quality).
+    You can set the number of annotations required per task in the project's [Quality settings](https://docs.humansignal.com/guide/project_settings_lse.html#Quality).
 
 For manual assignment, annotators must be assigned a task in order to create an annotation. A task will remain in the **Annotating** state until all assigned annotators have submitted an annotation.
 
@@ -204,7 +204,7 @@ Click the settings icon when labeling to configure the labeling interface to sui
 For example, keep a label selected after creating a region, display labels on bounding boxes, polygons and other regions while labeling, and show line numbers for text labeling.
 
 
-<center><img style="width: 50%" src='../images/lsf-settings.png' class="gif-border">
+<center><img style="width: 50%" src='/images/lsf-settings.png' class="gif-border">
 <i>Customize the labeling interface</i></center>
 
 You can also change the position of the annotation tabs (for **Quick View**), hide or show various controls and buttons, and review hotkey settings.

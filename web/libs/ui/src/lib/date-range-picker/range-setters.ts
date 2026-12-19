@@ -1,4 +1,4 @@
-import { convertDateToNumbers, type DateOrDateTimeRange } from "./date-utils";
+import { compareRangeEquivalencyByNumber, convertDateToNumbers, type DateOrDateTimeRange } from "./date-utils";
 
 export type TimeRangeButton = {
   id: string;
@@ -207,3 +207,12 @@ export const rangeSetters = (creationDate?: Date, includeTime = true): { [key: s
 
   return rangeList;
 };
+
+/**
+ * The preset key (e.g. `thisYear`, `lastThirty`) whose range matches the given one by day, or `undefined`
+ * for a custom range. Uses the same presets as the picker sidebar.
+ */
+export function findMatchingPresetKey(range: DateOrDateTimeRange, creationDate?: Date): string | undefined {
+  const setters = rangeSetters(creationDate);
+  return Object.keys(setters).find((key) => compareRangeEquivalencyByNumber(range, setters[key].newRange()));
+}

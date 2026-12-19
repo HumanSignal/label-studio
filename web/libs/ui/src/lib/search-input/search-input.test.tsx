@@ -8,7 +8,12 @@ describe("SearchInput", () => {
   it("uses accessible placeholder contrast", async () => {
     const css = await Bun.file(new URL("./search-input.module.css", import.meta.url)).text();
     const placeholder = css.slice(css.indexOf(".input::placeholder"));
-    expect(placeholder.slice(0, placeholder.indexOf("}"))).toContain("var(--color-neutral-content-subtle)");
+    expect(placeholder.slice(0, placeholder.indexOf("}"))).toContain("var(--color-neutral-content-subtler)");
+  });
+  it("keeps the placeholder at regular font weight", async () => {
+    const css = await Bun.file(new URL("./search-input.module.css", import.meta.url)).text();
+    const placeholder = css.slice(css.indexOf(".input::placeholder"));
+    expect(placeholder.slice(0, placeholder.indexOf("}"))).toContain("font-weight: var(--font-weight-regular)");
   });
   it("forwards focus, input changes and keyboard events to a named search field", () => {
     const ref = createRef<HTMLInputElement>();

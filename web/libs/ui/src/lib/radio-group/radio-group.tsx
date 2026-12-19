@@ -9,7 +9,9 @@ import {
   useId,
   useState,
 } from "react";
+import { InfoIcon } from "@humansignal/icons";
 import { Field, type FieldChromeProps } from "../field/field";
+import { Tooltip } from "../Tooltip/Tooltip";
 import styles from "./radio-group.module.css";
 
 type RadioGroupContextValue = {
@@ -37,6 +39,12 @@ export interface RadioGroupProps extends Omit<FieldChromeProps, "layout"> {
   className?: string;
   /** Names the group when there is no visible label. */
   "aria-label"?: string;
+  /** Names the group from another element (a question title) when there is no visible label. */
+  "aria-labelledby"?: string;
+  /** Points at help or an error message rendered outside the group, when there is no visible label. */
+  "aria-describedby"?: string;
+  /** Marks the group as needing an answer, when there is no visible label to carry `required`. */
+  "aria-required"?: boolean;
   children: ReactNode;
 }
 
@@ -56,6 +64,9 @@ export const RadioGroup = ({
   className,
   children,
   "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
+  "aria-describedby": ariaDescribedBy,
+  "aria-required": ariaRequired,
   label,
   description,
   info,
@@ -85,7 +96,10 @@ export const RadioGroup = ({
       data-orientation={orientation}
       data-variant={variant}
       role={label ? undefined : "radiogroup"}
-      aria-label={label ? undefined : ariaLabel}
+      aria-label={label || ariaLabelledBy ? undefined : ariaLabel}
+      aria-labelledby={label ? undefined : ariaLabelledBy}
+      aria-describedby={label ? undefined : ariaDescribedBy}
+      aria-required={!label && ariaRequired ? true : undefined}
       aria-invalid={!label && context.invalid ? true : undefined}
     >
       {children}
@@ -109,13 +123,15 @@ export interface RadioProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
   value: string;
   label: ReactNode;
   description?: ReactNode;
+  /** More help, behind an info icon next to the label, like a field's `info`. */
+  info?: ReactNode;
   /** Card variant only: an icon above the title. */
   icon?: ReactNode;
 }
 
 /** One option of a RadioGroup. */
 export const Radio = forwardRef<HTMLInputElement, RadioProps>(
-  ({ value, label, description, icon, disabled, className, onChange, ...props }, ref) => {
+  ({ value, label, description, info, icon, disabled, className, onChange, ...props }, ref) => {
     const group = useContext(RadioGroupContext);
     if (!group) throw new Error("Radio must be rendered inside a RadioGroup");
     const isDisabled = disabled || group.disabled;
@@ -146,7 +162,16 @@ export const Radio = forwardRef<HTMLInputElement, RadioProps>(
         />
         {group.variant === "card" && icon && <span className={styles.icon}>{icon}</span>}
         <span className={styles.text}>
-          <span className={styles.label}>{label}</span>
+          <span className={styles.label}>
+            {label}
+            {info && (
+              <Tooltip title={info}>
+                <span className={styles.info} role="img" aria-label="More information">
+                  <InfoIcon size={14} />
+                </span>
+              </Tooltip>
+            )}
+          </span>
           {description && <span className={styles.description}>{description}</span>}
         </span>
       </label>

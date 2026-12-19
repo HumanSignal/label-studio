@@ -5,7 +5,8 @@ import { Badge } from "../badge/badge";
 import { Tooltip } from "../Tooltip/Tooltip";
 import styles from "./field.module.css";
 
-export type FieldLayout = "stacked" | "horizontal";
+export type FieldLayout = "stacked" | "horizontal" | "inline";
+export type FieldControlSize = "auto" | "wide";
 
 /** The label, help and error props every form control accepts; the control renders them through Field. */
 export interface FieldChromeProps {
@@ -21,8 +22,16 @@ export interface FieldChromeProps {
   hint?: ReactNode;
   /** Error message. Sets the control's invalid state. */
   error?: ReactNode;
-  /** `stacked`: control under the label. `horizontal`: control at the right of the label and description. */
+  /**
+   * `stacked`: control under the label. `horizontal`: control at the right of the label and description, across
+   * the width. `inline`: a short label and a small control side by side, centred, as wide as they are.
+   */
   layout?: FieldLayout;
+  /**
+   * In horizontal layout, how wide the control is: `auto` as wide as it draws itself, `wide` a fixed column for text
+   * (a domain list, a key, a snippet), so such fields line up with each other.
+   */
+  controlSize?: FieldControlSize;
 }
 
 export interface FieldProps extends FieldChromeProps {
@@ -58,6 +67,7 @@ export const Field = ({
   hint,
   error,
   layout = "stacked",
+  controlSize = "auto",
   action,
   id,
   group = false,
@@ -112,7 +122,8 @@ export const Field = ({
   );
 
   const message = error ? (
-    <div id={messageId} className={styles.error} role={group ? "alert" : undefined}>
+    // An error is announced when it appears, for a single control as for a group: the user may be on another field.
+    <div id={messageId} className={styles.error} role="alert">
       <WarningCircleIcon size={14} aria-hidden="true" />
       <span>{error}</span>
     </div>
@@ -130,6 +141,7 @@ export const Field = ({
     <Root
       className={clsx(styles.field, className)}
       data-layout={layout}
+      data-control-size={layout === "horizontal" ? controlSize : undefined}
       aria-describedby={group ? describedBy : undefined}
       aria-invalid={group && invalid ? true : undefined}
     >

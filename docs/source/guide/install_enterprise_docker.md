@@ -77,6 +77,11 @@ LICENSE=/label-studio-enterprise/license.txt
 # Specify the FQDN name with port if differs from 80
 LABEL_STUDIO_HOST=http://localhost/
 
+# Secret key used to sign sessions and tokens. Set a long, random, stable value
+# and keep it private. Changing it invalidates all existing sessions and tokens.
+# Generate one with: python3 -c "import secrets; print(secrets.token_urlsafe(50))"
+SECRET_KEY=<your-secret-key>
+
 # Database engine (PostgreSQL by default)
 DJANGO_DB=default
 

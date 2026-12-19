@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
 import { observable, runInAction } from "mobx";
 import { Provider } from "mobx-react";
 import { AnnotationHistory } from "../AnnotationHistory";
@@ -169,5 +169,68 @@ describe("AnnotationHistory draft indicator (BROS-1477)", () => {
     );
 
     expect(container.querySelector(".ls-history-item__dot")).not.toBeNull();
+  });
+});
+
+describe("AnnotationHistory acting role badge (UTC-1719)", () => {
+  function renderWithHistory(historyRows: Record<string, unknown>[]) {
+    const store = createMockStore({ hasChanges: false, hasDraft: false });
+    store.annotationStore.history = historyRows.map((row, idx) => ({
+      id: `h${idx}`,
+      pk: idx + 1,
+      user: { id: 1, email: "me@example.com" },
+      createdDate: "2026-01-01T00:00:00.000Z",
+      comment: null,
+      actionType: "submitted",
+      results: [],
+      is_stub: true,
+      ...row,
+    })) as never[];
+    return render(
+      <Provider store={store}>
+        <AnnotationHistory />
+      </Provider>,
+    );
+  }
+
+  it("badges the avatar of an entry made while acting, in the color of that role", () => {
+    const { getAllByTestId } = renderWithHistory([{ acting_role: "AN" }, { acting_role: "RE" }]);
+
+    const badges = getAllByTestId("history-acting-role");
+    expect(badges.map((el) => el.getAttribute("data-variant"))).toEqual(["primary", "plum"]);
+    expect(badges.map((el) => el.getAttribute("data-position"))).toEqual(["topLeft", "topLeft"]);
+    expect(badges.map((el) => el.getAttribute("data-shape"))).toEqual(["pill", "pill"]);
+
+    expect(getAllByTestId("history-acting-role").map((el) => el.getAttribute("aria-label"))).toEqual([
+      "Acting as Annotator",
+      "Acting as Reviewer",
+    ]);
+    fireEvent.mouseEnter(badges[1].parentElement as HTMLElement);
+    expect(getAllByTestId("tooltip")[0]).toHaveTextContent(/ acting as Reviewer$/);
+  });
+
+  it("draws each action with the shared HistoryActionIcon tile (FIT-3911)", () => {
+    const { getAllByTestId } = renderWithHistory([
+      { actionType: "accepted" },
+      { actionType: "skipped" },
+      { actionType: "updated" },
+    ]);
+
+    expect(getAllByTestId("history-action-icon").map((el) => el.getAttribute("data-action"))).toEqual([
+      "accepted",
+      "skipped",
+      "updated",
+    ]);
+  });
+
+  it("shows nothing extra for normal entries and unknown codes", () => {
+    const { queryByTestId } = renderWithHistory([
+      { acting_role: null },
+      {},
+      { acting_role: "" },
+      { acting_role: "ZZ" },
+    ]);
+
+    expect(queryByTestId("history-acting-role")).toBeNull();
   });
 });
