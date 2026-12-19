@@ -1,7 +1,7 @@
 import {
   ArrowSquareOutIcon,
-  LsProjectIcon,
-  LsCreateProjectIcon,
+  FolderOpenIcon,
+  FolderSimplePlusIcon,
   IconHumanSignal,
   UserPlusIcon,
 } from "@humansignal/icons";
@@ -52,7 +52,7 @@ const resources = [
 const actions = [
   {
     title: "Create Project",
-    icon: LsCreateProjectIcon,
+    icon: FolderSimplePlusIcon,
     type: "createProject",
   },
   {
@@ -191,7 +191,7 @@ export const HomePage: Page = () => {
                     "rounded-full w-12 h-12 flex justify-center items-center bg-accent-grape-subtle text-primary-icon"
                   }
                 >
-                  <LsProjectIcon />
+                  <FolderOpenIcon />
                 </div>
                 <Typography variant="headline" size="small">
                   Create your first project
@@ -199,12 +199,7 @@ export const HomePage: Page = () => {
                 <Typography size="small" className="text-neutral-content-subtler">
                   Import your data and set up the labeling interface to start annotating
                 </Typography>
-                <Button
-                  className="mt-base"
-                  onClick={() => setModalIsOpen(true)}
-                  leading={<LsCreateProjectIcon />}
-                  aria-label="Create new project"
-                >
+                <Button className="mt-base" onClick={() => setModalIsOpen(true)} aria-label="Create new project">
                   Create Project
                 </Button>
               </div>

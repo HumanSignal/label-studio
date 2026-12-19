@@ -73,7 +73,7 @@ Menu.Builder = (url, menuItems) => {
     const location = `${url}${pagePath}`.replace(/([/]+)/g, "/");
 
     return (
-      <Menu.Item key={index} to={location} icon={item.menuIcon} exact>
+      <Menu.Item key={index} to={location} exact>
         {pageLabel}
       </Menu.Item>
     );

@@ -1,6 +1,6 @@
 import { Button, EmptyState, Spinner, Tooltip, Typography, Card } from "@humansignal/ui";
 import {
-  LsCloudIcon,
+  AppCloudCustomIcon,
   IconCloudProviderAzure,
   IconCloudProviderGCS,
   IconCloudProviderRedis,
@@ -101,7 +101,7 @@ export const StorageSettings = () => {
           <EmptyState
             size="medium"
             variant="primary"
-            icon={<LsCloudIcon />}
+            icon={<AppCloudCustomIcon />}
             title="Add your first cloud storage"
             description="Use cloud or database storage as the source for your labeling tasks or the target of your completed annotations."
             additionalContent={

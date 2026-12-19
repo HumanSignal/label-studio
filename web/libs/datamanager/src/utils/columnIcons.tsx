@@ -1,14 +1,13 @@
 import type { SVGProps } from "react";
 import {
-  PredictionCountIcon,
-  AnnotationCountIcon,
-  LsCommentsIcon,
-  LsUnresolvedCommentsIcon,
-  LsConsensusIcon,
-  LsSkippedIcon,
-  LsGroundTruthIcon,
-  LsReviewRejectedIcon,
-  LsReviewAcceptedIcon,
+  AnnotationPredictionIcon,
+  AnnotationSubmittedIcon,
+  ChatCircleTextIcon,
+  ChatCircleWarningIcon,
+  ProhibitIcon,
+  StarIcon,
+  ThumbsDownIcon,
+  ThumbsUpIcon,
 } from "@humansignal/icons";
 
 type ColumnIconProps = Pick<SVGProps<SVGSVGElement>, "width" | "height" | "className"> & {
@@ -18,30 +17,32 @@ type ColumnIconProps = Pick<SVGProps<SVGSVGElement>, "width" | "height" | "class
 /**
  * Icons shown in Data Manager column headers for a small set of task metrics.
  * Same mapping as `TabColumn.icon` — keep Settings and the live grid in sync.
- * The count tiles are distinct from the individual events in History.
+ * Outline icons with no square behind them, the same ones the History panel uses (FIT-3911).
  */
 export function getColumnIconByAlias(alias: string | null | undefined, props: ColumnIconProps = {}) {
   const { size, width = size ?? 20, height = size ?? 20, className } = props;
 
   switch (alias) {
     case "total_annotations":
-      return <AnnotationCountIcon width={width} height={height} className={className ?? "text-primary-icon"} />;
+      return (
+        <AnnotationSubmittedIcon width={width} height={height} className={className ?? "text-accent-grape-base"} />
+      );
     case "cancelled_annotations":
-      return <LsSkippedIcon width={width} height={height} className={className ?? "text-negative-icon"} />;
+      return <ProhibitIcon width={width} height={height} className={className ?? "text-accent-persimmon-base"} />;
     case "total_predictions":
-      return <PredictionCountIcon width={width} height={height} className={className ?? "text-accent-plum-bold"} />;
-    case "agreement":
-      return <LsConsensusIcon width={width} height={height} className={className ?? "text-positive-icon"} />;
+      return <AnnotationPredictionIcon width={width} height={height} className={className ?? "text-accent-fig-base"} />;
     case "reviews_accepted":
-      return <LsReviewAcceptedIcon width={width} height={height} className={className ?? "text-positive-icon"} />;
+      return <ThumbsUpIcon width={width} height={height} className={className ?? "text-accent-kale-base"} />;
     case "reviews_rejected":
-      return <LsReviewRejectedIcon width={width} height={height} className={className ?? "text-negative-icon"} />;
+      return <ThumbsDownIcon width={width} height={height} className={className ?? "text-accent-persimmon-base"} />;
     case "ground_truth":
-      return <LsGroundTruthIcon width={width} height={height} className={className ?? "text-warning-icon"} />;
+      return <StarIcon width={width} height={height} className={className ?? "text-accent-canteloupe-base"} />;
     case "comment_count":
-      return <LsCommentsIcon width={width} height={height} className={className ?? "text-accent-fig-bold"} />;
+      return <ChatCircleTextIcon width={width} height={height} className={className ?? "text-accent-fig-bold"} />;
     case "unresolved_comment_count":
-      return <LsUnresolvedCommentsIcon width={width} height={height} className={className ?? "text-warning-icon"} />;
+      return (
+        <ChatCircleWarningIcon width={width} height={height} className={className ?? "text-accent-canteloupe-base"} />
+      );
     default:
       return null;
   }

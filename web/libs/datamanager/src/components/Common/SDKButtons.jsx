@@ -1,5 +1,4 @@
 import { useSDK } from "../../providers/SDKProvider";
-import { LsExportIcon, LsImportIcon } from "@humansignal/icons";
 import { Button } from "@humansignal/ui";
 
 const SDKButton = ({ eventName, testId, ...props }) => {
@@ -25,9 +24,9 @@ export const SettingsButton = ({ ...props }) => {
 };
 
 export const ImportButton = ({ ...props }) => {
-  return <SDKButton leading={<LsImportIcon />} {...props} eventName="importClicked" testId="dm-import-button" />;
+  return <SDKButton {...props} eventName="importClicked" testId="dm-import-button" />;
 };
 
 export const ExportButton = ({ ...props }) => {
-  return <SDKButton leading={<LsExportIcon />} {...props} eventName="exportClicked" testId="dm-export-button" />;
+  return <SDKButton {...props} eventName="exportClicked" testId="dm-export-button" />;
 };

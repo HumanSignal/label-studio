@@ -9,20 +9,20 @@ import {
   AnnotationUpdatedIcon,
   DownloadSimpleIcon,
   ProhibitIcon,
-  LsReviewRejectedIcon,
-  LsReviewAcceptedIcon,
+  ThumbsDownIcon,
+  ThumbsUpIcon,
   XIcon,
 } from "@humansignal/icons";
 import { HISTORY_ACTIONS, HistoryActionIcon, type HistoryAction } from "./history-action-icon";
 
-/** The expected icon and colour for every history action. */
+/** The design-approved icon and colour for every history action (FIT-3911). */
 const EXPECTED: Record<HistoryAction, { icon: ComponentType; variant: string }> = {
   submitted: { icon: AnnotationSubmittedIcon, variant: "info" },
   updated: { icon: AnnotationUpdatedIcon, variant: "info" },
   draft_created: { icon: AnnotationDraftIcon, variant: "info" },
-  accepted: { icon: LsReviewAcceptedIcon, variant: "positive" },
-  fixed_and_accepted: { icon: LsReviewAcceptedIcon, variant: "positive" },
-  rejected: { icon: LsReviewRejectedIcon, variant: "negative" },
+  accepted: { icon: ThumbsUpIcon, variant: "positive" },
+  fixed_and_accepted: { icon: ThumbsUpIcon, variant: "positive" },
+  rejected: { icon: ThumbsDownIcon, variant: "negative" },
   skipped: { icon: ProhibitIcon, variant: "negative" },
   deleted_review: { icon: XIcon, variant: "negative" },
   imported: { icon: DownloadSimpleIcon, variant: "info" },

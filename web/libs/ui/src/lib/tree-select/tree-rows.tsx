@@ -1,7 +1,7 @@
 import { Fragment, memo, useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { FixedSizeList as List, type ListChildComponentProps, type ListOnItemsRenderedProps } from "react-window";
 
-import { CaretRightIcon, LsProjectIcon, LsWorkspaceIcon } from "@humansignal/icons";
+import { CaretRightIcon, IconClosedBook, IconEmptyFolder } from "@humansignal/icons";
 
 import { Button } from "../button/button";
 import { Checkbox } from "../checkbox/checkbox";
@@ -169,15 +169,20 @@ export const hasNodeIcon = (node: TreeSelectNode) =>
 
 export function NodeIcon({ node, spacing = NODE_ICON_SPACING }: { node: TreeSelectNode; spacing?: string }) {
   if (node.icon != null) return <span className={cn("flex shrink-0 items-center", spacing)}>{node.icon}</span>;
+  // The product's own workspace folder and project book, kept as custom icons: tinted fill, 1.5 stroke.
   if (node.type === "workspace" || node.type === "project") {
-    const Icon = node.type === "workspace" ? LsWorkspaceIcon : LsProjectIcon;
+    const Icon = node.type === "workspace" ? IconEmptyFolder : IconClosedBook;
+    const color = node.color ?? "var(--color-accent-sand-base)";
     return (
       <Icon
-        size={16}
+        width={16}
+        height={16}
         aria-hidden
         data-testid={`tree-select-${node.type}-icon`}
-        color={node.color ?? "var(--color-accent-sand-base)"}
-        className={cn("shrink-0", spacing)}
+        color={node.color ?? "var(--color-accent-sand-subtlest)"}
+        stroke={color}
+        fillOpacity={0.3}
+        className={cn("shrink-0 [&_path]:[stroke-width:1.5]", spacing)}
       />
     );
   }

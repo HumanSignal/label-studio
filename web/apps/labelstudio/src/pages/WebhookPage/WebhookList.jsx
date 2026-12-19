@@ -1,4 +1,4 @@
-import { ArrowSquareOutIcon, PencilSimpleIcon, LsWebhookIcon, XIcon } from "@humansignal/icons";
+import { ArrowSquareOutIcon, PencilSimpleIcon, WebhooksLogoIcon, XIcon } from "@humansignal/icons";
 import { Button, Card, ConfirmDialog, EmptyState, Typography, Toggle } from "@humansignal/ui";
 import clsx from "clsx";
 import { format } from "date-fns";
@@ -116,7 +116,7 @@ const WebhookList = ({ onSelectActive, onAddWebhook, webhooks, fetchWebhooks }) 
             <EmptyState
               size="medium"
               variant="primary"
-              icon={<LsWebhookIcon />}
+              icon={<WebhooksLogoIcon weight="bold" />}
               title="Add your first webhook"
               description="Setup integrations that subscribe to certain events using Webhooks. When an event is triggered, Label Studio sends an HTTP POST request to the configured webhook URL."
               actions={

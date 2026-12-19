@@ -2,13 +2,7 @@ import chr from "chroma-js";
 import { format } from "date-fns";
 import { useMemo } from "react";
 import { NavLink } from "react-router-dom";
-import {
-  PredictionCountIcon,
-  AnnotationCountIcon,
-  DotsThreeIcon,
-  LsCreateProjectIcon,
-  LsSkippedIcon,
-} from "@humansignal/icons";
+import { AnnotationPredictionIcon, AnnotationSubmittedIcon, DotsThreeIcon, ProhibitIcon } from "@humansignal/icons";
 import { Avatar, Button, Dropdown, Tooltip } from "@humansignal/ui";
 import { Menu, Pagination } from "../../components";
 import { cn } from "../../utils/bem";
@@ -51,12 +45,7 @@ export const EmptyProjectsList = ({ openModal }) => {
       />
       <h1 className={cn("empty-projects-page").elem("header").toClassName()}>Heidi doesn't see any projects here!</h1>
       <p>Create one and start labeling your data.</p>
-      <Button
-        onClick={openModal}
-        className="my-wider"
-        leading={<LsCreateProjectIcon />}
-        aria-label="Create new project"
-      >
+      <Button onClick={openModal} className="my-wider" aria-label="Create new project">
         Create Project
       </Button>
     </div>
@@ -134,26 +123,26 @@ const ProjectCard = ({ project }) => {
               </div>
               <div className={cn("project-card").elem("detail").toClassName()}>
                 <div className={cn("project-card").elem("detail-item").toClassName()}>
-                  <AnnotationCountIcon
+                  <AnnotationSubmittedIcon
                     role="img"
                     aria-label="Annotations"
-                    className={`${cn("project-card").elem("icon").toClassName()} text-primary-icon`}
+                    className={`${cn("project-card").elem("icon").toClassName()} text-accent-grape-base`}
                   />
                   {project.total_annotations_number}
                 </div>
                 <div className={cn("project-card").elem("detail-item").toClassName()}>
-                  <LsSkippedIcon
+                  <ProhibitIcon
                     role="img"
                     aria-label="Skipped"
-                    className={`${cn("project-card").elem("icon").toClassName()} text-negative-icon`}
+                    className={`${cn("project-card").elem("icon").toClassName()} text-accent-persimmon-base`}
                   />
                   {project.skipped_annotations_number}
                 </div>
                 <div className={cn("project-card").elem("detail-item").toClassName()}>
-                  <PredictionCountIcon
+                  <AnnotationPredictionIcon
                     role="img"
                     aria-label="Predictions"
-                    className={`${cn("project-card").elem("icon").toClassName()} text-accent-plum-bold`}
+                    className={`${cn("project-card").elem("icon").toClassName()} text-accent-fig-base`}
                   />
                   {project.total_predictions_number}
                 </div>

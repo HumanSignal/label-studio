@@ -1,13 +1,3 @@
-import {
-  LsSettingsSolidIcon,
-  LsInterfacesIcon,
-  AnnotationCountIcon,
-  LsModelIcon,
-  PredictionCountIcon,
-  LsCloudIcon,
-  LsWebhookIcon,
-  LsWarningIcon,
-} from "@humansignal/icons";
 import { SidebarMenu } from "../../components/SidebarMenu/SidebarMenu";
 import { WebhookPage } from "../WebhookPage/WebhookPage";
 import { DangerZone } from "./DangerZone";
@@ -19,23 +9,18 @@ import { PredictionsSettings } from "./PredictionsSettings/PredictionsSettings";
 import { StorageSettings } from "./StorageSettings/StorageSettings";
 import "./settings.prefix.css";
 
-const settingsItem = (page, Icon) => ({
-  ...page,
-  menuIcon: <Icon width={20} height={20} aria-hidden />,
-});
-
 export const MenuLayout = ({ children, ...routeProps }) => {
   return (
     <SidebarMenu
       menuItems={[
-        settingsItem(GeneralSettings, LsSettingsSolidIcon),
-        settingsItem(LabelingSettings, LsInterfacesIcon),
-        settingsItem(AnnotationSettings, AnnotationCountIcon),
-        settingsItem(MachineLearningSettings, LsModelIcon),
-        settingsItem(PredictionsSettings, PredictionCountIcon),
-        settingsItem(StorageSettings, LsCloudIcon),
-        settingsItem(WebhookPage, LsWebhookIcon),
-        settingsItem(DangerZone, LsWarningIcon),
+        GeneralSettings,
+        LabelingSettings,
+        AnnotationSettings,
+        MachineLearningSettings,
+        PredictionsSettings,
+        StorageSettings,
+        WebhookPage,
+        DangerZone,
       ].filter(Boolean)}
       path={routeProps.match.url}
       children={children}

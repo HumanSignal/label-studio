@@ -299,13 +299,7 @@ function DataViewInner({
       isFF(FF_DEV_2536) && commonDecoration("unresolved_comment_count", 60, "center"),
       {
         resolver: (col) => col.alias === "agreement",
-        content: (col) => (
-          <span className="inline-flex items-center gap-tightest">
-            {col.original.icon}
-            {col.title}
-          </span>
-        ),
-        style: { width: 168 },
+        style: { width: 130 },
       },
       {
         resolver: (col) => typeof col.alias === "string" && col.alias.startsWith("dimension_agreement_"),

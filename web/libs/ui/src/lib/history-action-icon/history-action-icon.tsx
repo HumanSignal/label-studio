@@ -1,12 +1,5 @@
 import clsx from "clsx";
-import {
-  DownloadSimpleIcon,
-  type Icon,
-  ProhibitIcon,
-  LsReviewRejectedIcon,
-  LsReviewAcceptedIcon,
-  XIcon,
-} from "@humansignal/icons";
+import { DownloadSimpleIcon, type Icon, ProhibitIcon, ThumbsDownIcon, ThumbsUpIcon, XIcon } from "@humansignal/icons";
 // Relative on purpose: the embed-v2 build swaps @humansignal/icons for a slim list (editor-shell/src/icons.ts),
 // and this path keeps the custom icons out of that list.
 import {
@@ -37,14 +30,14 @@ export type HistoryAction = (typeof HISTORY_ACTIONS)[number];
 
 export type HistoryActionIconVariant = "info" | "positive" | "negative" | "prediction";
 
-/** Review outcomes share their marks with the Data Manager counts. */
+/** Icons from design (FIT-3911); the Data Manager column headers use the same ones. */
 const ACTIONS: Record<HistoryAction, { glyph: Icon; variant: HistoryActionIconVariant }> = {
   submitted: { glyph: AnnotationSubmittedIcon, variant: "info" },
   updated: { glyph: AnnotationUpdatedIcon, variant: "info" },
   draft_created: { glyph: AnnotationDraftIcon, variant: "info" },
-  accepted: { glyph: LsReviewAcceptedIcon, variant: "positive" },
-  fixed_and_accepted: { glyph: LsReviewAcceptedIcon, variant: "positive" },
-  rejected: { glyph: LsReviewRejectedIcon, variant: "negative" },
+  accepted: { glyph: ThumbsUpIcon, variant: "positive" },
+  fixed_and_accepted: { glyph: ThumbsUpIcon, variant: "positive" },
+  rejected: { glyph: ThumbsDownIcon, variant: "negative" },
   skipped: { glyph: ProhibitIcon, variant: "negative" },
   deleted_review: { glyph: XIcon, variant: "negative" },
   imported: { glyph: DownloadSimpleIcon, variant: "info" },
@@ -59,7 +52,7 @@ export type HistoryActionIconProps = {
 };
 
 /**
- * The icon that marks an annotation history row, in the action's colour. Decorative, so always pair it with
+ * The outline icon that marks an annotation history row, in the action's colour. Decorative, so always pair it with
  * the action label as text.
  */
 export const HistoryActionIcon = ({ action, className }: HistoryActionIconProps) => {

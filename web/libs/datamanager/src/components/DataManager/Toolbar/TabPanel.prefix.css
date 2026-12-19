@@ -1,19 +1,6 @@
 .tab-panel {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-tight);
   padding: 12px 16px;
   background-color: var(--color-neutral-background);
   justify-content: space-between;
-
-  & > .space-dm {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-
-    /* Let the Columns trigger share a row with the other toolbar buttons. */
-    & > button {
-      width: max-content;
-    }
-  }
 }
