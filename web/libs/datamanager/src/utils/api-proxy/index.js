@@ -299,14 +299,14 @@ export class APIProxy {
         // Use TanStack Query cache for GET requests only if queryCacheParams is present
         if (requestMethod === "GET" && queryCacheParams) {
           const cacheKey = [queryCacheParams.keyPrefix, paramsForRequest];
-          return queryClient.fetchQuery({
+          return await queryClient.fetchQuery({
             queryKey: cacheKey,
             queryFn: doFetch,
             staleTime: shouldBypassCache ? undefined : queryCacheParams.staleTime,
           });
         }
         // Non-GET requests or no __useQueryCache: no cache
-        return doFetch();
+        return await doFetch();
       } catch (exception) {
         responseResult = this.generateException(exception);
       }
