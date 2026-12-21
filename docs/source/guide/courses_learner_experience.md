@@ -69,7 +69,7 @@ If a course has no pages, you see **This course has no pages yet.** If the cours
 
 ## Take a quiz
 
-Quizzes appear inside course pages. A course can include required quizzes, which you must pass to continue, and practice quizzes, which are optional. Questions can be single choice, multi-select, column matching, or ordering.
+Quizzes appear inside course pages. A course can include required quizzes, which you must pass to continue, and practice quizzes, which are optional. Questions can be single choice, multi-select, column matching, or ranking.
 
 ![An annotator answering quiz questions](/images/courses/course-quiz-learner.png)
 

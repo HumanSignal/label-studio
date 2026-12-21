@@ -209,6 +209,20 @@ describe("AnnotationHistory acting role badge (UTC-1719)", () => {
     expect(getAllByTestId("tooltip")[0]).toHaveTextContent(/ acting as Reviewer$/);
   });
 
+  it("draws each action with the shared HistoryActionIcon tile (FIT-3911)", () => {
+    const { getAllByTestId } = renderWithHistory([
+      { actionType: "accepted" },
+      { actionType: "skipped" },
+      { actionType: "updated" },
+    ]);
+
+    expect(getAllByTestId("history-action-icon").map((el) => el.getAttribute("data-action"))).toEqual([
+      "accepted",
+      "skipped",
+      "updated",
+    ]);
+  });
+
   it("shows nothing extra for normal entries and unknown codes", () => {
     const { queryByTestId } = renderWithHistory([
       { acting_role: null },

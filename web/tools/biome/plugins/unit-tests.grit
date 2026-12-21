@@ -1,0 +1,41 @@
+language js(jsx)
+
+or {
+  `$fn($args)` as $call where {
+    $fn <: or {
+      `Bun.sleep`,
+      `Bun.sleepSync`
+    },
+    $args <: not `0`,
+    register_diagnostic(span=$call, message="[unit/sleep] Wait for the event or advance a test clock instead of sleeping.", severity="error")
+  },
+  `$fn($args)` as $call where {
+    $fn <: or {
+      `jest.mock`,
+      `jest.doMock`
+    },
+    register_diagnostic(span=$call, message="[unit/jest-mock] Use a scoped spy or provider. Bun module overrides persist between tests.", severity="error")
+  },
+  `$fn($args)` as $call where {
+    $fn <: or {
+      `mock.module`,
+      `mockModule`
+    },
+    register_diagnostic(span=$call, message="[unit/module-mock] Prefer a scoped spy or provider. Replacing a module forces this file to initialize its own environment.", severity="warn")
+  },
+  `beforeAll($args)` as $call where {
+    $args <: contains or {
+      `useFakeTimers($opts)`,
+      `jest.useFakeTimers($opts)`
+    },
+    register_diagnostic(span=$call, message="[unit/suite-clock] Start fake timers in the test or beforeEach. Cleanup restores the clock after each test.", severity="error")
+  },
+  or {
+    `new Promise($body)`,
+    `new Promise<$type>($body)`
+  } where {
+    $body <: contains `setTimeout($done, $ms)`,
+    $ms <: r"[1-9][0-9_]*",
+    register_diagnostic(span=$ms, message="[unit/timed-wait] Replace a fixed wait with a completion signal or advance a test clock.", severity="warn")
+  }
+}

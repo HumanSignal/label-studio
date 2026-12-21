@@ -22,6 +22,7 @@ describe("BoundingBox", () => {
 
   beforeEach(() => {
     clearAllMocks();
+    Geometry.getDOMBBox.mockReset();
   });
 
   describe("class", () => {

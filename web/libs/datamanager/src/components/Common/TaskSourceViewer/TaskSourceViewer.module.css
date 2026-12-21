@@ -44,24 +44,3 @@
   border-radius: var(--corner-radius-small);
   border: 1px solid var(--color-neutral-border);
 }
-
-.skeletonLine {
-  height: 14px;
-  border-radius: 4px;
-  background: var(--color-neutral-border);
-  animation: shimmer 1.3s ease infinite;
-}
-
-@keyframes shimmer {
-  0% {
-    opacity: 0.4;
-  }
-
-  50% {
-    opacity: 0.7;
-  }
-
-  100% {
-    opacity: 0.4;
-  }
-}

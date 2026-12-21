@@ -1,6 +1,6 @@
 import { type FC, useEffect, useRef } from "react";
 import { observer } from "mobx-react";
-import { Spin } from "antd";
+import { Spinner } from "@humansignal/ui";
 
 import { cn } from "../../utils/bem";
 import { CommentForm } from "./Comment/CommentForm";
@@ -12,9 +12,8 @@ import "./Comments.prefix.css";
 // FIT-720: Skeleton loader for comments while fetching
 const CommentsLoadingSkeleton: FC = () => (
   <div className={cn("comments").elem("loading").toClassName()}>
-    <div style={{ display: "flex", justifyContent: "center", alignItems: "center", padding: "40px 0" }}>
-      <Spin size="default" />
-      <span style={{ marginLeft: 12, color: "#999" }}>Loading comments...</span>
+    <div className="py-widest">
+      <Spinner label="Loading comments" />
     </div>
   </div>
 );

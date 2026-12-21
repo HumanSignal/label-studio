@@ -31,11 +31,15 @@ export default function (
     screenshotsFolder: localPath("output/screenshots"),
     downloadsFolder: localPath("output/downloads"),
     trashAssetsBeforeRuns: false,
-    numTestsKeptInMemory: 1,
+    experimentalMemoryManagement: true,
+    numTestsKeptInMemory: 0,
     env: {
       coverage: COLLECT_COVERAGE,
       DEFAULT_CPU_THROTTLING: process.env.DEFAULT_CPU_THROTTLING ? Number(process.env.DEFAULT_CPU_THROTTLING) : null,
       DEFAULT_NETWORK_THROTTLING: process.env.DEFAULT_NETWORK_THROTTLING || null,
+    },
+    expose: {
+      coverage: COLLECT_COVERAGE,
     },
     e2e: {
       specPattern: localPath("tests/integration/**/*.cy.{js,jsx,ts,tsx}"),
@@ -52,7 +56,7 @@ export default function (
         });
 
         addMatchImageSnapshotPlugin(on, config);
-        coverageParallel(on, config);
+        coverageParallel(on, config, { rootDir: root });
         on("task", { ...tasks });
         installLogsPrinter(on, {
           outputVerbose: false,

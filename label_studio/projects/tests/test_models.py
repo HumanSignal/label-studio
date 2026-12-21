@@ -1,7 +1,10 @@
 """Tests for projects.models (Project model and related logic)."""
 
 from datetime import timedelta
+from unittest import skipUnless
 
+from django.contrib.postgres.search import SearchQuery
+from django.db import connection
 from django.test import TestCase
 from django.utils import timezone
 from projects.models import Project
@@ -184,3 +187,62 @@ class TestDeletePredictionsBumpsTaskUpdatedAt(TestCase):
         other_version.refresh_from_db()
         assert affected.updated_at > stale
         assert other_version.updated_at == stale
+
+
+@skipUnless(connection.vendor == 'postgresql', 'search_vector is a tsvector only on PostgreSQL')
+class TestProjectSearchVector(TestCase):
+    """UTC-1785: a trigger keeps project.search_vector current (it used to be a generated column)"""
+
+    @staticmethod
+    def matches(project, word):
+        query = SearchQuery(f"'{word}':*", search_type='raw', config='simple')
+        return Project.objects.filter(pk=project.pk, search_vector=query).exists()
+
+    def test_computed_on_insert(self):
+        project = ProjectFactory(title='Quokka census', description='Counting marsupials')
+
+        assert self.matches(project, 'quokka')
+        assert self.matches(project, 'marsupi')
+        assert self.matches(project, str(project.id))
+
+    def test_new_instance_holds_the_stored_value(self):
+        """INSERT ... RETURNING reads the trigger's value back, as Django did for the GeneratedField"""
+        project = ProjectFactory(title='Quokka census')
+
+        assert project.search_vector
+        assert project.search_vector == Project.objects.values_list('search_vector', flat=True).get(pk=project.pk)
+
+    def test_recomputed_when_title_or_description_changes(self):
+        project = ProjectFactory(title='Quokka census', description='Counting marsupials')
+
+        project.title = 'Wombat census'
+        project.save()
+        assert self.matches(project, 'wombat')
+        assert not self.matches(project, 'quokka')
+
+        Project.objects.filter(pk=project.pk).update(description='Echidna spines')
+        assert self.matches(project, 'echidna')
+        assert not self.matches(project, 'marsupi')
+
+    def test_kept_when_other_fields_change(self):
+        project = ProjectFactory(title='Quokka census')
+
+        Project.objects.filter(pk=project.pk).update(maximum_annotations=3)
+
+        assert self.matches(project, 'quokka')
+
+    def test_direct_writes_are_overwritten(self):
+        project = ProjectFactory(title='Quokka census')
+
+        Project.objects.filter(pk=project.pk).update(search_vector="'unrelated':1")
+
+        assert self.matches(project, 'quokka')
+        assert not self.matches(project, 'unrelated')
+
+    def test_100_character_title_is_stored_and_searchable(self):
+        title = 'platypus ' + 'x' * 91
+        project = ProjectFactory(title=title)
+
+        project.refresh_from_db()
+        assert project.title == title
+        assert self.matches(project, 'platypus')

@@ -4,9 +4,17 @@ import {
   FF_INTERFACES,
   FF_INTERFACES_AGENT_WORKFLOW,
   FF_INTERFACES_SCENARIOS,
+  FF_LSE_PROJECT_DASHBOARDS_V3_AGREEMENT_OVER_TIME,
   FF_NEW_STORAGES,
   FF_SEGMENT_ANYTHING_ML_BACKEND,
 } from "./flags";
+
+/**
+ * Flags that must default to OFF even when ``feature_flags_default_value`` is ``true``
+ * (on-prem / LSO offline defaults), so existing customers see zero behavior change unless
+ * explicitly targeted in LaunchDarkly or enabled via environment variable.
+ */
+const FAIL_CLOSED_FLAGS = new Set<string>([FF_LSE_PROJECT_DASHBOARDS_V3_AGREEMENT_OVER_TIME]);
 
 const FLAGS_OVERRIDE: Record<string, boolean> = {
   // While it's safe to have overrides living here forever,
@@ -25,7 +33,7 @@ const FLAGS_OVERRIDE: Record<string, boolean> = {
  */
 export const isActive = (id: string) => {
   const flags = window.APP_SETTINGS?.feature_flags || {};
-  const defaultValue = window.APP_SETTINGS?.feature_flags_default_value === true;
+  const defaultValue = FAIL_CLOSED_FLAGS.has(id) ? false : window.APP_SETTINGS?.feature_flags_default_value === true;
   const isSentryOSS =
     window?.APP_SETTINGS?.sentry_environment === "opensource" || process.env.NODE_ENV === "development";
 
@@ -58,7 +66,7 @@ export function isFF(id: string) {
   return isFlagEnabled(
     id,
     window.APP_SETTINGS?.feature_flags || {},
-    window.APP_SETTINGS?.feature_flags_default_value === true,
+    FAIL_CLOSED_FLAGS.has(id) ? false : window.APP_SETTINGS?.feature_flags_default_value === true,
   );
 }
 

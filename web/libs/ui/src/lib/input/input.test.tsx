@@ -233,6 +233,31 @@ describe("Input", () => {
       expect(input.type).toBe("text");
       expect(screen.getByRole("button", { name: "Hide password" }).getAttribute("aria-pressed")).toBe("true");
     });
+
+    it("runs onReveal first and shows the value only when it resolves true", async () => {
+      let resolve: (ok: boolean) => void = () => {};
+      const onReveal = mock(() => new Promise<boolean>((r) => (resolve = r)));
+      render(<Input aria-label="Token" type="password" revealable onReveal={onReveal} value="abc" readOnly />);
+      const input = screen.getByLabelText("Token") as HTMLInputElement;
+
+      fireEvent.click(screen.getByRole("button", { name: "Show password" }));
+      expect(onReveal).toHaveBeenCalledTimes(1);
+      expect(input.type).toBe("password");
+      await act(async () => resolve(true));
+      expect(input.type).toBe("text");
+
+      fireEvent.click(screen.getByRole("button", { name: "Hide password" }));
+      expect(input.type).toBe("password");
+      expect(onReveal).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the value hidden when onReveal resolves false", async () => {
+      render(<Input aria-label="Token" type="password" revealable onReveal={async () => false} value="" readOnly />);
+
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "Show password" })));
+      expect((screen.getByLabelText("Token") as HTMLInputElement).type).toBe("password");
+      expect(screen.getByRole("button", { name: "Show password" })).toBeTruthy();
+    });
   });
 
   describe("copyable", () => {

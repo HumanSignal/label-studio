@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useStateWithCallback } from "./use-state-with-callback";
 import { Button, ButtonGroup } from "../button/button";
 import { Typography } from "../typography/typography";
@@ -29,6 +29,7 @@ type SimpleInputProps = {
   value?: string;
   defaultValue?: string;
   error?: boolean;
+  onBlur?: React.FocusEventHandler<HTMLInputElement>;
   onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
   suppressValueTracker?: boolean;
 };
@@ -72,8 +73,6 @@ export const DateTimeInput = ({
   const [meridiem, setMeridiem] = useState(
     formValuesDate?.[side]?.meridiem || findMeridian(selectedDates?.[side].hour),
   );
-
-  const inputContainer = useRef<HTMLDivElement>(null);
 
   const dateInputUpdate = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { value, nextIndex } = deleteWhileTypingDate(e, dateString);
@@ -169,8 +168,7 @@ export const DateTimeInput = ({
       });
   };
 
-  const resetOnFocusOut = (event: FocusEvent, field: Field) => {
-    const target = event.target as HTMLInputElement;
+  const resetOnFocusOut = (target: HTMLInputElement, field: Field) => {
     const timeMasked = forceFourDigitsWithColinTime(target?.value || "");
     const dateMasked = inputWithMask(target?.value || "");
     const valid = field === Field.date ? isValidDate(String(dateMasked)) : isValidTime(timeMasked);
@@ -206,33 +204,12 @@ export const DateTimeInput = ({
     }
   }, [resetTime, formValuesDate, selectedDates, side, setTimeReset]);
 
-  useEffect(() => {
-    const startInput = inputContainer.current?.querySelector(`#${side}-input`);
-    const timeInput = inputContainer.current?.querySelector(`#${side}-time-input`);
-
-    if (startInput) {
-      startInput.addEventListener("focusout", (e) => resetOnFocusOut(e as FocusEvent, Field.date));
-    }
-    if (timeInput) {
-      timeInput.addEventListener("focusout", (e) => resetOnFocusOut(e as FocusEvent, Field.time));
-    }
-
-    return () => {
-      if (startInput) {
-        startInput.removeEventListener("focusout", (e) => resetOnFocusOut(e as FocusEvent, Field.date));
-      }
-      if (timeInput) {
-        timeInput.removeEventListener("focusout", (e) => resetOnFocusOut(e as FocusEvent, Field.time));
-      }
-    };
-  }, [side]);
-
   const invalidDateOutOfFocus = !validDate && !focusTracker[Field.date];
   const invalidTimeOutOfFocus = !validTime && !focusTracker[Field.time];
   const bothInvalid = invalidDateOutOfFocus && invalidTimeOutOfFocus;
 
   return (
-    <div ref={inputContainer} className={styles.inputContainer}>
+    <div className={styles.inputContainer}>
       <div className={clsx(styles.validationSwitcher, { [styles.invalid]: invalidDateOutOfFocus })}>
         <SimpleInput
           data-testid="date-input"
@@ -241,6 +218,7 @@ export const DateTimeInput = ({
           error={invalidDateOutOfFocus}
           value={dateString}
           onChange={dateInputUpdate}
+          onBlur={(event) => resetOnFocusOut(event.currentTarget, Field.date)}
         />
         {invalidDateOutOfFocus && !bothInvalid && (
           <Typography variant="body" size="smaller" className={styles.errorText}>
@@ -262,6 +240,7 @@ export const DateTimeInput = ({
               error={invalidTimeOutOfFocus}
               value={timeString}
               onChange={timeInputUpdate}
+              onBlur={(event) => resetOnFocusOut(event.currentTarget, Field.time)}
               className={styles.timeInput}
             />
             {invalidTimeOutOfFocus && !bothInvalid && (

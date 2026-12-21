@@ -134,8 +134,8 @@ export class Network {
     ).as(alias);
 
     const controls: RequestControls = {
-      releaseRequest: () => cy.wait(0).then(() => resolveRequest()),
-      rejectRequest: () => cy.wait(0).then(() => rejectRequest()),
+      releaseRequest: () => cy.then(() => resolveRequest()),
+      rejectRequest: () => cy.then(() => rejectRequest()),
     };
 
     Network.controlledDelays.set(alias, controls);

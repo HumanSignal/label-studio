@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 
+from core.utils.org_urls import build_org_url
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -152,11 +153,15 @@ class LocalFilesImportStorageBase(LocalFilesMixin, ImportStorage):
         path = Path(key)
         if self.use_blob_urls:
             # include self-hosted links pointed to local resources via
-            # {settings.HOSTNAME}/data/local-files?d=<path/to/local/dir>
+            # {org origin}/data/local-files?d=<path/to/local/dir> -- FIT-2966: org primary domain
+            # when host enforcement is enabled for this storage's project org; otherwise
+            # byte-for-byte today's HOSTNAME-based value.
             document_root = Path(settings.LOCAL_FILES_DOCUMENT_ROOT)
             relative_path = str(path.relative_to(document_root))
             task = {
-                settings.DATA_UNDEFINED_NAME: f'{settings.HOSTNAME}/data/local-files/?d={quote(str(relative_path))}'
+                settings.DATA_UNDEFINED_NAME: build_org_url(
+                    f'/data/local-files/?d={quote(str(relative_path))}', self.project.organization
+                )
             }
             return [StorageObject(key=key, task_data=task)]
 

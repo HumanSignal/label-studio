@@ -53,10 +53,7 @@ export const setActive = (state: Record<string, PanelBBox>, key: string, tabInde
     ...state,
     [key]: {
       ...state[key],
-      panelViews: state[key].panelViews.map((view, index) => {
-        view.active = index === tabIndex;
-        return view;
-      }),
+      panelViews: state[key].panelViews.map((view, index) => ({ ...view, active: index === tabIndex })),
     },
   };
 

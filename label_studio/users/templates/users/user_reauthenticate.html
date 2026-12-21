@@ -1,0 +1,19 @@
+{% extends 'simple.html' %}
+{% load static %}
+
+{% block head %}
+  <link rel="stylesheet" href="{{ settings.HOSTNAME }}{% static 'css/login.css' %}"/>
+{% endblock %}
+
+{% block content %}
+<div class="login_page">
+  <h1>Sign in again to confirm it's you</h1>
+  <p>You will be signed out. After you sign in, you return to the page you were on.</p>
+  <form id="reauthenticate-confirm-form" method="post" action="{% url 'user-reauthenticate' %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}"/>
+    <p><button id="reauthenticate-confirm" type="submit" class="ls-button ls-button_look_primary">Sign in again</button></p>
+  </form>
+  <p><a href="{{ next }}">Cancel</a></p>
+</div>
+{% endblock %}

@@ -6,6 +6,7 @@ from urllib.parse import quote
 from core.feature_flags import flag_set
 from core.middleware import enforce_csrf_checks
 from core.utils.common import load_func
+from core.utils.org_urls import get_org_origin
 from django.conf import settings
 from django.contrib import auth
 from django.contrib.auth.decorators import login_required
@@ -21,12 +22,16 @@ from users.functions import login, proceed_registration
 logger = logging.getLogger()
 
 
-def _logout_redirect_url():
+def _logout_redirect_url(request):
     if settings.LOGOUT_REDIRECT_URL:
         return settings.LOGOUT_REDIRECT_URL
 
-    if settings.HOSTNAME:
-        redirect_url = settings.HOSTNAME
+    # FIT-2965: org-domain origin when host enforcement is enabled for the request's resolved
+    # organization (LSE only -- request.organization is set by OrganizationHostMiddleware; LSO has
+    # no org-domain concept, so get_org_origin() here is exactly settings.HOSTNAME, unchanged).
+    redirect_origin = get_org_origin(getattr(request, 'organization', None))
+    if redirect_origin:
+        redirect_url = redirect_origin
         if not redirect_url.endswith('/'):
             redirect_url += '/'
         return redirect_url
@@ -39,10 +44,10 @@ def logout(request):
         # GET must not end the session: any third-party page can trigger a top-level GET navigation
         if request.user.is_authenticated:
             return render(request, 'users/user_logout.html')
-        return redirect(_logout_redirect_url())
+        return redirect(_logout_redirect_url(request))
 
     auth.logout(request)
-    return redirect(_logout_redirect_url())
+    return redirect(_logout_redirect_url(request))
 
 
 # Set directly instead of @enforce_csrf_checks so the check does not depend on USE_ENFORCE_CSRF_CHECKS
@@ -151,14 +156,26 @@ def user_login(request):
     return render(request, 'users/user_login.html', {'form': form, 'next': quote(next_page)})
 
 
+@require_http_methods(['GET', 'POST'])
 @login_required
 def user_reauthenticate(request):
-    """Sign out and back in to prove identity for a step-up protected action (users/step_up.py)."""
-    next_url = request.GET.get('next') or '/'
+    """Sign out and back in to prove identity for a step-up protected action (users/step_up.py).
+
+    GET only renders a confirmation page: any third-party page can trigger a top-level GET navigation.
+    The session ends on a POST with a CSRF token.
+    """
+    next_url = request.POST.get('next') or request.GET.get('next') or '/'
     if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
         next_url = '/'
+    if request.method == 'GET':
+        return render(request, 'users/user_reauthenticate.html', {'next': next_url})
+
     auth.logout(request)
     return redirect(f'{reverse("user-login")}?next={quote(next_url)}')
+
+
+# Set directly instead of @enforce_csrf_checks so the check does not depend on USE_ENFORCE_CSRF_CHECKS
+user_reauthenticate._dont_enforce_csrf_checks = False
 
 
 @login_required

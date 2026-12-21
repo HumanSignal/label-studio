@@ -7,6 +7,7 @@ import { types } from "mobx-state-tree";
 mockModule("../../../tags/object/Audio/model", () => {
   const { types } = require("mobx-state-tree");
   return {
+    __skipMerge: true,
     AudioModel: types
       .model("AudioModel", {
         id: types.identifier,
@@ -18,12 +19,12 @@ mockModule("../../../tags/object/Audio/model", () => {
   };
 });
 
-import { AudioRegionModel } from "../AudioRegionModel";
+const { AudioRegionModel } = await import("../AudioRegionModel");
 import NormalizationMixin from "../../../mixins/Normalization";
 import RegionsMixin from "../../../mixins/Regions";
 import { AreaMixin } from "../../../mixins/AreaMixin";
 import { EditableRegion } from "../../EditableRegion";
-import { AudioModel } from "../../../tags/object/Audio/model";
+const { AudioModel } = await import("../../../tags/object/Audio/model");
 
 const EditableAudioModel = types.model("EditableAudioModel", {}).volatile(() => ({
   editableFields: [

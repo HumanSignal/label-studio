@@ -172,28 +172,8 @@
     grid-auto-columns: max-content;
 
     &-item {
-      --icon-color: var(--color-neutral-background);
-
       display: flex;
       align-items: center;
-
-      & .project-card__icon {
-        color: var(--icon-color);
-      }
-
-      &_type {
-        &_completed {
-          --icon-color: var(--color-positive-icon);
-        }
-
-        &_rejected {
-          --icon-color: var(--color-negative-icon);
-        }
-
-        &_predictions {
-          --icon-color: var(--color-primary-icon);
-        }
-      }
     }
   }
 

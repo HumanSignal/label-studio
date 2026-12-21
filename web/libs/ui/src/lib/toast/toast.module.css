@@ -92,6 +92,8 @@
   --border-color: var(--color-surface-border);
   --hover-color: var(--color-neutral-inverted-surface-hover);
   --padding: var(--toast-spacing);
+  --toast-text-color: var(--text-color);
+  --toast-hover-color: var(--hover-color);
 
   display: flex;
   align-items: center;
@@ -136,24 +138,14 @@
     }
   }
 
-  &__close {
-    width: 24px;
-    min-width: 40px;
-    min-height: 40px;
-    height: 40px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 24px;
-    padding: 0;
-    border: none;
-    background: none;
-    cursor: pointer;
-    border-radius: 0;
+  /* Design-system Button (ghost, small) recolored to sit on the toast surface */
+  & &__close {
+    --text-outline: var(--toast-text-color);
+    --background-color-hover-outline: var(--toast-hover-color);
+    --background-color-active-outline: var(--toast-hover-color);
 
-    &:hover {
-      background-color: var(--hover-color);
-    }
+    flex: none;
+    margin-right: var(--spacing-tighter);
   }
 
   &_info {

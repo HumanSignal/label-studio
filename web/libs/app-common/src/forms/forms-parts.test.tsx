@@ -14,6 +14,7 @@ const {
   FormCheckboxGroup,
   FormInput,
   FormMessage,
+  FormModal,
   FormSection,
   FormSelect,
   FormToggle,
@@ -26,6 +27,7 @@ const {
   useAppForm,
   useFormRows,
   useFormValues,
+  useOpenCount,
 } = await import("./index");
 type ServerFieldGroup = import("./index").ServerFieldGroup;
 
@@ -77,12 +79,21 @@ afterEach(() => {
 
 const settingsSchema = z.object({ title: requiredText("Enter a name"), url: url() });
 
-function SettingsForm({ savedMessage }: { savedMessage?: string }) {
+function SettingsForm({
+  savedMessage,
+  allowUnchanged,
+  onUnchanged,
+}: {
+  savedMessage?: string;
+  allowUnchanged?: boolean;
+  onUnchanged?: () => void;
+}) {
   const form = useAppForm({
     schema: settingsSchema,
     values: { title: "Sentiment", url: "https://ml.example.com" },
     action: "updateProject",
     savedMessage,
+    onUnchanged,
   });
   return (
     <Form form={form}>
@@ -90,9 +101,12 @@ function SettingsForm({ savedMessage }: { savedMessage?: string }) {
         <FormInput form={form} name="title" label="Name" />
         <FormInput form={form} name="url" label="Backend URL" />
         <FormMessage />
-        <FormActions start={<span>2 fields</span>}>
+        <FormActions start={<span>2 fields</span>} allowUnchanged={allowUnchanged}>
           <Button type="button" look="outlined">
             Cancel
+          </Button>
+          <Button type="button" look="outlined" onClick={() => void form.submit()}>
+            Submit From Code
           </Button>
         </FormActions>
       </FormSection>
@@ -100,12 +114,27 @@ function SettingsForm({ savedMessage }: { savedMessage?: string }) {
   );
 }
 
+function EmptyForm({ disabledReason }: { disabledReason?: string }) {
+  const form = useAppForm({
+    schema: settingsSchema,
+    defaultValues: { title: "", url: "" },
+    action: "createProject",
+  });
+  return (
+    <Form form={form}>
+      <FormInput form={form} name="title" label="Name" />
+      <FormInput form={form} name="url" label="Backend URL" />
+      {disabledReason ? <FormActions disabled disabledReason={disabledReason} /> : <FormActions />}
+    </Form>
+  );
+}
+
 describe("FormActions", () => {
-  it("is disabled with nothing to save, waits while saving and shows Saved for a moment", async () => {
+  it("is enabled with nothing changed, waits while saving and shows Saved for a moment", async () => {
     const { callApi, settle } = manualApi();
     const { show } = withApi(<SettingsForm savedMessage="Settings saved successfully" />, callApi);
 
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).not.toBeDisabled();
 
     type("Name", "Sentiment v2");
     expect(screen.getByRole("button", { name: "Save" })).not.toBeDisabled();
@@ -136,6 +165,86 @@ describe("FormActions", () => {
     expect(screen.getByText("A model with this name already exists")).toBeInTheDocument();
   });
 
+  it("shows the field errors on Save instead of waiting for a change", async () => {
+    const callApi = mock();
+    withApi(<EmptyForm />, callApi);
+
+    await click("Save");
+
+    expect(screen.getByText("Enter a name")).toBeInTheDocument();
+    expect(screen.getByLabelText("Name")).toHaveAttribute("aria-invalid", "true");
+    expect(callApi).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing on Save with valid values and nothing changed, and says so in a toast", async () => {
+    const callApi = mock();
+    const { show } = withApi(<SettingsForm savedMessage="Settings saved successfully" />, callApi);
+
+    await click("Save");
+
+    await waitFor(() => expect(show).toHaveBeenCalledWith({ message: "No changes to save", type: "info" }));
+    expect(show).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Saved" })).not.toBeInTheDocument();
+    expect(callApi).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing on Enter with nothing changed either", async () => {
+    const callApi = mock();
+    const { show } = withApi(<SettingsForm />, callApi);
+
+    await act(async () => {
+      fireEvent.submit(screen.getByLabelText("Name").closest("form") as HTMLFormElement);
+    });
+
+    await waitFor(() => expect(show).toHaveBeenCalledWith({ message: "No changes to save", type: "info" }));
+    expect(callApi).not.toHaveBeenCalled();
+  });
+
+  it("runs onUnchanged instead of a request, so a modal can close", async () => {
+    const callApi = mock();
+    const onUnchanged = mock();
+    const { show } = withApi(<SettingsForm onUnchanged={onUnchanged} />, callApi);
+
+    await click("Save");
+
+    await waitFor(() => expect(onUnchanged).toHaveBeenCalledTimes(1));
+    expect(callApi).not.toHaveBeenCalled();
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  it("sends unchanged values when the form allows it", async () => {
+    const { callApi, settle } = manualApi();
+    withApi(<SettingsForm allowUnchanged />, callApi);
+
+    await click("Save");
+
+    expect(callApi).toHaveBeenCalledTimes(1);
+    expect(bodyOf(callApi)).toEqual({ title: "Sentiment", url: "https://ml.example.com" });
+    await settle();
+    expect(screen.getByRole("button", { name: "Saved" })).toBeInTheDocument();
+  });
+
+  it("sends unchanged values when the form submits itself from code", async () => {
+    const { callApi } = manualApi();
+    withApi(<SettingsForm />, callApi);
+
+    await click("Submit From Code");
+
+    expect(callApi).toHaveBeenCalledTimes(1);
+  });
+
+  it("explains a disabled Save in a tooltip", async () => {
+    withApi(<EmptyForm disabledReason="Only the organization owner can change this." />, mock());
+
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toBeDisabled();
+    await act(async () => {
+      fireEvent.mouseEnter(save.parentElement ?? save);
+    });
+    expect(await screen.findByText("Only the organization owner can change this.")).toBeInTheDocument();
+  });
+
   it("renders the section header, the extra buttons and the start slot", () => {
     withApi(<SettingsForm />, mock());
 
@@ -144,6 +253,119 @@ describe("FormActions", () => {
     expect(screen.getByRole("button", { name: "Test" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
     expect(screen.getByText("2 fields")).toBeInTheDocument();
+  });
+});
+
+function ModalForm({ before }: { before?: ReactNode }) {
+  const form = useAppForm({
+    schema: settingsSchema,
+    values: { title: "Sentiment", url: "https://ml.example.com" },
+    action: "updateProject",
+  });
+  return (
+    <FormModal
+      form={form}
+      open
+      title="Edit model"
+      before={before}
+      actions={
+        <FormActions saveLabel="Save Model" start={<span>2 fields</span>}>
+          <Button type="button" look="outlined">
+            Cancel
+          </Button>
+        </FormActions>
+      }
+    >
+      <FormInput form={form} name="title" label="Name" />
+      <FormInput form={form} name="url" label="Backend URL" />
+      <FormMessage />
+    </FormModal>
+  );
+}
+
+describe("FormModal", () => {
+  it("puts the actions in the modal footer, outside the form element", () => {
+    withApi(<ModalForm />, mock());
+
+    const footer = screen.getByTestId("modal-window-footer");
+    const save = screen.getByRole("button", { name: "Save Model" });
+    expect(footer).toContainElement(save);
+    expect(footer).toContainElement(screen.getByRole("button", { name: "Cancel" }));
+    expect(footer).toContainElement(screen.getByText("2 fields"));
+    expect(save.closest("form")).toBeNull();
+    expect(save.getAttribute("form")).toBe(screen.getByLabelText("Name").closest("form")?.id ?? "missing");
+  });
+
+  it("puts the before content above the form, where its buttons cannot submit it", async () => {
+    const callApi = mock();
+    withApi(
+      <ModalForm
+        before={
+          <Button look="outlined" onClick={() => {}}>
+            Copy link
+          </Button>
+        }
+      />,
+      callApi,
+    );
+
+    const copy = screen.getByRole("button", { name: "Copy link" });
+    expect(copy.closest("form")).toBeNull();
+    type("Name", "Sentiment v2");
+    await click("Copy link");
+    expect(callApi).not.toHaveBeenCalled();
+  });
+
+  it("submits from the footer and carries the state of the form", async () => {
+    const { callApi, settle } = manualApi();
+    withApi(<ModalForm />, callApi);
+
+    expect(screen.getByRole("button", { name: "Save Model" })).not.toBeDisabled();
+    type("Name", "Sentiment v2");
+    await click("Save Model");
+
+    expect(callApi).toHaveBeenCalledTimes(1);
+    expect(bodyOf(callApi).title).toBe("Sentiment v2");
+    expect(screen.getByRole("button", { name: /Saving/ })).toBeDisabled();
+    await settle();
+    expect(screen.getByRole("button", { name: "Saved" })).toBeInTheDocument();
+  });
+
+  it("shows the field errors of an invalid submit from the footer", async () => {
+    const callApi = mock();
+    withApi(<ModalForm />, callApi);
+
+    type("Name", "");
+    await click("Save Model");
+
+    expect(callApi).not.toHaveBeenCalled();
+    expect(await screen.findByText("Enter a name")).toBeInTheDocument();
+  });
+
+  it("still submits on Enter in a field", async () => {
+    const { callApi } = manualApi();
+    withApi(<ModalForm />, callApi);
+
+    type("Name", "Sentiment v2");
+    await act(async () => {
+      fireEvent.submit(screen.getByLabelText("Name").closest("form") as HTMLFormElement);
+    });
+
+    expect(callApi).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useOpenCount", () => {
+  it("counts each opening, starting at 0 while it has never opened", () => {
+    const Count = ({ open }: { open: boolean }) => <span>{useOpenCount(open)}</span>;
+    const { rerender } = render(<Count open={false} />);
+    expect(screen.getByText("0")).toBeInTheDocument();
+    rerender(<Count open />);
+    expect(screen.getByText("1")).toBeInTheDocument();
+    rerender(<Count open={false} />);
+    expect(screen.getByText("1")).toBeInTheDocument();
+    rerender(<Count open />);
+    expect(screen.getByText("2")).toBeInTheDocument();
   });
 });
 
@@ -457,7 +679,7 @@ function MetricForm({ onFieldsChange }: { onFieldsChange: () => void }) {
   return (
     <Form form={form}>
       <ServerFields form={form} groups={metricGroups("iou")} onFieldsChange={onFieldsChange} />
-      <FormActions allowUnchanged />
+      <FormActions />
     </Form>
   );
 }
@@ -568,7 +790,7 @@ describe("review fixes", () => {
           Fix
         </Button>
         <FormMessage />
-        <FormActions allowUnchanged />
+        <FormActions />
       </Form>
     );
   }
@@ -790,7 +1012,7 @@ describe("second review fixes", () => {
         <FormInput form={form} name="a" label="A" />
         <FormInput form={form} name="b" label="B" />
         <FormMessage />
-        <FormActions allowUnchanged />
+        <FormActions />
       </Form>
     );
   }
@@ -866,7 +1088,7 @@ describe("second review fixes", () => {
           description="HTTP verb"
           options={[{ value: "POST", label: "POST" }]}
         />
-        <FormActions allowUnchanged />
+        <FormActions />
       </Form>
     );
   }
@@ -929,5 +1151,80 @@ describe("FormSection", () => {
     );
     expect(screen.getByText("Where requests go.").className).toContain("text-neutral-content-subtler");
     expect(screen.getByText("Sent with every request.").className).toContain("text-neutral-content-subtler");
+  });
+});
+
+describe("errorToast", () => {
+  const schema = z.object({ name: z.string().min(1, "Name is required") });
+
+  function ToastForm({ onSubmit, failureMessage }: { onSubmit?: () => unknown; failureMessage?: () => string | null }) {
+    const form = useAppForm({
+      schema,
+      defaultValues: { name: "" },
+      action: "saveThing",
+      onSubmit,
+      failureMessage,
+      errorToast: "Failed to save the thing",
+    });
+    return (
+      <Form form={form}>
+        <FormInput form={form} name="name" label="Name" />
+        <FormMessage />
+        <FormActions />
+      </Form>
+    );
+  }
+
+  it("shows the server's reason in an error toast, not on the field or in FormMessage", async () => {
+    const callApi = mock(async () => failed({ validation_errors: { name: ["Name is taken."] } }));
+    const { show } = withApi(<ToastForm />, callApi);
+
+    type("Name", "Alpha");
+    await click("Save");
+
+    await waitFor(() => expect(show).toHaveBeenCalledWith({ message: "Name is taken.", type: "error" }));
+    expect(screen.queryByText("Name is taken.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("falls back to its own message when the server gives no reason", async () => {
+    const callApi = mock(async () => ({ $meta: { ok: false, status: 400 } }));
+    const { show } = withApi(<ToastForm />, callApi);
+
+    type("Name", "Alpha");
+    await click("Save");
+
+    await waitFor(() => expect(show).toHaveBeenCalledWith({ message: "Failed to save the thing", type: "error" }));
+  });
+
+  it("toasts a thrown error and a failureMessage", async () => {
+    const thrown = withApi(
+      <ToastForm
+        onSubmit={() => {
+          throw new Error("Network down");
+        }}
+      />,
+      mock(),
+    );
+    type("Name", "Alpha");
+    await click("Save");
+    await waitFor(() => expect(thrown.show).toHaveBeenCalledWith({ message: "Network down", type: "error" }));
+    thrown.unmount();
+
+    const reported = withApi(<ToastForm onSubmit={() => ({})} failureMessage={() => "Nothing was saved"} />, mock());
+    type("Name", "Alpha");
+    await click("Save");
+    await waitFor(() => expect(reported.show).toHaveBeenCalledWith({ message: "Nothing was saved", type: "error" }));
+  });
+
+  it("keeps the schema's errors on their fields", async () => {
+    const callApi = mock(async () => ok());
+    const { show } = withApi(<ToastForm />, callApi);
+
+    await click("Save");
+
+    expect(await screen.findByText("Name is required")).toBeInTheDocument();
+    expect(callApi).not.toHaveBeenCalled();
+    expect(show).not.toHaveBeenCalled();
   });
 });

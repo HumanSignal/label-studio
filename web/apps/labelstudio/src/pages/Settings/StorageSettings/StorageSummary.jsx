@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { format } from "date-fns/esm";
-import { Button, CodeBlock, Space, Tooltip, ModalWindow } from "@humansignal/ui";
+import { Button, CodeBlock, Space, Tooltip, ModalWindow, Typography } from "@humansignal/ui";
 import { IconFileCopy } from "@humansignal/icons";
 import { DescriptionList } from "../../../components/DescriptionList/DescriptionList";
 import { Oneof } from "../../../components/Oneof/Oneof";
@@ -15,6 +15,24 @@ const CopyButton = ({ msg }) => {
     <Button variant="neutral" icon={<IconFileCopy />} onClick={() => copyText()} disabled={copied} className="w-[7rem]">
       {copied ? "Copied!" : "Copy"}
     </Button>
+  );
+};
+
+// FIT-3893: lead with the plain-language reason the backend stores in storage.meta.error_message; the raw log stays
+// one click away for support and admins.
+const SyncErrorBody = ({ message, log, codeClassName }) => {
+  const [showDetails, setShowDetails] = useState(false);
+  if (!message) return <CodeBlock code={log} variant="negative" className={codeClassName} />;
+  return (
+    <div className="flex flex-col gap-base">
+      <Typography data-testid="storage-sync-error-message">{message}</Typography>
+      <div>
+        <Button size="small" look="outlined" aria-expanded={showDetails} onClick={() => setShowDetails((v) => !v)}>
+          {showDetails ? "Hide technical details" : "Show technical details"}
+        </Button>
+      </div>
+      {showDetails && <CodeBlock code={log} variant="negative" className={codeClassName} />}
+    </div>
   );
 };
 
@@ -147,7 +165,11 @@ export const StorageSummary = ({ target, storage, className, storageTypes = [] }
           </div>
         }
       >
-        <CodeBlock code={errorLog ?? ""} variant="negative" className="max-h-[50vh] overflow-y-auto" />
+        <SyncErrorBody
+          message={storage.meta?.error_message}
+          log={errorLog ?? ""}
+          codeClassName="max-h-[50vh] overflow-y-auto"
+        />
       </ModalWindow>
     </div>
   );

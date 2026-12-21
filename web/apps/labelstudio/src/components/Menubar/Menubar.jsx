@@ -2,14 +2,14 @@ import { createContext, useCallback, useEffect, useMemo, useRef, useState } from
 import { StaticContent } from "../../app/StaticContent/StaticContent";
 import {
   IconBook,
-  IconFolder,
-  IconHome,
+  AppFolderIcon,
+  AppHomeIcon,
   IconHotkeys,
-  IconPeople,
-  IconPersonInCircle,
+  AppPeopleIcon,
+  AppPersonInCircleIcon,
   IconPin,
-  IconTerminal,
-  IconDoor,
+  AppTerminalIcon,
+  AppDoorIcon,
   IconGithub,
   IconSlack,
 } from "@humansignal/icons";
@@ -187,13 +187,13 @@ export const Menubar = ({ enabled, defaultOpened, defaultPinned, children, onSid
             content={
               <Menu>
                 <Menu.Item
-                  icon={<IconPersonInCircle />}
+                  icon={<AppPersonInCircleIcon />}
                   label="Account &amp; Settings"
                   href={pages.AccountSettingsPage.path}
                 />
                 {/* <Menu.Item label="Dark Mode"/> */}
                 <Menu.Item
-                  icon={<IconDoor />}
+                  icon={<AppDoorIcon />}
                   label="Log Out"
                   href={absoluteURL("/logout")}
                   data-external
@@ -254,9 +254,9 @@ export const Menubar = ({ enabled, defaultOpened, defaultPinned, children, onSid
               style={{ width: 240 }}
             >
               <Menu>
-                <Menu.Item label="Home" to="/" icon={<IconHome />} data-external exact />
-                <Menu.Item label="Projects" to="/projects" icon={<IconFolder />} data-external exact />
-                <Menu.Item label="Organization" to="/organization" icon={<IconPeople />} data-external exact />
+                <Menu.Item label="Home" to="/" icon={<AppHomeIcon />} data-external exact />
+                <Menu.Item label="Projects" to="/projects" icon={<AppFolderIcon />} data-external exact />
+                <Menu.Item label="Organization" to="/organization" icon={<AppPeopleIcon />} data-external exact />
 
                 <Menu.Spacer />
 
@@ -265,7 +265,7 @@ export const Menubar = ({ enabled, defaultOpened, defaultPinned, children, onSid
                 <Menu.Item
                   label="API"
                   href="https://api.labelstud.io/api-reference/introduction/getting-started"
-                  icon={<IconTerminal />}
+                  icon={<AppTerminalIcon />}
                   target="_blank"
                 />
                 <Menu.Item label="Docs" href="https://labelstud.io/guide" icon={<IconBook />} target="_blank" />

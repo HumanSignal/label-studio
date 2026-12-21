@@ -1,7 +1,17 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { ApiContext } from "@humansignal/core";
 import { PlusIcon, TrashIcon } from "@humansignal/icons";
-import { Button, Checkbox, Radio } from "@humansignal/ui";
+import {
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Checkbox,
+  Radio,
+  Typography,
+} from "@humansignal/ui";
 import { useState } from "react";
 import { z } from "zod";
 import {
@@ -11,6 +21,7 @@ import {
   FormCheckboxGroup,
   FormInput,
   FormMessage,
+  FormModal,
   FormNumberInput,
   FormRadioGroup,
   FormSection,
@@ -50,7 +61,7 @@ const fakeApi = {
 };
 
 const meta: Meta = {
-  title: "Forms/Form kit",
+  title: "Forms/Forms",
   decorators: [
     (Story) => (
       <ApiContext.Provider value={fakeApi as never}>
@@ -164,84 +175,148 @@ function RowsForm() {
 
   return (
     <Form form={form}>
-      <FormSection title="Webhook" description="Rows, a secret and a section with nested settings.">
-        <FormInput form={form} name="url" label="Payload URL" required />
-        <FormInput form={form} name="token" label="Token" type="password" storedSecret />
-        <FormSection nested title="Headers" description={`${headers.rows.length} sent with every request.`}>
-          {headers.rows.map((row) => (
-            <div key={row.id} className="grid grid-cols-[1fr_1fr_auto] items-start gap-tight">
-              <FormInput form={form} name={`headers.${row.index}.key`} placeholder="header" aria-label="Header name" />
-              <FormInput
-                form={form}
-                name={`headers.${row.index}.value`}
-                placeholder="value"
-                aria-label="Header value"
-              />
-              <Button
-                type="button"
-                variant="negative"
-                look="ghost"
-                leading={<TrashIcon size={16} weight="bold" />}
-                aria-label="Remove header"
-                tooltip="Remove header"
-                onClick={() => headers.remove(row.index)}
-              />
-            </div>
-          ))}
-          <div>
+      <FormInput form={form} name="url" label="Payload URL" required />
+      <FormInput form={form} name="token" label="Token" type="password" storedSecret />
+      <FormSection title="Headers" description={`${headers.rows.length} sent with every request.`}>
+        {headers.rows.map((row) => (
+          <div key={row.id} className="grid grid-cols-[1fr_1fr_auto] items-start gap-tight">
+            <FormInput form={form} name={`headers.${row.index}.key`} placeholder="header" aria-label="Header name" />
+            <FormInput form={form} name={`headers.${row.index}.value`} placeholder="value" aria-label="Header value" />
             <Button
               type="button"
+              variant="negative"
               look="ghost"
-              size="small"
-              leading={<PlusIcon size={16} weight="bold" />}
-              onClick={() => headers.add({ key: "", value: "" })}
-            >
-              Add Header
-            </Button>
+              leading={<TrashIcon size={16} weight="bold" />}
+              aria-label="Remove header"
+              tooltip="Remove header"
+              onClick={() => headers.remove(row.index)}
+            />
           </div>
-        </FormSection>
-        <FormSection nested title="Allowed origins" description="A pasted URL is reduced to its host.">
-          {origins.rows.map((row) => (
-            <div key={row.id} className="grid grid-cols-[1fr_auto] items-start gap-tight">
-              <FormInput
-                form={form}
-                name={`origins.${row.index}.value`}
-                placeholder="app.example.com or *.example.com"
-                aria-label="Origin"
-              />
-              <Button
-                type="button"
-                variant="negative"
-                look="ghost"
-                leading={<TrashIcon size={16} weight="bold" />}
-                aria-label="Remove origin"
-                tooltip="Remove origin"
-                onClick={() => origins.remove(row.index)}
-              />
-            </div>
-          ))}
-          <div>
-            <Button
-              type="button"
-              look="ghost"
-              size="small"
-              leading={<PlusIcon size={16} weight="bold" />}
-              onClick={() => origins.add({ value: "" })}
-            >
-              Add Origin
-            </Button>
-          </div>
-        </FormSection>
-        <FormMessage />
-        <FormActions />
+        ))}
+        <div>
+          <Button
+            type="button"
+            look="ghost"
+            size="small"
+            leading={<PlusIcon size={16} weight="bold" />}
+            onClick={() => headers.add({ key: "", value: "" })}
+          >
+            Add Header
+          </Button>
+        </div>
       </FormSection>
+      <FormSection title="Allowed origins" description="A pasted URL is reduced to its host.">
+        {origins.rows.map((row) => (
+          <div key={row.id} className="grid grid-cols-[1fr_auto] items-start gap-tight">
+            <FormInput
+              form={form}
+              name={`origins.${row.index}.value`}
+              placeholder="app.example.com or *.example.com"
+              aria-label="Origin"
+            />
+            <Button
+              type="button"
+              variant="negative"
+              look="ghost"
+              leading={<TrashIcon size={16} weight="bold" />}
+              aria-label="Remove origin"
+              tooltip="Remove origin"
+              onClick={() => origins.remove(row.index)}
+            />
+          </div>
+        ))}
+        <div>
+          <Button
+            type="button"
+            look="ghost"
+            size="small"
+            leading={<PlusIcon size={16} weight="bold" />}
+            onClick={() => origins.add({ value: "" })}
+          >
+            Add Origin
+          </Button>
+        </div>
+      </FormSection>
+      <FormMessage />
+      <FormActions />
     </Form>
   );
 }
 
-/** Sections, list rows with their own errors, and a secret that is only sent when typed. */
-export const SectionsAndRows: Story = {
-  render: () => <RowsForm />,
+/**
+ * A form with sections on a page. The form has no title: "Webhook" belongs to the page and sits outside the form.
+ * Sections group fields under it, with list rows that carry their own errors and a secret that is only sent when
+ * typed.
+ */
+export const WithSections: Story = {
+  render: () => (
+    <div className="flex flex-col gap-wide">
+      <div className="flex flex-col gap-tighter">
+        <Typography variant="headline" size="small">
+          Webhook
+        </Typography>
+        <Typography variant="body" className="text-neutral-content-subtler">
+          The page's title, not the form's.
+        </Typography>
+      </div>
+      <RowsForm />
+    </div>
+  ),
+};
+
+/** The same form in a card: the card gives the title and the description, the sections sit one level under it. */
+export const InACard: Story = {
+  render: () => (
+    <Card>
+      <CardHeader>
+        <CardTitle>Webhook</CardTitle>
+        <CardDescription>The card's title, not the form's.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <RowsForm />
+      </CardContent>
+    </Card>
+  ),
+};
+
+function ModalForm() {
+  const [open, setOpen] = useState(false);
+  const form = useAppForm({
+    schema: z.object({ title: z.string().min(1, "Enter a name"), url: url() }),
+    values: { title: "Sentiment", url: "https://ml.example.com" },
+    action: "updateProject",
+  });
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Edit Model</Button>
+      <FormModal
+        form={form}
+        open={open}
+        onOpenChange={setOpen}
+        title="Edit model"
+        size="small"
+        actions={
+          <FormActions saveLabel="Save Model">
+            <Button type="button" variant="neutral" look="outlined" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+          </FormActions>
+        }
+      >
+        <FormInput form={form} name="title" label="Name" description='"Taken" fails on the server.' />
+        <FormInput form={form} name="url" label="Backend URL" />
+        <FormMessage />
+      </FormModal>
+    </>
+  );
+}
+
+/**
+ * A form in a dialog: the modal gives the title, the form has none. Save and Cancel sit in the modal footer, and
+ * Save is always enabled: an empty or invalid field shows its error on Save.
+ */
+export const InAModal: Story = {
+  render: () => <ModalForm />,
 };
 
 function AutosaveForm() {

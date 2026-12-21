@@ -76,3 +76,18 @@ export const Sizes: Story = {
     </div>
   ),
 };
+
+/**
+ * A stored secret the API never sends back, such as a service account key file: one masked row with Change.
+ * Change opens an empty textarea for the new value, and Cancel goes back to the saved one.
+ */
+export const StoredSecret: Story = {
+  decorators: [fieldWidth],
+  args: {
+    "aria-label": undefined,
+    label: "Google credentials JSON",
+    placeholder: '{"type": "service_account", "project_id": "...", ...}',
+    storedSecret: true,
+    rows: 4,
+  },
+};

@@ -205,7 +205,7 @@ Below the cards, each attempt is a collapsible panel, newest first. The most rec
 Each attempt has a table with these columns:
 
 * **Question**: The question text.
-* **Answer**: What the annotator chose. Ordering questions list the annotator's order as numbered items, and column matching questions show pairs as `Left → Right`. A skipped question shows **No answer**.
+* **Answer**: What the annotator chose. Ranking questions list the annotator's order as numbered items, and column matching questions show pairs as `Left → Right`. A skipped question shows **No answer**.
 * **Correct answer**: A check mark if the annotator was right. If they were wrong, the row is highlighted and shows the correct answer.
 
 If a quiz uses **Questions Per Attempt**, the table lists only the questions that the annotator saw on that attempt.

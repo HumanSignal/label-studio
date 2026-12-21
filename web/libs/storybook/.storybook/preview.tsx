@@ -15,6 +15,7 @@ const preview: Preview = {
         method: "alphabetical",
         order: [
           "Design",
+          "Forms",
           "Inputs",
           "Data display",
           "Feedback",

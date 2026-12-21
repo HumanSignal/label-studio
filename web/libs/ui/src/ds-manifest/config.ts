@@ -8,9 +8,10 @@ export const manifestConfig: ManifestConfig = {
       intent: ["Bind a control to a form with label, description and error"],
       use_when:
         "The wrapper that registers any control with a form and renders its Label, description and validation error.",
-      replaces: [
-        "services/lso/web/apps/labelstudio/src/components/Form/Form.jsx",
+      replaces: [],
+      retired: [
         "services/lse/web/apps/labelstudio/src/components/Form/Form.tsx",
+        "services/lso/web/apps/labelstudio/src/components/Form/Form.jsx",
         "services/lso/web/libs/datamanager/src/components/Common/Form/Form.jsx",
       ],
     },
@@ -24,11 +25,14 @@ export const manifestConfig: ManifestConfig = {
   },
   nonComponents: [
     "AVATAR_SIZES",
+    "HISTORY_ACTIONS",
     "SIZES",
     "CONTEXT_MENU_KEYS",
     "TAXONOMY_TREE_SCHEMA",
     "ToastType",
     "SelectSize",
+    "SELECT_LIST_ROW_CLASS",
+    "Side",
     "FILTER_SHELL_TREE_DROPDOWN_CLASS",
     "IdDelimiter",
     "IndexedSymbol",

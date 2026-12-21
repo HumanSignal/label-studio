@@ -5,14 +5,11 @@
  * and actions (setSelected, afterUpdateSelected, event, shouldSkipInteractions, disable, enable).
  */
 
+import { ff as coreFlags } from "@humansignal/core";
 import { getEnv, types } from "mobx-state-tree";
 import ToolMixinComposed from "../Tool";
 
 const mockFfIsActive = mock(() => false);
-mockModule("@humansignal/core", () => {
-  const actual = requireActual("@humansignal/core");
-  return { ...actual, ff: { ...actual.ff, isActive: (flag) => mockFfIsActive(flag) } };
-});
 
 // Stub that provides toolName and dynamic so ToolMixin views work
 const StubTool = types.model("StubTool", {}).views((self) => ({
@@ -87,6 +84,7 @@ function createRoot(options = {}) {
 
 describe("Tool mixin", () => {
   beforeEach(() => {
+    spyOn(coreFlags, "isActive").mockImplementation(mockFfIsActive);
     mockFfIsActive.mockReturnValue(false);
     clearAllMocks();
     if (typeof window !== "undefined" && window.localStorage) {

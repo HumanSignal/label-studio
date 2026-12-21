@@ -1,7 +1,4 @@
 .container {
-  --icon-primary-color: var(--grape_600);
-  --icon-secondary-color: var(--color-primary-surface-content);
-
   position: absolute;
   top: 0;
   left: 0;
@@ -24,30 +21,12 @@
     translate: -2px 4px;
   }
 
-  .commentIconBackground {
-    transition: fill 300ms;
-    fill: var(--icon-secondary-color);
-  }
-
-  .commentIconLines {
-    transition: fill 300ms;
-    fill: var(--icon-primary-color);
-  }
-
   &._highlighting {
     & .commentItem {
       opacity: 0.2;
 
       &._highlighted {
         opacity: 1;
-
-        & .commentIconBackground {
-          fill: var(--icon-primary-color);
-        }
-
-        & .commentIconLines {
-          fill: var(--icon-secondary-color);
-        }
       }
     }
   }

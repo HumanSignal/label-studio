@@ -1,6 +1,15 @@
-import { createContext, type FormHTMLAttributes, type ReactNode, useContext, useEffect, useRef } from "react";
+import {
+  createContext,
+  type FormHTMLAttributes,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { ClipboardTextIcon, InfoIcon, WarningIcon } from "@humansignal/icons";
-import { Button, Message, Tooltip, Typography } from "@humansignal/ui";
+import { Button, Message, ModalWindow, type ModalWindowProps, Tooltip, Typography } from "@humansignal/ui";
 import sanitizeHtml from "sanitize-html";
 import styles from "./form.module.css";
 import { LeaveGuard } from "./leave-guard";
@@ -9,6 +18,8 @@ import type { AppForm, FormValues } from "./use-app-form";
 // The parts of a form that read it from context are not generic, so the context holds it untyped.
 type AnyForm = AppForm<FormValues, unknown>;
 const FormContext = createContext<AnyForm | null>(null);
+// The id of the form element, for actions rendered outside it (a modal's footer).
+const FormIdContext = createContext<string | null>(null);
 
 function useFormContext(part: string): AnyForm {
   const form = useContext(FormContext);
@@ -61,7 +72,7 @@ export function Form<TIn extends FormValues, TOut>({
         className={className ? `${styles.form} ${className}` : styles.form}
         data-gap={gap}
         ref={element}
-        onSubmit={form.submit}
+        onSubmit={form._kit.saveFromButton}
       >
         {children}
       </form>
@@ -85,22 +96,37 @@ export function FormMessage({ className }: { className?: string }) {
   );
 }
 
-export type FormActionsProps = {
+type FormActionsBaseProps = {
   /** Other buttons, at the left of Save: Cancel, Delete. */
   children?: ReactNode;
   /** Content at the far left of the bar: a summary or another control. */
   start?: ReactNode;
   saveLabel?: string;
-  /** Save stays enabled with nothing to save. For a form that creates something from its defaults. */
+  /**
+   * Save sends the values even when nothing changed: for a form that creates something from its defaults, runs an
+   * action, or keeps changes outside its fields. Otherwise Save with nothing changed sends nothing and a toast says so.
+   */
   allowUnchanged?: boolean;
-  disabled?: boolean;
   className?: string;
   "data-testid"?: string;
+  /** `negative` for a Save that destroys or removes something (Reset, Remove Seats). */
+  tone?: "primary" | "negative";
+  /** An accessible name for Save that differs from its label (a locator test automation reads). */
+  "aria-label"?: string;
 };
 
+/** A disabled Save always says why, in a tooltip. */
+type FormActionsDisabledProps =
+  | { disabled?: false; disabledReason?: never }
+  | { disabled: boolean; disabledReason: string };
+
+export type FormActionsProps = FormActionsBaseProps & FormActionsDisabledProps;
+
 /**
- * The actions bar. The Save button carries the state of the form: disabled with nothing to save,
- * waiting while it saves, then Saved for a moment. A failed save leaves it as it was: the errors say why.
+ * The actions bar. Save is enabled whether or not anything changed: clicking it with invalid or missing values
+ * shows the errors on the fields, and with nothing changed it sends nothing and toasts "No changes to save" (see
+ * `allowUnchanged`). It waits while it saves, then shows Saved for a moment. A failed save leaves it as it was: the errors say why. A form that must
+ * disable Save passes `disabled` with a `disabledReason`.
  */
 export function FormActions({
   children,
@@ -108,12 +134,34 @@ export function FormActions({
   saveLabel = "Save",
   allowUnchanged = false,
   disabled = false,
+  disabledReason,
   className,
   "data-testid": testId,
+  "aria-label": ariaLabel,
+  tone = "primary",
 }: FormActionsProps) {
   const form = useFormContext("FormActions");
+  const formId = useContext(FormIdContext);
   const { status } = form;
-  const nothingToSave = !allowUnchanged && !form.isDirty && status === "idle";
+  const unchanged = form._kit.allowUnchanged;
+  unchanged.current = allowUnchanged;
+  // A form whose Save is gone (a step without one) sends what it is asked to send.
+  useEffect(() => {
+    unchanged.current = allowUnchanged;
+    return () => {
+      unchanged.current = true;
+    };
+  }, [unchanged, allowUnchanged]);
+  // Outside the form element Save names the form, and submits it itself where `form=` is not followed.
+  const outside = formId
+    ? {
+        form: formId,
+        onClick: (event: { preventDefault: () => void }) => {
+          event.preventDefault();
+          void form._kit.saveFromButton();
+        },
+      }
+    : {};
 
   return (
     <div className={`flex items-center justify-between gap-base ${className ?? ""}`}>
@@ -123,17 +171,82 @@ export function FormActions({
         <Button
           type="submit"
           className="min-w-[120px]"
-          variant={status === "saved" ? "positive" : "primary"}
+          variant={status === "saved" ? "positive" : tone}
           waiting={status === "saving"}
           waitingClickable={false}
-          disabled={disabled || nothingToSave || status === "saving"}
+          disabled={disabled || status === "saving"}
+          tooltip={disabled ? disabledReason : undefined}
           data-testid={testId}
+          aria-label={ariaLabel}
+          {...outside}
         >
           {status === "saving" ? "Saving..." : status === "saved" ? "Saved" : saveLabel}
         </Button>
       </div>
     </div>
   );
+}
+
+export type FormModalProps<TIn extends FormValues, TOut> = Omit<
+  ModalWindowProps,
+  "children" | "footer" | "footerMeta"
+> & {
+  form: AppForm<TIn, TOut>;
+  children: ReactNode;
+  /** The modal's footer: `FormActions`, with Cancel and other buttons as its children. */
+  actions: ReactNode;
+  gap?: FormGap;
+  formClassName?: string;
+  /** Body content above the form, outside the form element: its buttons never submit the form. */
+  before?: ReactNode;
+};
+
+/** A form in a `ModalWindow`: the fields in the body, `actions` in the footer, Save still submits and carries the state. */
+export function FormModal<TIn extends FormValues, TOut>({
+  form,
+  children,
+  actions,
+  gap,
+  formClassName,
+  before,
+  ...modal
+}: FormModalProps<TIn, TOut>) {
+  const id = useId();
+  const body = (
+    <Form form={form} id={id} gap={gap} className={formClassName}>
+      {children}
+    </Form>
+  );
+  return (
+    <FormContext.Provider value={form as unknown as AnyForm}>
+      <FormIdContext.Provider value={id}>
+        <ModalWindow {...modal} footer={actions}>
+          {before == null ? (
+            body
+          ) : (
+            <div className="flex flex-col gap-widest">
+              {before}
+              {body}
+            </div>
+          )}
+        </ModalWindow>
+      </FormIdContext.Provider>
+    </FormContext.Provider>
+  );
+}
+
+/**
+ * How many times a dialog has opened, 0 before the first. As the `key` of the component that owns the form, it gives
+ * each opening a fresh form while the closing one stays mounted for its animation.
+ */
+export function useOpenCount(open: boolean) {
+  const [count, setCount] = useState(open ? 1 : 0);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setCount(count + 1);
+  }
+  return count;
 }
 
 export type FormSectionProps = {
@@ -145,14 +258,18 @@ export type FormSectionProps = {
   summary?: ReactNode;
   /** More help, behind an info icon after the title, like a field's `info`. */
   info?: ReactNode;
-  /** A group of dependent settings inside another section: a smaller header. */
+  /** A group inside another section: a smaller header. */
   nested?: boolean;
   children: ReactNode;
   id?: string;
   className?: string;
 };
 
-/** A titled group of fields. Layout only: it works inside a Form or around one. */
+/**
+ * A titled group of fields inside a form. A form has no title of its own: the page, the card or the modal that
+ * holds it gives the title, and a section's title is always smaller than that one. Layout only: it works inside a
+ * Form or around one.
+ */
 export function FormSection({
   title,
   description,
@@ -168,7 +285,7 @@ export function FormSection({
     <section id={id} className={`${styles.section} ${nested ? styles.nested : styles.stack} ${className ?? ""}`}>
       <div className="flex items-start justify-between gap-base">
         <div className="flex min-w-0 flex-1 flex-col gap-tighter">
-          <Typography variant={nested ? "title" : "headline"} size={nested ? "medium" : "small"}>
+          <Typography variant="title" size={nested ? "small" : "medium"}>
             {title}
             {info && (
               <Tooltip title={info}>

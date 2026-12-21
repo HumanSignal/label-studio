@@ -26,7 +26,7 @@ Quizzes check that annotators and reviewers understand your guidelines. A quiz i
 
 The new quiz starts with one question. A page can contain more than one quiz. Quizzes can be copied and duplicated like any other block.
 
-![Quiz block with its settings expanded and the first question](/images/courses/course-quiz-settings.png)
+![Quiz block with its settings expanded, showing Block Mode, Assessment Mode, Passing Score, Questions Per Attempt, Max Attempts, and Retry Cooldown, and the first question](/images/courses/course-quiz-settings.png)
 
 ## Question types
 
@@ -52,7 +52,7 @@ Select the type of each question from the type list on the question card. There 
       <td>Selects any number of choices. The answer is correct only if the selection matches the correct set exactly.</td>
     </tr>
     <tr>
-      <td><b>Ordering</b></td>
+      <td><b>Ranking</b></td>
       <td>Under <b>Items</b>, enter the items <b>in the correct order</b>. Use <b>Add item</b> to add more. The order you author is the correct order.</td>
       <td>Sees the items shuffled and drags them into order. The order must match exactly.</td>
     </tr>
@@ -78,18 +78,20 @@ Questions are always answered by selecting or arranging options. Free-text answe
 
 Click the wrench button on the quiz block to expand or collapse its settings. When collapsed, the block shows a one-line summary, for example "Assessment · 100% to pass · Pass to continue".
 
+The settings are arranged in two columns, in this order: **Block Mode** and **Assessment Mode** in the first row, **Passing Score** and **Questions Per Attempt** in the second row, and **Max Attempts** and **Retry Cooldown** in the third row. The **Show Score and Answers After Submit** toggle follows below.
+
 | Setting | Options and range | Default | Description |
 | --- | --- | --- | --- |
 | **Block Mode** | **Assessment** or **Acknowledgment** | **Assessment** | **Assessment** scores annotator responses and can require passing to continue. **Acknowledgment** confirms agreement or completion without showing a score. Acknowledgment hides all the other settings. |
-| **Passing Score (%)** | 1 to 100 | 100 | The percentage of correct answers needed to pass. Assessment only. |
 | **Assessment Mode** | **Must Pass** or **Practice** | **Must Pass** | **Must Pass** requires the annotator to pass. **Practice** lets annotators test their knowledge without a requirement to pass. Choosing **Practice** clears **Max Attempts** and **Retry Cooldown**. Assessment only. |
-| **Questions Per Attempt** | 1 or more, or empty for all | All | Leave empty to include every question. When set, each attempt shows this many questions, chosen at random from the full set. A new random selection is drawn for each retry. Assessment only. |
-| **Max Attempts** | 1 or more, or empty for unlimited | Unlimited | The number of attempts an annotator gets before they are out of attempts. Available with **Must Pass**. See [When an annotator runs out of attempts](#When-an-annotator-runs-out-of-attempts). |
-| **Retry Cooldown** | 0 or more minutes, or empty for no wait | None | After a failed attempt, annotators must wait this many minutes before they can submit again. Leave empty for no wait. Available with **Must Pass**. |
+| **Passing Score** | 1 to 100 | 100 | The percentage of correct answers needed to pass. Enter a number only. The field shows a **%** suffix. Assessment only. |
+| **Questions Per Attempt** | 1 or more, or empty for all | All | Leave empty to include every question. The field shows **All** when it is empty. When set, each attempt shows this many questions, chosen at random from the full set. A new random selection is drawn for each retry. Use the stepper buttons or type a number. Assessment only. |
+| **Max Attempts** | 1 or more, or empty for unlimited | Unlimited | The number of attempts an annotator gets before they are out of attempts. The field shows **Unlimited** when it is empty. Use the stepper buttons or type a number. Available with **Must Pass**. See [When an annotator runs out of attempts](#When-an-annotator-runs-out-of-attempts). |
+| **Retry Cooldown** | 0 or more minutes | 0 | After a failed attempt, annotators must wait this many minutes before they can submit again. Enter a number only. The field shows a **Minutes** suffix. **0** means no wait. Available with **Must Pass**. |
 | **Show Score and Answers After Submit** | On or off | On | Highlights wrong answers and keeps the correct answers visible after an annotator submits. When it is off, annotators see only whether they passed. Assessment only. |
 
 !!! note
-    An annotator passes a must-pass quiz when their percentage of correct answers is equal to or higher than **Passing Score (%)**. A question counts as correct only when the whole answer is correct. There is no partial credit within a question.
+    An annotator passes a must-pass quiz when their percentage of correct answers is equal to or higher than **Passing Score**. A question counts as correct only when the whole answer is correct. There is no partial credit within a question.
 
 ### Acknowledgment quizzes
 

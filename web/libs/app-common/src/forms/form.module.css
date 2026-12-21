@@ -1,12 +1,15 @@
-/* The form owns the rhythm: its fields stack with one gap, which sections and field groups inside it reuse. */
+/* The form owns the rhythm: its fields stack with one gap, which sections and field groups inside it reuse.
+   Zero specificity, so a layout class on the form (contents, to keep filters in a toolbar row) wins. */
+:where(.form) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--column-gap);
+}
+
 .form {
   --form-gap: var(--spacing-wide);
 
   --column-gap: var(--form-gap);
-
-  display: flex;
-  flex-direction: column;
-  gap: var(--column-gap);
 
   &[data-gap="tight"] {
     --form-gap: var(--spacing-tight);
@@ -42,8 +45,11 @@
   flex-direction: column;
 }
 
+/* Its own column gap, so a dependent field inside it measures from this gap, not the form's. */
 .nested {
-  gap: var(--spacing-base);
+  --column-gap: var(--spacing-base);
+
+  gap: var(--column-gap);
 }
 
 /* Settings that depend on the toggle above them: indented by the toggle and its gap, so they sit under its text,

@@ -115,3 +115,78 @@ describe("DataStore.fetch debounce (FIT-2914)", () => {
     expect(calls[1] - secondStarted).toBeGreaterThanOrEqual(140);
   });
 });
+
+/**
+ * FIT-3936: a task opened by URL is added to the list with updateItem() when it is not on the loaded
+ * page. A later page-1 reload replaced the whole list, so `selected` became undefined while
+ * `selectedId` stayed set, and the editor could not present the task.
+ */
+describe("DataStore.setList keeps the selected item on reload (FIT-3936)", () => {
+  let root;
+
+  afterEach(() => {
+    if (root) {
+      destroy(root);
+      root = null;
+    }
+  });
+
+  const createStore = () => {
+    root = Root.create({ dataStore: { list: [{ id: 1 }, { id: 2 }], total: 40 } });
+    return root.dataStore;
+  };
+
+  it("keeps a task opened by URL selected when the page reload does not include it", () => {
+    const dataStore = createStore();
+
+    dataStore.updateItem(99, { id: 99 });
+    dataStore.setSelected(99);
+    expect(dataStore.selected?.id).toBe(99);
+
+    dataStore.setList({ list: [{ id: 1 }, { id: 3 }], total: 40, reload: true });
+
+    expect(dataStore.selected?.id).toBe(99);
+    expect(dataStore.list.map((item) => item.id)).toEqual([1, 3, 99]);
+  });
+
+  it("replaces the selected item with the reloaded one when the page includes it", () => {
+    const dataStore = createStore();
+
+    dataStore.setSelected(2);
+    dataStore.setList({ list: [{ id: 2 }, { id: 3 }], total: 40, reload: true });
+
+    expect(dataStore.selected?.id).toBe(2);
+    expect(dataStore.list.map((item) => item.id)).toEqual([2, 3]);
+  });
+
+  it("drops a selected item that came from a page when the reload no longer includes it", () => {
+    const dataStore = createStore();
+
+    // e.g. the open task was deleted by a Data Manager action, then the view reloaded
+    dataStore.setSelected(2);
+    dataStore.setList({ list: [{ id: 1 }, { id: 3 }], total: 39, reload: true });
+
+    expect(dataStore.selected).toBeUndefined();
+    expect(dataStore.list.map((item) => item.id)).toEqual([1, 3]);
+  });
+
+  it("drops a task opened by URL once a fetched page has included it", () => {
+    const dataStore = createStore();
+
+    dataStore.updateItem(99, { id: 99 });
+    dataStore.setSelected(99);
+    dataStore.setList({ list: [{ id: 99 }], total: 40, reload: false });
+    dataStore.setList({ list: [{ id: 1 }], total: 39, reload: true });
+
+    expect(dataStore.selected).toBeUndefined();
+  });
+
+  it("drops unselected items that are not on the reloaded page", () => {
+    const dataStore = createStore();
+
+    dataStore.setList({ list: [{ id: 3 }], total: 40, reload: true });
+
+    expect(dataStore.selected).toBeUndefined();
+    expect(dataStore.list.map((item) => item.id)).toEqual([3]);
+  });
+});

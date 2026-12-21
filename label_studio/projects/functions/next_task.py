@@ -91,6 +91,21 @@ def _get_first_unlocked(tasks_query: QuerySet[Task], user) -> Union[Task, None]:
             logger.debug('Task with id {} locked'.format(task_id))
 
 
+DM_QUEUE_SCAN_BATCH_SIZE = 100
+
+
+def _get_first_unlocked_in_batches(tasks_query: QuerySet[Task], user) -> Union[Task, None]:
+    # Same as _get_first_unlocked, but reads the ordered ids in batches: a Data Manager tab can hold
+    # many tasks, and usually one of the first few is free
+    offset = 0
+    while True:
+        batch = tasks_query[offset : offset + DM_QUEUE_SCAN_BATCH_SIZE]
+        task = _get_first_unlocked(batch, user)
+        if task is not None or not batch.exists():
+            return task
+        offset += DM_QUEUE_SCAN_BATCH_SIZE
+
+
 def _try_onboarding_ground_truth(tasks: QuerySet[Task], project: Project, user: User) -> Union[Task, None]:
     """Returns task from ground truth set for onboarding. Continuous GT flows through regular ordering."""
     # Check if user is in onboarding window - return early if not
@@ -262,7 +277,7 @@ def get_not_solved_tasks_qs(
         # show tasks with overlap > 1 first (unless tasks are already prioritized on agreement)
         if project.show_overlap_first and not prioritized_on_agreement:
             # don't output anything - just filter tasks with overlap
-            logger.debug(f'User={user} tries overlap first from prepared tasks')
+            logger.debug(f'User={user.id} tries overlap first from prepared tasks')
             _, not_solved_tasks = _try_tasks_with_overlap(not_solved_tasks)
             queue_info += (' & ' if queue_info else '') + 'Show overlap first'
 
@@ -331,7 +346,7 @@ def get_next_task_without_dm_queue(
 
     # Manually assigned tasks
     if assigned_flag:
-        logger.debug(f'User={user} try to get task from assigned')
+        logger.debug(f'User={user.id} try to get task from assigned')
         next_task = not_solved_tasks.first()
         use_task_lock = False
         queue_info += (' & ' if queue_info else '') + 'Manually assigned queue'
@@ -340,20 +355,20 @@ def get_next_task_without_dm_queue(
     if not next_task:
         next_task = Task.get_locked_by(user, tasks=not_solved_tasks)
         if next_task:
-            logger.debug(f'User={user} got already locked for them {next_task}')
+            logger.debug(f'User={user.id} got already locked for them {next_task}')
             use_task_lock = False
             queue_info += (' & ' if queue_info else '') + 'Task lock'
 
     # Ground truth: attempt to label ground truth tasks in onboarding window
     if not next_task:
-        logger.debug(f'User={user} tries ground truth from prepared tasks')
+        logger.debug(f'User={user.id} tries ground truth from prepared tasks')
         next_task = _try_onboarding_ground_truth(not_solved_tasks, project, user)
         if next_task:
             queue_info += (' & ' if queue_info else '') + 'Onboarding ground truth queue'
 
     # Low agreement strategy: reassign this annotator to low agreement tasks
     if not next_task and prioritized_low_agreement:
-        logger.debug(f'User={user} tries low agreement from prepared tasks')
+        logger.debug(f'User={user.id} tries low agreement from prepared tasks')
         next_task = _get_first_unlocked(not_solved_tasks, user)
         if next_task:
             queue_info += (' & ' if queue_info else '') + 'Low agreement queue'
@@ -361,7 +376,7 @@ def get_next_task_without_dm_queue(
     # Breadth first: label in-progress tasks first;
     if not next_task and project.maximum_annotations > 1:
         # if there are already labeled tasks, but task.overlap still < project.maximum_annotations, randomly sampling from them
-        logger.debug(f'User={user} tries depth first from prepared tasks')
+        logger.debug(f'User={user.id} tries depth first from prepared tasks')
         next_task = _try_breadth_first(not_solved_tasks, user, project)
         if next_task:
             queue_info += (' & ' if queue_info else '') + 'Breadth first queue'
@@ -486,19 +501,19 @@ def get_task_from_qs_with_sampling(
 ) -> Tuple[Union[Task, None], str]:
     next_task = None
     if project.sampling == project.SEQUENCE:
-        logger.debug(f'User={user} tries sequence sampling from prepared tasks')
+        logger.debug(f'User={user.id} tries sequence sampling from prepared tasks')
         next_task = _get_first_unlocked(not_solved_tasks, user)
         if next_task:
             queue_info += (' & ' if queue_info else '') + 'Sequence queue'
 
     elif project.sampling == project.UNCERTAINTY:
-        logger.debug(f'User={user} tries uncertainty sampling from prepared tasks')
+        logger.debug(f'User={user.id} tries uncertainty sampling from prepared tasks')
         next_task = _try_uncertainty_sampling(not_solved_tasks, project, user_solved_tasks_array, user, prepared_tasks)
         if next_task:
             queue_info += (' & ' if queue_info else '') + 'Active learning or random queue'
 
     elif project.sampling == project.UNIFORM:
-        logger.debug(f'User={user} tries random sampling from prepared tasks')
+        logger.debug(f'User={user.id} tries random sampling from prepared tasks')
         next_task = _get_random_unlocked(not_solved_tasks, user)
         if next_task:
             queue_info += (' & ' if queue_info else '') + 'Uniform random queue'
@@ -513,7 +528,7 @@ def get_next_task(
     dm_queue: Union[bool, None],
     assigned_flag: Union[bool, None] = None,
 ) -> Tuple[Union[Task, None], str]:
-    logger.debug(f'get_next_task called. user: {user}, project: {project}, dm_queue: {dm_queue}')
+    logger.debug(f'get_next_task called. user: {user.id}, project: {project}, dm_queue: {dm_queue}')
 
     with conditional_atomic(predicate=db_is_not_sqlite):
         next_task = None
@@ -533,7 +548,7 @@ def get_next_task(
             # show tasks with overlap > 1 first
             if not next_task and project.show_overlap_first:
                 # don't output anything - just filter tasks with overlap
-                logger.debug(f'User={user} tries overlap first from prepared tasks')
+                logger.debug(f'User={user.id} tries overlap first from prepared tasks')
                 _, tasks_with_overlap = _try_tasks_with_overlap(not_solved_tasks)
                 queue_info += (' & ' if queue_info else '') + 'Show overlap first'
                 next_task, queue_info = get_task_from_qs_with_sampling(
@@ -543,8 +558,13 @@ def get_next_task(
         if not next_task:
             if dm_queue:
                 queue_info += (' & ' if queue_info else '') + 'Data manager queue'
-                logger.debug(f'User={user} tries sequence sampling from prepared tasks')
-                next_task = not_solved_tasks.first()
+                logger.debug(f'User={user.id} tries sequence sampling from prepared tasks')
+                if assigned_flag:
+                    # locks don't apply to manually assigned tasks (see skipped_queue)
+                    next_task = not_solved_tasks.first()
+                else:
+                    # keep the tab's order, but skip tasks other users have reserved
+                    next_task = _get_first_unlocked_in_batches(not_solved_tasks, user)
 
             else:
                 next_task, queue_info = get_task_from_qs_with_sampling(

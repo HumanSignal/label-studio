@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { Input } from "../input/input";
 import { NumberInput } from "../number-input/number-input";
 import { Select } from "../select/select";
+import { TextArea } from "../text-area/text-area";
 import { Toggle } from "../toggle/toggle";
 import { Field } from "./field";
 
@@ -62,6 +63,22 @@ export const Horizontal: Story = {
       </Field>
     </div>
   ),
+};
+
+/** Text controls in one fixed column, so they line up whatever they hold. */
+export const HorizontalWide: Story = {
+  render: () => (
+    <div className="flex flex-col gap-wide">
+      <Input layout="horizontal" controlSize="wide" label="Supported domains" placeholder="app.example.com" />
+      <TextArea layout="horizontal" controlSize="wide" label="Public verification key" />
+      <Input layout="horizontal" controlSize="wide" label="Embed SDK" readOnly copyable value="<script src=...>" />
+    </div>
+  ),
+};
+
+/** A short label and a small control side by side, as wide as they are: a toolbar popover. */
+export const Inline: Story = {
+  render: () => <NumberInput layout="inline" label="Columns" size="small" min={1} max={10} defaultValue={4} />,
 };
 
 export const WithAction: Story = {

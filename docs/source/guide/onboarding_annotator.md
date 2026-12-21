@@ -7,7 +7,7 @@ order: 503
 order_enterprise: 503
 parent: "onboarding"
 parent_enterprise: "onboarding"
-section: "Onboarding"
+section: "Guides by role"
 ---
 
 Welcome to the Label Studio platform!  

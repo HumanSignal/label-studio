@@ -205,6 +205,7 @@ class DataExport(object):
             hostname=hostname,
             local_files_resolver=project_local_files_resolver(project),
             http_session=converter_http_session(hostname, user),
+            max_download_size=settings.EXPORT_MEDIA_MAX_DOWNLOAD_SIZE,
         )
         # The converter input lives in its own temp dir so it is neither kept on disk nor packed into the output
         with get_temp_dir() as input_dir, get_temp_dir() as tmp_dir:

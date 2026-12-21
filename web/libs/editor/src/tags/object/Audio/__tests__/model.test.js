@@ -2,6 +2,7 @@
  * Unit tests for Audio tag model (tags/object/Audio/model.js)
  * Import model only and register with no-op view to avoid pulling in view.tsx (audio-file-decoder uses import.meta).
  */
+import { ff } from "@humansignal/core";
 import { runInAction } from "mobx";
 import Tree from "../../../../core/Tree";
 import Registry from "../../../../core/Registry";
@@ -66,15 +67,8 @@ beforeEach(() => {
   });
 });
 
-mockModule("@humansignal/core", () => {
-  const actual = requireActual("@humansignal/core");
-  return {
-    ...actual,
-    ff: {
-      ...actual.ff,
-      isActive: mock(() => false),
-    },
-  };
+beforeEach(() => {
+  spyOn(ff, "isActive").mockImplementation(() => false);
 });
 
 const MINIMAL_CONFIG = `<View><Audio name="audio" value="$audio" /></View>`;

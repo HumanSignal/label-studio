@@ -5,21 +5,10 @@ import { types } from "mobx-state-tree";
 import { ImageEntityMixin } from "../ImageEntityMixin";
 import { imageCache } from "@humansignal/core";
 
-mockModule("@humansignal/core", () => {
-  const actual = requireActual("@humansignal/core");
-  return {
-    ...actual,
-    imageCache: {
-      ...(actual.imageCache ?? {}),
-      get: mock(),
-      addRef: mock(),
-      releaseRef: mock(),
-      forceRemove: mock(),
-      load: mock(),
-      isLoading: mock(),
-      getPendingLoad: mock(),
-    },
-  };
+beforeEach(() => {
+  for (const method of ["get", "addRef", "releaseRef", "forceRemove", "load", "isLoading", "getPendingLoad"]) {
+    spyOn(imageCache, method).mockImplementation(() => undefined);
+  }
 });
 
 const ModelWithMixin = types.compose(ImageEntityMixin).actions((self) => ({

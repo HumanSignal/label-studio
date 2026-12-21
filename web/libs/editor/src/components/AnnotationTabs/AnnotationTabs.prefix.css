@@ -103,23 +103,18 @@
 
   &__userpic {
     &_prediction {
-      color: var(--color-accent-plum-bold);
-      background-color: var(--color-accent-plum-subtle);
-      box-shadow: inset 0 0 0 1px rgba(var(--color-accent-plum-dark-raw) / 15%);
+      color: var(--color-accent-fig-bold);
+      background-color: var(--color-accent-fig-subtle);
+      box-shadow: inset 0 0 0 1px rgba(var(--color-accent-fig-dark-raw) / 15%);
     }
   }
 
   &__ground-truth {
-    color: var(--color-accent-canteloupe-bold);
+    @apply text-accent-canteloupe-base;
     margin-top: -2px;
-
-    & path {
-      fill-opacity: 1;
-      stroke-opacity: 1;
-    }
   }
 
   &__skipped {
-    color: var(--color-negative-content);
+    @apply text-accent-persimmon-base;
   }
 }

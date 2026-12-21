@@ -26,17 +26,6 @@
     width: 100%;
     --filter-col-field: 210px;
     --filter-col-operation: 116px;
-
-    .filterLine {
-      .datepicker__output_range {
-        display: flex;
-        width: 100%;
-
-        .input-dm {
-          min-width: 100px;
-        }
-      }
-    }
   }
 
   &__actions {
@@ -68,7 +57,6 @@
 
   &__empty {
     padding: 0 var(--spacing-tight);
-    font-size: 14px;
     color: var(--color-neutral-content-subtler);
   }
 

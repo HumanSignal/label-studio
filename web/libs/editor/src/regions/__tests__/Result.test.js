@@ -5,11 +5,11 @@
  * getRegionElement, perRegionStates) and actions (setValue, afterCreate, setMetaValue,
  * serialize, setHighlight, toggleHighlight, toggleHidden).
  */
+import { ff } from "@humansignal/core";
 import { types } from "mobx-state-tree";
 
-mockModule("@humansignal/core", () => {
-  const actual = requireActual("@humansignal/core");
-  return { ...actual, ff: { ...actual.ff, isActive: () => false } };
+beforeEach(() => {
+  spyOn(ff, "isActive").mockImplementation(() => false);
 });
 
 const { types: t } = require("mobx-state-tree");

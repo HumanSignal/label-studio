@@ -20,6 +20,7 @@ from rest_framework.views import APIView
 from users.functions import can_read_avatar
 
 from label_studio.io_storages.proxy_api import ResolveStorageUriAPIMixin
+from label_studio.io_storages.utils import DOCUMENT_SANDBOX_CSP, is_sandboxed_document_type
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +76,17 @@ def _decode_fileuri(raw: str) -> str:
         return base64.urlsafe_b64decode(raw.encode()).decode()
     except Exception:
         return unquote(raw)
+
+
+def _sandbox_document(response: HttpResponse) -> HttpResponse:
+    """Serve markup with an opaque origin so its scripts cannot act with the viewer's session.
+
+    This endpoint serves from the application origin, so it applies the shared fail-closed rule of the
+    storage resolve endpoints (``is_sandboxed_document_type``).
+    """
+    if is_sandboxed_document_type(response.get('Content-Type')):
+        response['Content-Security-Policy'] = DOCUMENT_SANDBOX_CSP
+    return response
 
 
 def _add_cors_headers(response: HttpResponse) -> HttpResponse:
@@ -134,6 +146,11 @@ class ReactCodeResolveView(ResolveStorageUriAPIMixin, APIView):
         return _add_cors_headers(response)
 
     def get(self, request, *args, **kwargs):
+        # Every branch below (local uploads, avatars, storage resolve) returns bytes from the
+        # application origin, so a document type is sandboxed whichever branch served it.
+        return _sandbox_document(self._get(request, *args, **kwargs))
+
+    def _get(self, request, *args, **kwargs):
         token = kwargs.get('token')
         fileuri = request.GET.get('fileuri')
 

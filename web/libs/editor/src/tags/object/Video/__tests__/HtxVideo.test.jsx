@@ -1,3 +1,4 @@
+import { ff } from "@humansignal/core";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { getEnv } from "mobx-state-tree";
 
@@ -22,30 +23,12 @@ async function triggerVideoLoad() {
   });
 }
 
-mockModule("@humansignal/core", () => {
-  const actual = requireActual("@humansignal/core");
-  return { ...actual, ff: { ...actual.ff, isActive: () => false } };
+beforeEach(() => {
+  spyOn(ff, "isActive").mockImplementation(() => false);
 });
 
 mockModule("@humansignal/icons", () => ({
   IconZoomIn: () => <span data-testid="icon-zoom-in" />,
-}));
-
-mockModule("@humansignal/ui", () => ({
-  ...requireActual("@humansignal/ui"),
-  Button: ({ children, ...props }) => (
-    <button type="button" data-testid="ui-button" {...props}>
-      {children}
-    </button>
-  ),
-  Dropdown: {
-    Trigger: ({ content, children }) => (
-      <div data-testid="dropdown-trigger">
-        {children}
-        {content && <div data-testid="dropdown-content">{content}</div>}
-      </div>
-    ),
-  },
 }));
 
 mockModule("../../../../common/Menu/Menu", () => ({

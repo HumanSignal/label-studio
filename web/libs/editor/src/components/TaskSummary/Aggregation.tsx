@@ -341,7 +341,7 @@ export const AggregationTableRow = ({
           <td
             key={header.id}
             className={cnm(
-              "px-base py-2.5 overflow-hidden border-r border-r-neutral-border border-l border-y-2 border-neutral-border-bold bg-neutral-background",
+              "px-base py-tight overflow-hidden border-r border-r-neutral-border border-l border-y-2 border-neutral-border-bold bg-neutral-background",
               "sticky left-0 z-20",
             )}
             style={{ width: header.getSize() }}
@@ -372,7 +372,7 @@ export const AggregationTableRow = ({
         ) : (
           <td
             key={header.id}
-            className="px-base py-2.5 overflow-hidden border-y-2 border-neutral-border-bold"
+            className="px-base py-tight overflow-hidden border-y-2 border-neutral-border-bold"
             style={{ width: header.getSize() }}
           >
             {useApiData && isFetching ? (

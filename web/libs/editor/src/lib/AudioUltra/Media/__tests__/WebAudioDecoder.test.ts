@@ -50,7 +50,7 @@ describe("WebAudioDecoder", () => {
   beforeEach(() => {
     mock.clearAllMocks();
     spyOn(utilsModule, "info").mockImplementation(() => {});
-    (global as any).WebAudioOfflineAudioContext = undefined;
+    (window as any).WebAudioOfflineAudioContext = undefined;
     mockContext = createMockOfflineContext();
     (global as any).OfflineAudioContext = mock().mockImplementation(() => mockContext.ctx);
     (global as any).webkitOfflineAudioContext = (global as any).OfflineAudioContext;

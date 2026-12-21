@@ -141,18 +141,31 @@ function parseSingleByteRange(rangeHeader, size) {
   return { start, end };
 }
 
+function cacheControlForPath(pathname) {
+  if (pathname.startsWith("/assets/")) {
+    return "public, max-age=31536000, immutable";
+  }
+  if (pathname.startsWith("/public/files/") || pathname.startsWith("/files/")) {
+    return "public, max-age=3600";
+  }
+  return "no-cache";
+}
+
 /**
  * @param {import("bun").BunFile} file
  * @param {string} filePath
  * @param {Request} req
+ * @param {string} pathname
  */
-function serveFile(file, filePath, req) {
+function serveFile(file, filePath, req, pathname) {
   const size = file.size;
   const type = file.type || contentTypeForPath(filePath);
+  const cacheControl = cacheControlForPath(pathname);
   const baseHeaders = {
     "Content-Type": type,
     "Content-Length": String(size),
     "Accept-Ranges": "bytes",
+    "Cache-Control": cacheControl,
   };
 
   if (req.method === "HEAD") {
@@ -178,6 +191,7 @@ function serveFile(file, filePath, req) {
           "Content-Length": String(end - start + 1),
           "Content-Range": `bytes ${start}-${end}/${size}`,
           "Accept-Ranges": "bytes",
+          "Cache-Control": cacheControl,
         },
       });
     }
@@ -201,7 +215,7 @@ const server = Bun.serve({
     }
 
     const file = Bun.file(filePath);
-    return serveFile(file, filePath, req);
+    return serveFile(file, filePath, req, url.pathname);
   },
 });
 

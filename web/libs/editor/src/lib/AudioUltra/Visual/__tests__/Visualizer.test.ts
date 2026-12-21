@@ -81,8 +81,6 @@ describe("Visualizer", () => {
   let container: HTMLElement;
   let rafCbs: FrameRequestCallback[];
   let mockWaveform: Partial<Waveform>;
-  let origRaf: typeof globalThis.requestAnimationFrame;
-  let origCancelRaf: typeof globalThis.cancelAnimationFrame;
 
   beforeEach(() => {
     // Later files (e.g. Audio/view.test.tsx) set FF at module scope; Bun loads the
@@ -101,9 +99,10 @@ describe("Visualizer", () => {
     // leaves the real rAF in place and the renderer draw loops run forever
     // (hanging the suite until the CI job timeout). Capture on both objects so
     // every scheduled frame lands in `rafCbs` and is controlled by `flushRaf`.
-    origRaf = globalThis.requestAnimationFrame;
-    origCancelRaf = globalThis.cancelAnimationFrame;
-    (window as any).requestAnimationFrame = raf;
+    for (const target of new Set([window, globalThis])) {
+      spyOn(target, "requestAnimationFrame").mockImplementation(raf);
+      spyOn(target, "cancelAnimationFrame").mockImplementation(cancelRaf);
+    }
     container = createContainer();
     mockWaveform = createMockWaveform();
     const mockCtx = mockCanvas2DContext();

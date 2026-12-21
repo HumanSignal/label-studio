@@ -103,6 +103,13 @@ export const FF_LSE_PROJECT_DASHBOARDS_V3_MEMBERS = "fflag_feat_lse_project_dash
 export const FF_LSE_PROJECT_DASHBOARDS_V3_DATA_QUALITY = "fflag_feat_lse_project_dashboards_v3_data_quality_short";
 
 /**
+ * LSE project hub: Data Quality → Agreement Analysis → Agreement Over Time chart and endpoint.
+ * Fail-closed: defaults to OFF when absent even when `feature_flags_default_value` is `true`.
+ */
+export const FF_LSE_PROJECT_DASHBOARDS_V3_AGREEMENT_OVER_TIME =
+  "fflag_feat_lse_project_dashboards_v3_agreement_over_time_short";
+
+/**
  * Enables filtered Label Distribution reads and their Data Quality filter-state shell.
  */
 export const FF_FILTERED_LABEL_DISTRIBUTION = "fflag_feat_all_fit_2318_filtered_label_distribution";
@@ -330,3 +337,14 @@ export const FF_UTC_1724_LOW_AGREEMENT_BY_DIMENSION = "fflag_feat_utc_1724_low_a
  * the same name.
  */
 export const FF_REVIEW_CHILD_FILTERS = "fflag_feat_utc_1368_review_child_filters";
+
+/**
+ * Workflow Automation & legacy Lambda-to-WASM upgrade entry points: gates `/workflows`, the sidebar
+ * Workflows link, `/api/workflows/*`, `AGREEMENT_COMPUTED` workflow event emission, and the legacy
+ * cloud-function upgrade banner. Checked with an explicit `false` default so an absent flag evaluates
+ * to OFF even when `feature_flags_default_value` is `true` on-prem.
+ *
+ * On-prem prerequisite: enabling this flag requires RQ workers serving the `workflows` queue with
+ * `--with-scheduler` (so `rq:scheduler-lock:workflows` is active for fair-share multiplexer backoff).
+ */
+export const FF_WORKFLOWS = "fflag_feat_all_fit_workflows_automation";

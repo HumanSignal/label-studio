@@ -103,6 +103,7 @@ describe("List + Ranker + Buckets (pick mode)", () => {
     { id: "B1", title: "Bucket 1" },
     { id: "B2", title: "Bucket 2" },
   ];
+  beforeEach(() => store.setSelected(selected));
   const result: any = {
     from_name: ranker,
     to_name: list,
@@ -160,6 +161,7 @@ describe("List + Ranker + Buckets + default (group mode)", () => {
     { id: "B1", title: "Bucket 1" },
     { id: "B2", title: "Bucket 2" },
   ];
+  beforeEach(() => store.setSelected(selected));
   const result: any = {
     from_name: ranker,
     to_name: list,

@@ -25,6 +25,13 @@ describe("colors.prefix.css color-scheme", () => {
 
   const darkTheme = findRule('[data-color-scheme="dark"]');
 
+  it("gives the input inset shadow its own dark value so inputs keep their depth in dark", () => {
+    const light = ownDeclaration(findRule(":root"), "--shadow-input-inset");
+    const dark = ownDeclaration(darkTheme, "--shadow-input-inset");
+    expect(dark).toBeDefined();
+    expect(dark).not.toBe(light);
+  });
+
   it("puts the whole dark theme on the dark color scheme so native controls adapt", () => {
     expect(ownDeclaration(darkTheme, "color-scheme")).toBe("dark");
   });

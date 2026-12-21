@@ -2,19 +2,14 @@
  * Unit tests for Annotation store (stores/Annotation/store.js).
  * Target: coverage parity 75.91%.
  */
+import InfoModal from "../../../components/Infomodal/Infomodal";
+import keymaster from "keymaster";
 if (typeof globalThis.structuredClone === "undefined") {
   globalThis.structuredClone = (obj) => JSON.parse(JSON.stringify(obj));
 }
 
-mockModule("keymaster", () => {
-  let scope = "all";
-  const keymaster = () => {};
-  keymaster.unbind = () => {};
-  keymaster.setScope = (nextScope) => {
-    scope = nextScope ?? scope;
-  };
-  keymaster.getScope = () => scope;
-  return { __esModule: true, default: keymaster };
+afterEach(() => {
+  keymaster.setScope("all");
 });
 
 // Use spyOn instead of mockModule to avoid polluting ToolsManager module globally
@@ -33,14 +28,10 @@ spyOn(ToolsManager, "getInstance").mockReturnValue({
 const mockInvoke = mock();
 const mockInvokeFirst = mock();
 const mockHasEvent = mock(() => false);
-mockModule("../../../components/Infomodal/Infomodal", () => ({
-  __esModule: true,
-  __skipMerge: true,
-  default: {
-    warning: mock(),
-    error: mock(),
-  },
-}));
+beforeEach(() => {
+  spyOn(InfoModal, "warning").mockImplementation(() => {});
+  spyOn(InfoModal, "error").mockImplementation(() => {});
+});
 
 import "../../../tags/visual/View";
 import "../../../tags/object/RichText";

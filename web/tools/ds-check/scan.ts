@@ -103,7 +103,15 @@ function scannableCss(css: string): string {
 const lineAt = (source: string, index: number) => source.slice(0, index).split("\n").length;
 
 const HEX = /(?<![&\w])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b/g;
-const COLOR_FN = /\b(?:rgba?|hsla?)\(/g;
+// A raw token inside the function, rgb(var(--color-…-raw) / 50%), is how a token takes an alpha: not a literal.
+const COLOR_FN = /\b(?:rgba?|hsla?)\((?!\s*var\(\s*--color-[\w-]+-raw\s*\))/g;
+/** Files whose colours are data the product reads, stores or computes with, never the look of the UI. */
+export const COLOR_DATA_FILES: Record<string, string> = {
+  "libs/core/src/lib/utils/css-color-names.ts": "the CSS colour keywords, to read colours named in a labeling config",
+  "libs/editor/src/utils/colors.js": "the score gradient scale and the colour maths of label colours",
+  "apps/labelstudio/src/config/ProjectConfig.ts": "the preset project colours, stored on the project as hex",
+  "apps/labelstudio/src/config/WorkspaceConfig.ts": "the preset workspace colours, stored on the workspace as hex",
+};
 const TOKEN_REFERENCE = /var\(\s*(--(?:color|spacing|corner-radius|font)-[\w-]+)/g;
 /** Stylesheets and asset files under @humansignal/ui are entry points, not component internals. */
 const NON_CODE_SPEC = /\.(s?css|svg|png|jpe?g|gif|webp|json|woff2?)$/;
@@ -124,6 +132,7 @@ const specifiers = (list: string) =>
     });
 
 function colorLiterals(file: string, source: string, isStyle: boolean): Finding[] {
+  if (file in COLOR_DATA_FILES) return [];
   const text = isStyle ? scannableCss(source) : source;
   const out: Finding[] = [];
   text.split("\n").forEach((line, index) => {
@@ -342,11 +351,17 @@ const TAILWIND_SPACING = new RegExp(
   "g",
 );
 const COMMENT_LINE = /^\s*(\/\/|\/?\*)/;
+// A reviewed exception: a value that follows something outside our spacing (a third-party editor's gutter, the
+// viewport, decoration), with its reason, on the line or the line above.
+const ALLOW_SPACING = /ds-allow-spacing:\s*\S/;
 
 function tailwindPrimitives(file: string, source: string): Finding[] {
   const out: Finding[] = [];
-  source.split("\n").forEach((line, index) => {
+  const lines = source.split("\n");
+  lines.forEach((line, index) => {
     if (COMMENT_LINE.test(line)) return;
+    const above = lines[index - 1] ?? "";
+    const allowSpacing = ALLOW_SPACING.test(line) || (COMMENT_LINE.test(above) && ALLOW_SPACING.test(above));
     for (const match of line.matchAll(TAILWIND_COLOR)) {
       out.push({
         file,
@@ -355,7 +370,7 @@ function tailwindPrimitives(file: string, source: string): Finding[] {
         message: `Tailwind primitive colour class ${match[0]}: use a semantic colour class (bg-primary-background, text-neutral-content, border-neutral-border…).`,
       });
     }
-    for (const match of line.matchAll(TAILWIND_SPACING)) {
+    for (const match of allowSpacing ? [] : line.matchAll(TAILWIND_SPACING)) {
       out.push({
         file,
         line: index + 1,
@@ -513,7 +528,7 @@ export function inScope(file: string): boolean {
   return SOURCE_EXT.test(file) || STYLE_EXT.test(file);
 }
 
-export function listScanFiles(webRoot: string): string[] {
+export function listScanFiles(webRoot: string, roots = ["apps", "libs"]): string[] {
   const out: string[] = [];
   const walk = (dir: string) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -526,6 +541,6 @@ export function listScanFiles(webRoot: string): string[] {
       }
     }
   };
-  for (const root of ["apps", "libs"]) if (fs.existsSync(path.join(webRoot, root))) walk(path.join(webRoot, root));
+  for (const root of roots) if (fs.existsSync(path.join(webRoot, root))) walk(path.join(webRoot, root));
   return out.sort();
 }

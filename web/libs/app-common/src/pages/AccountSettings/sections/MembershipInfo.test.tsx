@@ -1,19 +1,15 @@
+import * as auth from "@humansignal/core/providers/AuthProvider";
+import * as core from "@humansignal/core";
 import { render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const mockUseAuth = mock();
 const mockInvoke = mock();
 
-mockModule("@humansignal/core/providers/AuthProvider", () => ({
-  useAuth: () => mockUseAuth(),
-}));
-
-mockModule("@humansignal/core", () => ({
-  ...requireActual("@humansignal/core"),
-  getApiInstance: () => ({
-    invoke: mockInvoke,
-  }),
-}));
+beforeEach(() => {
+  spyOn(auth, "useAuth").mockImplementation(mockUseAuth);
+  spyOn(core, "getApiInstance").mockReturnValue({ invoke: mockInvoke } as ReturnType<typeof core.getApiInstance>);
+});
 
 import { MembershipInfo } from "./MembershipInfo";
 

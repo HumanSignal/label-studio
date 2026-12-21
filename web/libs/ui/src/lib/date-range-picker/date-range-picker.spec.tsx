@@ -1,5 +1,5 @@
 import * as transitionUtils from "@humansignal/core/lib/utils/transition";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { DateRangePicker } from "./date-range-picker";
 import { DateRangePickerTrigger } from "./date-range-picker-trigger";
 import type { DateOrDateTimeRange } from "./date-utils";
@@ -33,6 +33,38 @@ beforeEach(() => {
   spyOn(transitionUtils, "aroundTransition").mockImplementation(
     runTransitionSync as typeof transitionUtils.aroundTransition,
   );
+});
+
+describe("DateRangePicker lifecycle", () => {
+  it("leaves focus on the next control while the picker closes", () => {
+    useFakeTimers();
+    try {
+      render(
+        <>
+          <DateRangePicker initialDates={initialDates} setAppliedDates={mock()} />
+          <button type="button">Next action</button>
+        </>,
+      );
+      const next = screen.getByRole("button", { name: "Next action" });
+      act(() => next.focus());
+      act(() => advanceTimersByTime(100));
+      expect(next).toHaveFocus();
+    } finally {
+      useRealTimers();
+    }
+  });
+
+  it("does not carry invalid input into a new picker", () => {
+    const picker = <DateRangePicker initialDates={initialDates} setAppliedDates={mock()} hasSelection={false} />;
+    const first = render(picker);
+    const start = screen.getAllByTestId("date-input")[0];
+    fireEvent.change(start, { target: { value: "invalid" } });
+    fireEvent.blur(start);
+    expect(screen.getByRole("button", { name: "Apply date" })).toBeDisabled();
+    first.unmount();
+    render(picker);
+    expect(screen.getByRole("button", { name: "Apply date" })).toBeEnabled();
+  });
 });
 
 describe("DateRangePicker nullMode", () => {
@@ -178,5 +210,71 @@ describe("DateRangePicker with nothing applied", () => {
     render(<DateRangePicker initialDates={initialDates} setAppliedDates={mock()} />);
 
     expect(screen.getByRole("button", { name: "Apply date" })).toBeDisabled();
+  });
+});
+
+describe("DateRangePicker applyDisabled", () => {
+  it("keeps Apply disabled for a changed range while the caller blocks it", () => {
+    render(<DateRangePicker initialDates={initialDates} setAppliedDates={mock()} hasSelection={false} applyDisabled />);
+
+    expect(screen.getByRole("button", { name: "Apply date" })).toBeDisabled();
+  });
+
+  it("enables Apply again once the caller allows it", () => {
+    const { rerender } = render(
+      <DateRangePicker initialDates={initialDates} setAppliedDates={mock()} hasSelection={false} applyDisabled />,
+    );
+    rerender(<DateRangePicker initialDates={initialDates} setAppliedDates={mock()} hasSelection={false} />);
+
+    expect(screen.getByRole("button", { name: "Apply date" })).toBeEnabled();
+  });
+});
+
+describe("DateRangePicker with an incomplete range", () => {
+  it("falls back to the last 7 days instead of failing", () => {
+    const incomplete = { start: { day: 10, month: 8, year: 2026 } } as unknown as DateOrDateTimeRange;
+
+    render(<DateRangePicker initialDates={incomplete} setAppliedDates={mock()} />);
+
+    expect(screen.getByTestId("days-selected")).toHaveTextContent("7 days");
+  });
+});
+
+describe("DateRangePicker test hooks", () => {
+  it("exposes a stable test id on its root for end-to-end locators", () => {
+    render(<DateRangePicker initialDates={initialDates} setAppliedDates={mock()} />);
+
+    expect(screen.getByTestId("date-range-picker-calendar")).toBeInTheDocument();
+  });
+});
+
+describe("DateRangePicker calendar clicks", () => {
+  const monthWrappers = () => Array.from(document.querySelectorAll<HTMLElement>("#month_wrapper"));
+  const dayIn = (wrapper: HTMLElement, day: number) =>
+    Array.from(wrapper.querySelectorAll<HTMLElement>("div")).find(
+      (el) => el.childElementCount === 0 && el.textContent === String(day),
+    ) as HTMLElement;
+
+  it("keeps the day under the pointer when the focused date input blurs", () => {
+    render(<DateRangePicker initialDates={initialDates} setAppliedDates={mock()} />);
+    const september = monthWrappers()[0];
+    const day = dayIn(september, 3);
+    const start = screen.getAllByTestId("date-input")[0];
+
+    act(() => start.focus());
+    fireEvent.blur(start);
+
+    expect(day.isConnected).toBe(true);
+  });
+
+  it("sets the start with the first click and the end with the second", () => {
+    render(<DateRangePicker initialDates={initialDates} setAppliedDates={mock()} />);
+    const [start, end] = screen.getAllByTestId("date-input") as HTMLInputElement[];
+
+    fireEvent.click(dayIn(monthWrappers()[0], 3));
+    fireEvent.click(dayIn(monthWrappers()[0], 5));
+
+    expect(start.value).toBe("2026-09-03");
+    expect(end.value).toBe("2026-09-05");
   });
 });

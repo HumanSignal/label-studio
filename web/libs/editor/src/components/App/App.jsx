@@ -2,7 +2,7 @@
  * Libraries
  */
 import React, { Component } from "react";
-import { Result, Spin } from "antd";
+import { Result } from "antd";
 import { getEnv, getRoot } from "mobx-state-tree";
 import { observer, Provider } from "mobx-react";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -25,8 +25,8 @@ import "../../tags/Custom";
  * Utils and common components
  */
 import { Space } from "../../common/Space/Space";
-import { Button, EmptyState } from "@humansignal/ui";
-import { IconCheck } from "@humansignal/icons";
+import { Button, EmptyState, Spinner } from "@humansignal/ui";
+import { AnnotationSubmittedIcon, IconCheck } from "@humansignal/icons";
 import { isStarterCloudPlan, ff } from "@humansignal/core";
 import { cn } from "../../utils/bem";
 import { guidGenerator } from "../../utils/unique";
@@ -89,7 +89,7 @@ class App extends Component {
       <div className={cn("editor").toClassName()}>
         <EmptyState
           variant="positive"
-          icon={<IconCheck />}
+          icon={<AnnotationSubmittedIcon />}
           title={messages.DONE}
           description="Your annotation has been submitted."
         />
@@ -166,7 +166,7 @@ class App extends Component {
   }
 
   renderLoader() {
-    return <Result icon={<Spin size="large" />} />;
+    return <Spinner size="large" fill label="Loading task" />;
   }
 
   _renderUI(root, as) {

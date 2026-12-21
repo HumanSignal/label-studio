@@ -14,6 +14,31 @@ const pageFromHTML = (html) => {
   return document;
 };
 
+// Same-origin responses are "basic"; "default" is a Response built by hand, which a real fetch never returns.
+const APP_RESPONSE_TYPES = new Set(["basic", "default"]);
+
+/** Whether the response came from this app's origin, after any redirects. */
+const isAppResponse = (response) => {
+  if (!APP_RESPONSE_TYPES.has(response.type)) return false;
+  if (!response.url) return true;
+
+  try {
+    return new URL(response.url).origin === location.origin;
+  } catch {
+    return false;
+  }
+};
+
+const isHTMLResponse = (response) => {
+  const contentType = response.headers.get("content-type");
+
+  return !contentType || contentType.includes("text/html");
+};
+
+const navigateTo = (url) => {
+  window.location.assign(url);
+};
+
 /** Loads the page's HTML. A failure is reported through `onError` and resolves to nothing. */
 const loadAsyncPage = async (url, onError) => {
   try {
@@ -21,6 +46,14 @@ const loadAsyncPage = async (url, onError) => {
       return pageCache.get(url);
     }
     const response = await fetch(url);
+
+    // Only this app's own pages are swapped in. Anything else (a redirect to another origin, or a file
+    // that is not an HTML page) is opened as a normal browser navigation instead.
+    if (!isAppResponse(response)) {
+      navigateTo(url);
+      return null;
+    }
+
     const html = await response.text();
 
     if (response.status === 401) {
@@ -34,6 +67,11 @@ const loadAsyncPage = async (url, onError) => {
         errorId: response.status,
         stacktrace: `Cannot load url ${url}\n\n${html}`,
       });
+      return null;
+    }
+
+    if (!isHTMLResponse(response)) {
+      navigateTo(url);
       return null;
     }
 
@@ -151,11 +189,16 @@ const swapPageParts = async (newPage, onReady) => {
   onReady?.();
 };
 
+// Links that resolve a task's file from cloud storage, the same paths the service worker handles
+const STORAGE_PATHS = /\/presign\/|\/resolve\//;
+
 const isVisitable = (target) => {
   if (!target) return false;
   if (target.dataset.external) return false;
   if (target.getAttribute("href").match(/#/)) return false;
   if (target.origin !== location.origin) return false;
+  // Storage links redirect to the stored file, which the browser opens on its own
+  if (STORAGE_PATHS.test(target.pathname)) return false;
 
   return true;
 };

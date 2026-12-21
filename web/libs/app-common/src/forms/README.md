@@ -64,7 +64,8 @@ not compile.
 | `FormInput`, `FormTextArea`, `FormNumberInput`, `FormSelect`, `FormToggle`, `FormCheckbox`, `FormCheckboxGroup`, `FormRadioGroup` | One per design-system control that holds a value. Each takes the control's own props plus `form` and `name`. |
 | `FormControl` | Binds any other control (a tag picker, a date, a tree, a code editor) through a render function that receives `value`, `onChange`, `ref`, `invalid` and `disabled`. Also the way to change a value as it is typed. |
 | `FormMessage` | The error that belongs to no field on screen. A field shows its own error, so this stays empty while every error has a field. Put it above the actions. |
-| `FormActions` | The actions bar. Save is disabled with nothing to save, waits while saving, shows Saved for a moment, and stays as it was when the save failed: the errors on the fields and in `FormMessage` say why, so the button never turns red. Other buttons go in as children. |
+| `FormActions` | The actions bar. Save is always enabled: on Save, an empty or invalid field shows its error and nothing is sent. It waits while saving, shows Saved for a moment, and stays as it was when the save failed: the errors on the fields and in `FormMessage` say why, so the button never turns red. A missing or invalid value is an error on its field, not a disabled Save. With valid values and nothing changed, Save sends nothing, stays as it is and shows a "No changes to save" toast (`NO_CHANGES_MESSAGE`); `onUnchanged` in `useAppForm` runs instead, so a modal can close as Cancel would. `allowUnchanged` sends the values anyway, for a form that creates something from its defaults, runs an action, or keeps changes outside its fields. A submit from code (`form.submit()`) always sends. When Save must stay disabled (a plan limit, a missing permission, data still loading, a pick made outside the fields), pass `disabledReason`: the tooltip says why. Other buttons go in as children. |
+| `FormModal` | A form in a dialog: the DS `ModalWindow` with the fields in its body and `actions` (a `FormActions`) in its footer. Save sits outside the form element and still submits and carries the state. Never put `FormActions` in a `ModalWindow` body. `before` puts content above the form, outside the form element, so its buttons never submit (the invite link above the invite form). |
 | `FormSection` | A titled group of fields; `nested` for dependent settings inside another section, `info` for help behind an icon after the title. |
 | `FormSummary` | The sentence at the start of `FormActions` that says what the section is set to: one icon (`tone` `info` or `warning`, or your own) at 18px and small body text. |
 | `formDependent` | Class for fields that only apply while the toggle above them is on: a column at the form's gap, indented under the toggle's text. |
@@ -72,7 +73,7 @@ not compile.
 | `useFormValues(form)` | Every value, for a form whose fields depend on rules over several others. Re-renders on every change. |
 | `useFormRows(form, name)` | The rows of a list field, with `add` and `remove`. Bind a row's field as `` `headers.${row.index}.key` ``. |
 | `ServerFields` | Renders fields the API describes (`select`, `counter`, `number`, `toggle`, `checkbox`, `message`, or an input type). |
-| `form.submit`, `reset`, `getValues`, `setValue`, `setError`, `isDirty`, `isSubmitting`, `status`, `formError` | The form object. It is the kit's own API, not the form library's. |
+| `form.submit`, `reset`, `getValues`, `setValue`, `setError`, `clearError`, `isDirty`, `isSubmitting`, `status`, `formError` | The form object. It is the kit's own API, not the form library's. |
 
 ## Options of `useAppForm`
 
@@ -81,6 +82,7 @@ not compile.
 | `prepareData` | Shapes the request body from the validated values (nest them, add a fixed key, leave some out). |
 | `onSuccess`, `onError` | After the request. |
 | `savedMessage` | A toast after each successful save. On a settings form, spread `settingsSaved` instead: every settings page confirms a save with the same message (`SETTINGS_SAVED_MESSAGE`). |
+| `errorToast` | For a form whose failed saves show in an error toast, as the screen did before the kit: the message when the server gives no reason. Server errors, thrown errors and `failureMessage` go to the toast, not to the fields or FormMessage; values the schema refuses still show on their fields. |
 | `autosave` | Saves on change, with no Save button: one request at a time, a change made during a save is saved next, fields stay enabled. |
 | `leaveGuard` | Asks before leaving the page with unsaved changes. Mark the buttons that leave the view with `data-leave`. |
 

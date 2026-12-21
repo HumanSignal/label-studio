@@ -5,6 +5,7 @@
  *   bun run ds:check                 files changed against the merge base with origin/main
  *   bun run ds:check <files…>        only those files, against their version at the merge base
  *   bun run ds:check --all           report the whole web (totals for the metrics); never fails
+ *   --library <name>                 restrict --all to one library under libs/
  *   --base <ref>                     compare with another branch (default: $DS_CHECK_BASE, else origin/main)
  *   --json                           machine-readable counts and deltas
  *   --repo <path>                    another checkout, measured with this tool's rules and manifest (metrics backfill)
@@ -114,16 +115,33 @@ if (flag("--templates")) {
 }
 
 if (flag("--all")) {
-  const files = listScanFiles(webRoot);
+  const library = valueOf("--library");
+  if (
+    flag("--library") &&
+    (!library ||
+      !/^[a-zA-Z0-9_-]+$/.test(library) ||
+      !fs.statSync(path.join(webRoot, "libs", library), { throwIfNoEntry: false })?.isDirectory())
+  )
+    fail("Expected an existing library name");
+  const roots = library
+    ? [`libs/${library}`]
+    : ["apps", "libs"].filter((dir) => fs.existsSync(path.join(webRoot, dir)));
+  const files = listScanFiles(webRoot, roots);
   const findings = files.flatMap((file) => scanSource(path.join(webRoot, file), readCurrent(file), ctx));
-  const roots = ["apps", "libs"].filter((dir) => fs.existsSync(path.join(webRoot, dir)));
   findings.push(...runBiomePlugins(webRoot, roots).filter((f) => inScope(f.file)));
   const counts = countFindings(findings);
   if (flag("--json")) {
     const totals = { violations: findings.length, files: Object.keys(counts).length, scanned: files.length };
     console.log(
       JSON.stringify(
-        { web, scope: "all", totals, rules: byRule(findings), files: counts, findings: findings.map(annotate) },
+        {
+          web,
+          scope: library ? roots[0] : "all",
+          totals,
+          rules: byRule(findings),
+          files: counts,
+          findings: findings.map(annotate),
+        },
         null,
         2,
       ),

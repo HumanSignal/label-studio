@@ -14,8 +14,11 @@ import type { Finding } from "./types";
 /** The form kit: the only place that may import the form library, and where the `<form>` element lives. */
 export const FORM_KIT = "libs/app-common/src/forms";
 
-/** The form engines the kit replaces, as directories under a web root. */
-export const FORM_ENGINES = ["apps/labelstudio/src/components/Form", "libs/datamanager/src/components/Common/Form"];
+/**
+ * The form engine the kit replaced, as a directory under a web root. It is deleted; the path stays so remeasuring an
+ * older commit still counts its imports and exempts its own files.
+ */
+export const FORM_ENGINES = ["apps/labelstudio/src/components/Form"];
 
 // What an engine's barrel exports besides its controls. The controls (Input, Select, Toggle) are local copies of
 // design-system components and are counted by replaced-import.

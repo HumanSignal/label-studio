@@ -3,10 +3,13 @@ import { cnm } from "../../utils/utils";
 import styles from "./card.module.css";
 
 export type CardSize = "compact" | "regular";
+export type CardVariant = "default" | "negative";
 
 export interface CardProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
-  /** `regular` (24px padding, headline title) is the default; `compact` has 16px padding and a title-large title. */
+  /** `regular` (24px padding) is the default; `compact` has 16px padding. The title is the same size in both. */
   size?: CardSize;
+  /** `negative` marks a danger zone, such as deleting an account: red border and title. */
+  variant?: CardVariant;
   /** Shorthand: passing `title` or `description` renders the header and wraps the children in the content. */
   title?: ReactNode;
   description?: ReactNode;
@@ -21,9 +24,10 @@ type PartProps = HTMLAttributes<HTMLDivElement>;
 const CardSizeContext = createContext<CardSize>("regular");
 
 // Numeric spacing (p-6 = 24px, p-4 = 16px) so twMerge lets a call site's padding class replace it.
+// Under the header is half the padding over it: the body's own padding adds the rest.
 const HEADER_PADDING: Record<CardSize, string> = {
-  regular: "px-6 pt-6 pb-0",
-  compact: "px-4 pt-4 pb-2",
+  regular: "p-6 pb-3",
+  compact: "p-4 pb-2",
 };
 
 const CONTENT_PADDING: Record<CardSize, string> = {
@@ -47,7 +51,15 @@ export const CardHeader = forwardRef<HTMLDivElement, PartProps & { flush?: boole
 CardHeader.displayName = "CardHeader";
 
 export const CardTitle = forwardRef<HTMLDivElement, PartProps>(({ className, ...rest }, ref) => (
-  <div ref={ref} data-slot="card-title" className={cnm(styles.title, className)} {...rest} />
+  // A heading for assistive technology: the card's title names what the card holds.
+  <div
+    ref={ref}
+    role="heading"
+    aria-level={2}
+    data-slot="card-title"
+    className={cnm(styles.title, className)}
+    {...rest}
+  />
 ));
 CardTitle.displayName = "CardTitle";
 
@@ -75,6 +87,7 @@ const CardRoot = forwardRef<HTMLDivElement, CardProps>(
   (
     {
       size = "regular",
+      variant = "default",
       title,
       description,
       flushHeader = false,
@@ -95,8 +108,10 @@ const CardRoot = forwardRef<HTMLDivElement, CardProps>(
           ref={ref}
           data-slot="card"
           data-size={size}
+          data-variant={variant}
           className={cnm(
             "min-w-0 rounded-small border border-neutral-border bg-neutral-background text-neutral-content",
+            variant === "negative" && "border-negative-border",
             styles.card,
             className,
           )}
@@ -110,7 +125,7 @@ const CardRoot = forwardRef<HTMLDivElement, CardProps>(
                   {description && <CardDescription>{description}</CardDescription>}
                 </CardHeader>
               )}
-              <CardContent flush={flushContent} className={cnm(hasHeader && !flushContent && "pt-0", contentClassName)}>
+              <CardContent flush={flushContent} className={contentClassName}>
                 {children}
               </CardContent>
             </>

@@ -31,7 +31,12 @@ def _choice(from_name, value):
 
 @pytest.fixture
 def flag_on():
-    with mock.patch.object(summary_delta, 'flag_set_for_org_id', return_value=True) as flag:
+    # only the decrement flag: annotation increments are covered in test_project_summary_increment.py
+    with mock.patch.object(
+        summary_delta,
+        'flag_set_for_org_id',
+        side_effect=lambda name, *a, **kw: name == summary_delta.SUMMARY_DELTA_FLAG,
+    ) as flag:
         yield flag
 
 

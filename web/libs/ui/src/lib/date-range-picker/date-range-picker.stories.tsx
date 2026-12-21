@@ -38,6 +38,11 @@ const meta: Meta<typeof DateRangePicker> = {
       description: "Whether the picker is displayed in standalone mode (adds border)",
       defaultValue: false,
     },
+    applyDisabled: {
+      control: "boolean",
+      description: "Keeps Apply disabled while the screen's other selections are invalid",
+      defaultValue: false,
+    },
   },
 };
 
@@ -201,6 +206,16 @@ export const Standalone: Story = {
       </div>
     );
   },
+  args: {
+    initialDates: defaultInitialDates,
+  },
+};
+
+// Apply blocked by the screen, e.g. while no project is selected
+export const WithApplyDisabled: Story = {
+  render: (args) => (
+    <DateRangePicker {...args} standalone initialDates={defaultInitialDates} hasSelection={false} applyDisabled />
+  ),
   args: {
     initialDates: defaultInitialDates,
   },
