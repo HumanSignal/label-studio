@@ -38,6 +38,6 @@ jobs:
           configuration_path: ".github/pr-title-checker-config.json"
 
       - name: "Set PR's label based on title"
-        uses: release-drafter/release-drafter/autolabeler@v7.11.0
+        uses: release-drafter/release-drafter/autolabeler@v8.0.0
         with:
           config-name: autolabeler.yml
