@@ -117,7 +117,7 @@ build-backend = "uv_build"
 required-version = ">=0.13.5"
 exclude-newer = "4 days"
 # Security fixes released inside the 4-day window; drop each entry once the window passes.
-exclude-newer-package = { certifi = false, urllib3 = false, grpcio = "2026-12-16T00:00:00Z", pypdf = "2026-12-18T00:00:00Z", pyyaml = "2026-12-16T00:00:00Z", lxml-html-clean = "2026-12-18T00:00:00Z" }
+exclude-newer-package = { certifi = false, urllib3 = false }
 
 [tool.uv.build-backend]
 module-name = "label_studio"
