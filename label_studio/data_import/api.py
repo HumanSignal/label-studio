@@ -398,7 +398,7 @@ class ImportAPI(GetParentObjectMixin, generics.CreateAPIView):
             project_import.could_be_tasks_list = could_be_tasks_list
             project_import.save(update_fields=['file_upload_ids', 'could_be_tasks_list'])
         elif 'application/x-www-form-urlencoded' in request.content_type:
-            logger.debug(f'Import from url: {request.data.get("url")}')
+            logger.debug(f'Import from url for project {project.pk}')
             # empty url
             url = request.data.get('url')
             if not url:

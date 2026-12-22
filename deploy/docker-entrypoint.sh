@@ -1,6 +1,6 @@
 #!/bin/bash
 
-set -e ${DEBUG:+-x}
+set -e
 
 # Redirect all scripts output + leaving stdout to container payload.
 exec 3>&1

@@ -1,6 +1,6 @@
 #!/bin/bash
 
-set -e ${DEBUG:+-x}
+set -e
 
 function copy_and_export() {
   dest_dir=$OPT_DIR/_pg_ssl_certs

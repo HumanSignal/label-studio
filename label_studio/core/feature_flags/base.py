@@ -54,7 +54,7 @@ def _configure_client():
     else:
         # Production usage
         if hasattr(settings, 'REDIS_LOCATION'):
-            logger.debug(f'Set LaunchDarkly config with Redis feature store at {settings.REDIS_LOCATION}')
+            logger.debug('Set LaunchDarkly config with Redis feature store')
             store_kwargs = {
                 'url': settings.REDIS_LOCATION,
                 'prefix': 'feature-flags',

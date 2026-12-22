@@ -1,5 +1,5 @@
 #!/bin/sh
-set -e ${DEBUG:+-x}
+set -e
 
 NGINX_CONFIG=$OPT_DIR/nginx/nginx.conf
 
