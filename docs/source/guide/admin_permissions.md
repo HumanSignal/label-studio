@@ -48,8 +48,8 @@ Note the following:
 
 | Permission | Can be granted to | Default | Description |
 |------------|-------------------|---------|-------------|
-| **Author Interfaces** | Administrators, Managers | Manager+ | Controls who can write or edit [Interface](interfaces) code attached to a project. Interface code runs inside a sandboxed iframe, but it can still see the task data it is asked to render, so review it as you would any other code.<br><br>Requires **Manage Interfaces**. Annotators and Reviewers cannot be granted this permission. |
-| **Manage Interfaces** | Administrators, Managers | Manager+ | Controls who can access the **Interfaces** section to list, create, edit, delete, and duplicate Interfaces. Turning it off for a role also turns off **Author Interfaces** for that role. |
+| **Author Interfaces** | Administrators, Managers | Manager+ | Controls who can create, duplicate, publish, unpublish, and delete [Interfaces](interfaces), and change their code, through the editor, [Develop Locally](interfaces-local), or the API. Roles with **Manage Interfaces** but not this permission can still use existing Interfaces in projects. Interface code runs inside a sandboxed iframe, but it can still see the task data it is asked to render, so review it as you would any other code.<br><br>Requires **Manage Interfaces**. Annotators and Reviewers cannot be granted this permission. Turning it off for a role also turns off **Use Interfaces Agent** for that role. |
+| **Manage Interfaces** | Administrators, Managers | Manager+ | Controls who can access the **Interfaces** section to view Interfaces, use existing Interfaces in projects, and edit an Interface's details (title, description, and workspace) and version descriptions. Creating, duplicating, publishing, unpublishing, deleting, and changing Interface code also requires **Author Interfaces**.<br><br>Turning it off for a role also turns off **Author Interfaces** and **Use Interfaces Agent** for that role. |
 
 ## Courses
 
@@ -71,6 +71,7 @@ Note the following:
 | Permission | Can be granted to | Default | Description |
 |------------|-------------------|---------|-------------|
 | **Use AI Assistant** | All roles | Manager+ | Controls which roles can access the in-app [AI Assistant](ask_ai) for help. Disable it if you prefer that all support requests go to your internal support organization.<br><br>This only applies to the AI Assistant available in the upper right of every Label Studio page. To also control the AI Assistant shown during project creation, disable AI features from the **Usage & License** page. |
+| **Use Interfaces Agent** | Administrators, Managers | Manager+ | Controls who can use the [Interfaces Agent](interfaces-agent) to build and change Interfaces with **Create with Agent** and **Iterate with Agent**.<br><br>Requires **Author Interfaces**. When it's off, members of that role can still use existing Interfaces and build them with [Develop Locally](interfaces-local).<br><br>Only shown when the Interfaces Agent is available in your organization (Label Studio Cloud). |
 
 ## Destructive Actions
 
@@ -84,9 +85,10 @@ Note the following:
 
 ## Dependent permissions
 
-Two permissions depend on another permission for the same role:
+Some permissions depend on another permission for the same role:
 
 * **Author Interfaces** requires **Manage Interfaces**. If you turn off **Manage Interfaces** for a role, **Author Interfaces** is turned off and disabled for that role.
+* **Use Interfaces Agent** requires **Author Interfaces**. If you turn off **Author Interfaces** (or **Manage Interfaces**) for a role, **Use Interfaces Agent** is turned off and disabled for that role.
 * **Delete Own Projects in Personal Sandbox** is only available while **Delete Project** is off for Managers. **Delete Project** already lets Managers delete any project they can access, so if you turn **Delete Project** on for Managers, **Delete Own Projects in Personal Sandbox** is cleared and disabled. If you turn **Delete Project** off again, you need to select it again.
 
 !!! info tip
