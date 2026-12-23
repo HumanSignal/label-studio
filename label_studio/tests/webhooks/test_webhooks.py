@@ -317,6 +317,32 @@ def test_webhooks_for_annotation(configured_project, business_client, organizati
     assert annotation_id == r.json()['annotations'][0]['id']
 
 
+@pytest.mark.django_db
+def test_webhooks_for_annotation_convert_to_draft(configured_project, business_client, organization_webhook):
+    webhook = organization_webhook
+    task = configured_project.tasks.all().first()
+    response = business_client.post(
+        f'/api/tasks/{task.id}/annotations?project={configured_project.id}',
+        data=json.dumps({'result': [{'value': {'choices': ['class_A']}}]}),
+        content_type='application/json',
+    )
+    assert response.status_code == 201
+    annotation_id = response.json()['id']
+
+    with requests_mock.Mocker(real_http=True) as m:
+        m.register_uri('POST', webhook.url)
+        response = business_client.post(
+            f'/api/annotations/{annotation_id}/convert-to-draft',
+            content_type='application/json',
+        )
+    assert response.status_code == 201
+    assert len(list(filter(lambda x: x.url == webhook.url, m.request_history))) == 1
+
+    r = list(filter(lambda x: x.url == webhook.url, m.request_history))[0]
+    assert r.json()['action'] == WebhookAction.ANNOTATIONS_DELETED
+    assert annotation_id == r.json()['annotations'][0]['id']
+
+
 # ACTION: DELETE ANNOTATIONS
 @pytest.mark.django_db
 def test_webhooks_for_action_delete_tasks_annotations(configured_project, business_client, organization_webhook):
@@ -493,6 +519,37 @@ def test_webhook_batching(configured_project, organization_webhook):
 
 
 @pytest.mark.django_db
+def test_webhook_batching_task_deleted_between_batches(configured_project, organization_webhook):
+    """Deleting a task while a batch is delivered must not drop other tasks from later batches."""
+    from tasks.models import Task
+    from webhooks.utils import emit_webhooks_for_instance_sync
+
+    webhook = organization_webhook
+    project = configured_project
+    task_ids = [Task.objects.create(data={'text': f'Test task {i}'}, project=project).id for i in range(250)]
+    deleted_ids = []
+
+    def delete_one_task(request, context):
+        if not deleted_ids:
+            deleted_ids.append(request.json()['tasks'][0]['id'])
+            Task.objects.filter(id=deleted_ids[0]).delete()
+        return {}
+
+    with requests_mock.Mocker(real_http=True) as m:
+        m.register_uri('POST', webhook.url, json=delete_one_task)
+        with override_settings(WEBHOOK_BATCH_SIZE=100):
+            emit_webhooks_for_instance_sync(
+                webhook.organization, webhook.project, WebhookAction.TASKS_CREATED, instance=task_ids
+            )
+
+        webhook_requests = list(filter(lambda x: x.url == webhook.url, m.request_history))
+        sent_ids = [t['id'] for r in webhook_requests for t in r.json()['tasks']]
+
+    assert len(sent_ids) == len(set(sent_ids))
+    assert set(task_ids) - set(deleted_ids) <= set(sent_ids)
+
+
+@pytest.mark.django_db
 def test_auto_disable_increments_on_connection_error(organization_webhook):
     webhook = organization_webhook
     assert webhook.consecutive_failures == 0
@@ -521,6 +578,20 @@ def test_auto_disable_non_2xx_counts_and_2xx_resets(organization_webhook):
     webhook.refresh_from_db()
     assert webhook.consecutive_failures == 0
     assert webhook.is_active is True
+
+
+@pytest.mark.django_db
+def test_2xx_resets_counter_with_stale_instance(organization_webhook):
+    webhook = organization_webhook
+    assert webhook.consecutive_failures == 0
+    # a parallel delivery failed after this instance was loaded
+    Webhook.objects.filter(pk=webhook.pk).update(consecutive_failures=1)
+
+    with requests_mock.Mocker(real_http=True) as m:
+        m.register_uri('POST', webhook.url, status_code=200)
+        run_webhook(webhook, WebhookAction.PROJECT_CREATED)
+    webhook.refresh_from_db()
+    assert webhook.consecutive_failures == 0
 
 
 @pytest.mark.django_db

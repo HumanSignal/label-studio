@@ -81,9 +81,8 @@ def _record_webhook_delivery_result(webhook, response):
     try:
         succeeded = response is not None and 200 <= response.status_code < 300
         if succeeded:
-            # Only write when there is something to reset (avoid a query on the happy path)
-            if webhook.consecutive_failures:
-                Webhook.objects.filter(pk=webhook.pk).update(consecutive_failures=0)
+            # Check the stored count, not the in-memory copy, which may be stale under parallel deliveries
+            Webhook.objects.filter(pk=webhook.pk).exclude(consecutive_failures=0).update(consecutive_failures=0)
             return
 
         # Coalesce keeps the increment correct for pre-existing rows where the column is still NULL
@@ -158,11 +157,12 @@ def emit_webhooks_for_instance_sync(organization, project, action, instance=None
         batch_size = settings.WEBHOOK_BATCH_SIZE
 
         if isinstance(instance, QuerySet):
-            # For QuerySets, use iterator with chunk_size
-            total_count = instance.count()
+            # Read the ids once so rows deleted between batches can't shift OFFSET pages
+            ids = list(instance.order_by('pk').values_list('pk', flat=True))
+            total_count = len(ids)
             logger.debug(f'Processing webhook for {total_count} instances in batches of {batch_size}')
             for i in range(0, total_count, batch_size):
-                batch = instance[i : i + batch_size]
+                batch = instance.filter(pk__in=ids[i : i + batch_size]).order_by('pk')
                 logger.debug(f'Processing batch {i // batch_size + 1} with {batch.count()} instances')
                 _process_webhook_batch(webhooks, project, action, batch, action_meta)
         else:
