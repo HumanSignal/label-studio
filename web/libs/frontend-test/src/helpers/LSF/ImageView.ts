@@ -17,7 +17,9 @@ export const ImageView = {
   },
   get drawingArea() {
     cy.log("Get Konva.js root");
-    return this.drawingFrame.siblings().get('[class^="image-element--"] .konvajs-content');
+    // Wait for the image, then find the stage. `.get()` searches from the page root, so this doesn't depend on
+    // where the image's frame sits in the DOM (it is wrapped in an aligned, image-sized frame).
+    return this.drawingFrame.get('[class^="image-element--"] .konvajs-content');
   },
   get toolBar() {
     cy.log("Get tool bar");

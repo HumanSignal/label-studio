@@ -10,6 +10,7 @@ import { DrawingTool } from "../mixins/DrawingTool";
 import { getActualZoomingPosition, getTransformedImageData } from "../utils/image";
 import { drawMask } from "../utils/magic-wand";
 import { guidGenerator } from "../core/Helpers";
+import { clamp } from "../utils/utilities";
 import { IconMagicWandTool } from "@humansignal/icons";
 import { Tool } from "../components/Toolbar/Tool";
 
@@ -328,8 +329,15 @@ const _Tool = types
       // it relative to the entire screen coordinates, as this results in a better user
       // experience.
 
-      const imgX = ev.offsetX;
-      const imgY = ev.offsetY;
+      //
+      // offsetX/offsetY are relative to the stage, and alignment can place the image away
+      // from the stage's top-left corner, so measure from the image's corner instead. The
+      // seed must be a whole pixel inside the displayed image: the alignment offset is often
+      // fractional, and the flood fill never finishes from a fractional seed.
+      const { x: alignX, y: alignY } = self.obj.alignmentOffset;
+      const { width, height } = self.obj.canvasSize;
+      const imgX = clamp(Math.floor(ev.offsetX - alignX), 0, Math.round(width) - 1);
+      const imgY = clamp(Math.floor(ev.offsetY - alignY), 0, Math.round(height) - 1);
       const screenX = ev.screenX;
       const screenY = ev.screenY;
 

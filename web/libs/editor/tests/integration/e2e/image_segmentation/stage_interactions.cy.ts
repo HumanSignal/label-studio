@@ -3,8 +3,46 @@ import { Hotkeys } from "@humansignal/frontend-test/helpers/LSF/Hotkeys";
 import {
   imageData,
   imageToolsConfig,
+  imageToolsConfigAligned,
   imageToolsConfigWithRotate,
 } from "../../data/image_segmentation/stage_interactions";
+
+type ImageBox = { left: number; top: number; width: number; height: number };
+
+/**
+ * Passes where the picture is inside the drawing area, so interactions land on it wherever alignment puts it.
+ * The *Relative helpers measure from the drawing area's top-left corner, which only matches a left-aligned image.
+ * The picture users see is the Konva image node on the stage (the <img> element is hidden), so measure that.
+ */
+const withImageBox = (fn: (box: ImageBox) => void) => {
+  const getImage = (win: Window) =>
+    (win as any).Htx.annotationStore.selected.objects.find((o: any) => o.type === "image");
+
+  ImageView.waitForImage();
+  // The toolbar appears once the image has loaded and narrows the viewer, which moves a centered or right-aligned
+  // image. Wait for it, and for the image to pick up the new viewer width, before measuring.
+  ImageView.toolBar.should("be.visible");
+  cy.window().should((win) => {
+    const image = getImage(win);
+    expect(image.containerWidth, "viewer width").to.equal(image.containerRef.offsetWidth);
+  });
+  cy.window().then((win) => {
+    const image = getImage(win);
+    const stage = image.stageRef;
+    // relative to the stage container, which is the drawing area
+    const { x, y, width, height } = stage.find("Image")[0].getClientRect();
+
+    // alignment only moves the image when it's narrower than the viewer
+    expect(width, "image width").to.be.lessThan(stage.width() - 100);
+    fn({ left: x, top: y, width, height });
+  });
+};
+
+/** A point given as fractions of the picture, in drawing area coordinates. */
+const at = (box: ImageBox, x: number, y: number): [number, number] => [
+  box.left + x * box.width,
+  box.top + y * box.height,
+];
 
 describe("Image Segmentation Stage Interactions", () => {
   it("should not be able to draw outside of image's boundaries", () => {
@@ -156,6 +194,58 @@ describe("Image Segmentation Stage Interactions", () => {
     ImageView.drawRectRelative(0.8, 0.4, 0.1, 0.2);
     Sidebar.hasRegions(2);
   });
+
+  for (const alignment of ["center", "right"] as const) {
+    describe(`with horizontalAlignment="${alignment}"`, () => {
+      beforeEach(() => {
+        LabelStudio.params().config(imageToolsConfigAligned(alignment)).data(imageData).withResult([]).init();
+        LabelStudio.waitForObjectsReady();
+      });
+
+      it("should draw where the user clicks on the image", () => {
+        withImageBox((box) => {
+          ImageView.selectKeypointToolByButton();
+          ImageView.clickAt(...at(box, 0.9, 0.5));
+          Hotkeys.unselectAllRegions();
+
+          ImageView.selectRectangleToolByButton();
+          ImageView.drawRect(...at(box, 0.6, 0.2), 0.3 * box.width, 0.3 * box.height);
+          Hotkeys.unselectAllRegions();
+
+          ImageView.selectPolygonToolByButton();
+          ImageView.drawPolygon([at(box, 0.6, 0.6), at(box, 0.9, 0.6), at(box, 0.9, 0.9)], true);
+        });
+        Sidebar.hasRegions(3);
+
+        LabelStudio.serialize().then((result) => {
+          const keypoint = result.find((r) => r.type === "keypoint");
+          expect(keypoint?.value.x).to.be.closeTo(90, 1);
+          expect(keypoint?.value.y).to.be.closeTo(50, 1);
+
+          const rect = result.find((r) => r.type === "rectangle");
+          expect(rect?.value.x).to.be.closeTo(60, 1);
+          expect(rect?.value.width).to.be.closeTo(30, 1);
+
+          const polygon = result.find((r) => r.type === "polygon");
+          const [first, second, third] = polygon?.value.points ?? [];
+          expect(first[0]).to.be.closeTo(60, 1);
+          expect(second[0]).to.be.closeTo(90, 1);
+          expect(third[1]).to.be.closeTo(90, 1);
+        });
+      });
+
+      it("should not draw in the whitespace left of the image", () => {
+        withImageBox((box) => {
+          ImageView.selectKeypointToolByButton();
+          ImageView.clickAt(...at(box, -0.1, 0.5));
+
+          ImageView.selectRectangleToolByButton();
+          ImageView.drawRect(...at(box, -0.3, 0.2), 0.2 * box.width, 0.3 * box.height);
+        });
+        Sidebar.hasRegions(0);
+      });
+    });
+  }
 
   describe("Rotate and Zoom toolbar", () => {
     it("should rotate image left and right via toolbar buttons", () => {
