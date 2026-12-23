@@ -10,5 +10,10 @@ export default defineManifest({
   use_when:
     "Filtering or scoping by a period: a calendar with preset ranges and optional times, opened from DateRangePickerTrigger.",
   never_when: ["A single date with no range", "Raw <input type=date> pairs"],
-  replaces: ["services/lse/web/apps/labelstudio/src/components/DateTimePicker/DateRangePicker.tsx"],
+  replaces: [],
+  retired: [
+    "services/lse/web/apps/labelstudio/src/components/DateTimePicker/DateRangePicker.tsx",
+    "services/lse/web/apps/labelstudio/src/components/DateTimePicker/DateRangePickerDropdown.tsx",
+    "services/lse/web/apps/labelstudio/src/components/DateTimePicker/SingleDatePickerDropdown.tsx",
+  ],
 });

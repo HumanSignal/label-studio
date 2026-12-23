@@ -1,6 +1,6 @@
 #!/bin/bash
 
-set -e ${DEBUG:+-x}
+set -e
 
 CUSTOM_CERTS_DIR="$OPT_DIR"/custom_certs_bundle
 CUSTOM_CERTS_BUNDLE=$CUSTOM_CERTS_DIR/cacert.pm

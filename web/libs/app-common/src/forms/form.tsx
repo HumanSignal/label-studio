@@ -72,7 +72,7 @@ export function Form<TIn extends FormValues, TOut>({
         className={className ? `${styles.form} ${className}` : styles.form}
         data-gap={gap}
         ref={element}
-        onSubmit={form.submit}
+        onSubmit={form._kit.saveFromButton}
       >
         {children}
       </form>
@@ -96,15 +96,17 @@ export function FormMessage({ className }: { className?: string }) {
   );
 }
 
-export type FormActionsProps = {
+type FormActionsBaseProps = {
   /** Other buttons, at the left of Save: Cancel, Delete. */
   children?: ReactNode;
   /** Content at the far left of the bar: a summary or another control. */
   start?: ReactNode;
   saveLabel?: string;
-  /** Save stays enabled with nothing to save. For a form that creates something from its defaults. */
+  /**
+   * Save sends the values even when nothing changed: for a form that creates something from its defaults, runs an
+   * action, or keeps changes outside its fields. Otherwise Save with nothing changed sends nothing and a toast says so.
+   */
   allowUnchanged?: boolean;
-  disabled?: boolean;
   className?: string;
   "data-testid"?: string;
   /** `negative` for a Save that destroys or removes something (Reset, Remove Seats). */
@@ -113,9 +115,18 @@ export type FormActionsProps = {
   "aria-label"?: string;
 };
 
+/** A disabled Save always says why, in a tooltip. */
+type FormActionsDisabledProps =
+  | { disabled?: false; disabledReason?: never }
+  | { disabled: boolean; disabledReason: string };
+
+export type FormActionsProps = FormActionsBaseProps & FormActionsDisabledProps;
+
 /**
- * The actions bar. The Save button carries the state of the form: disabled with nothing to save,
- * waiting while it saves, then Saved for a moment. A failed save leaves it as it was: the errors say why.
+ * The actions bar. Save is enabled whether or not anything changed: clicking it with invalid or missing values
+ * shows the errors on the fields, and with nothing changed it sends nothing and toasts "No changes to save" (see
+ * `allowUnchanged`). It waits while it saves, then shows Saved for a moment. A failed save leaves it as it was: the errors say why. A form that must
+ * disable Save passes `disabled` with a `disabledReason`.
  */
 export function FormActions({
   children,
@@ -123,6 +134,7 @@ export function FormActions({
   saveLabel = "Save",
   allowUnchanged = false,
   disabled = false,
+  disabledReason,
   className,
   "data-testid": testId,
   "aria-label": ariaLabel,
@@ -131,14 +143,22 @@ export function FormActions({
   const form = useFormContext("FormActions");
   const formId = useContext(FormIdContext);
   const { status } = form;
-  const nothingToSave = !allowUnchanged && !form.isDirty && status === "idle";
+  const unchanged = form._kit.allowUnchanged;
+  unchanged.current = allowUnchanged;
+  // A form whose Save is gone (a step without one) sends what it is asked to send.
+  useEffect(() => {
+    unchanged.current = allowUnchanged;
+    return () => {
+      unchanged.current = true;
+    };
+  }, [unchanged, allowUnchanged]);
   // Outside the form element Save names the form, and submits it itself where `form=` is not followed.
   const outside = formId
     ? {
         form: formId,
         onClick: (event: { preventDefault: () => void }) => {
           event.preventDefault();
-          void form.submit();
+          void form._kit.saveFromButton();
         },
       }
     : {};
@@ -154,7 +174,8 @@ export function FormActions({
           variant={status === "saved" ? "positive" : tone}
           waiting={status === "saving"}
           waitingClickable={false}
-          disabled={disabled || nothingToSave || status === "saving"}
+          disabled={disabled || status === "saving"}
+          tooltip={disabled ? disabledReason : undefined}
           data-testid={testId}
           aria-label={ariaLabel}
           {...outside}

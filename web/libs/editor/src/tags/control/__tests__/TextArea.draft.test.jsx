@@ -5,19 +5,13 @@
  * stable in the full unit suite — MST reference unions are frozen at first
  * AppStore import and RichTextModel may be absent when earlier files load the store.
  */
+import keymaster from "keymaster";
 if (typeof globalThis.structuredClone === "undefined") {
   globalThis.structuredClone = (obj) => JSON.parse(JSON.stringify(obj));
 }
 
-mockModule("keymaster", () => {
-  let scope = "all";
-  const keymaster = () => {};
-  keymaster.unbind = () => {};
-  keymaster.setScope = (nextScope) => {
-    scope = nextScope ?? scope;
-  };
-  keymaster.getScope = () => scope;
-  return { __esModule: true, default: keymaster };
+afterEach(() => {
+  keymaster.setScope("all");
 });
 
 import "../../../tags/visual/View";

@@ -20,6 +20,8 @@ export default defineManifest({
     "storedSecret for a multi-line secret the API never sends back (a key file, a certificate)",
   ],
   replaces: ["jsx:<textarea>"],
-  retired: ["services/lso/web/libs/editor/src/common/TextArea/TextArea.tsx"],
-  notes: "The form-bound copy (LSE app Form/Elements/TextArea) moves with the Forms epic UTC-1672.",
+  retired: [
+    "services/lso/web/libs/editor/src/common/TextArea/TextArea.tsx",
+    "services/lse/web/apps/labelstudio/src/components/Form/Elements/TextArea/TextArea.tsx",
+  ],
 });

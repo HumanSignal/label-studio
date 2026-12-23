@@ -1,5 +1,5 @@
 #!/bin/sh
-set -e ${DEBUG:+-x}
+set -e
 
 if [ -n "${POSTGRE_HOST:-}" ] || [ -n "${MYSQL_HOST:-}" ] && [ "${SKIP_DB_MIGRATIONS:-}" != "true" ]; then
   echo >&3 "=> Do database migrations..."

@@ -125,9 +125,7 @@
         "AvatarStack max is a number, or auto to draw the avatars the container width holds; never measure the width yourself",
         "AvatarStack with a partial users list and a count: pass loadUsers so the list behind +N can show everyone"
       ],
-      "replaces": [
-        "services/lse/web/apps/labelstudio/src/pages/Organization/Models/@components/RunHistory/RunHistory.tsx"
-      ],
+      "replaces": [],
       "dir": "lib/avatar"
     },
     "Badge": {
@@ -159,9 +157,10 @@
         "services/lso/web/libs/datamanager/src/components/Common/Tag/Tag.jsx",
         "services/lso/web/libs/editor/src/components/SimpleBadge/SimpleBadge.jsx",
         "services/lso/web/libs/editor/src/components/TaskSummary/Chip.tsx",
-        "services/lse/web/apps/labelstudio/src/components/Form/Elements/ChipInput/ChipInput.tsx",
-        "services/lse/web/apps/labelstudio/src/pages/Settings/PaymentsSettings/CopyToOtherProjects.tsx",
         "services/lse/web/apps/labelstudio/src/pages/Organization/OrganizationSettings/sections/SupportReportsTable.tsx"
+      ],
+      "retired": [
+        "services/lse/web/apps/labelstudio/src/components/Form/Elements/ChipInput/ChipInput.tsx"
       ],
       "dir": "lib/badge"
     },
@@ -219,7 +218,8 @@
       "props_rules": [
         "size=regular (the default) for page sections; size=compact for dense panels and dashboard tiles",
         "takes the full width of its container; the container decides how many cards sit side by side",
-        "flat: no shadow; footer-like content goes at the end of the content"
+        "flat: no shadow; footer-like content goes at the end of the content",
+        "variant=negative only for a danger zone (deleting an account or data): red border and title, never as a className override"
       ],
       "replaces": [
         "services/lso/web/apps/labelstudio/src/components/Card/Card.jsx",
@@ -455,8 +455,11 @@
         "A single date with no range",
         "Raw <input type=date> pairs"
       ],
-      "replaces": [
-        "services/lse/web/apps/labelstudio/src/components/DateTimePicker/DateRangePicker.tsx"
+      "replaces": [],
+      "retired": [
+        "services/lse/web/apps/labelstudio/src/components/DateTimePicker/DateRangePicker.tsx",
+        "services/lse/web/apps/labelstudio/src/components/DateTimePicker/DateRangePickerDropdown.tsx",
+        "services/lse/web/apps/labelstudio/src/components/DateTimePicker/SingleDatePickerDropdown.tsx"
       ],
       "dir": "lib/date-range-picker"
     },
@@ -628,10 +631,9 @@
         "controlSize wide (horizontal layout only) gives text controls one fixed column, so a domain list, a key and a snippet line up; the default auto keeps the control as wide as it draws itself",
         "layout inline sets a short label and a small control side by side, centred, as wide as they are (a toolbar popover)"
       ],
-      "replaces": [
-        "services/lse/web/apps/labelstudio/src/components/Form/Elements/Label/Label.tsx"
-      ],
+      "replaces": [],
       "retired": [
+        "services/lse/web/apps/labelstudio/src/components/Form/Elements/Label/Label.tsx",
         "services/lso/web/apps/labelstudio/src/components/Form/Elements/Label/Label.jsx",
         "services/lso/web/libs/datamanager/src/components/Common/Form/Elements/Label/Label.jsx",
         "services/lso/web/libs/editor/src/common/Label/Label.jsx"
@@ -724,9 +726,9 @@
         "jsx:<input type=\"text\">"
       ],
       "retired": [
-        "services/lso/web/libs/editor/src/common/Input/Input.jsx"
+        "services/lso/web/libs/editor/src/common/Input/Input.jsx",
+        "services/lse/web/apps/labelstudio/src/components/Form/Elements/Input/Input.tsx"
       ],
-      "notes": "The form-bound copy (LSE app Form/Elements/Input) carries form registration; it moves with the Forms epic UTC-1672 (stage 3), not by an import swap.",
       "dir": "lib/input"
     },
     "InputFile": {
@@ -1049,16 +1051,15 @@
       "intent": [
         "Pick one or several values from a flat list"
       ],
-      "use_when": "Choosing from a flat list of options, single or multiple, searchable or not. With multiple, add requireApply when picks should only take effect on an Apply click (long lists, or a change that reloads data). With readOnly set to display it is a display: a table cell or summary whose trigger shows the first values (renderSelected with a SummaryLabel) and opens the full list to read (optionRenderer for the row, listMeta for the count). Pass trigger when another element (a +N tile, a count) opens that list in place of the Select button.",
+      "use_when": "Choosing from a flat list of options, single or multiple, searchable or not. With multiple, add requireApply when picks should only take effect on an Apply click (long lists, or a change that reloads data). With readOnly set to display it is a display: a table cell or summary whose trigger shows the first values (renderSelected with a SummaryLabel) and opens the full list to read (optionRenderer for the row, listMeta for the count). Pass trigger when another element (a +N tile, a count) opens that list in place of the Select button. With look `ghost` it is a read-only value in a column of editable Selects (a role the viewer cannot change): same props as the editable rows, no border, fill or caret, never opens, and its text and badges line up with theirs.",
       "never_when": [
         "A raw <select>",
         "Hierarchies (use TreeSelect)",
         "Free text (use Input once it exists)"
       ],
-      "replaces": [
-        "services/lse/web/apps/labelstudio/src/components/Form/Elements/Select/Select.tsx"
-      ],
+      "replaces": [],
       "retired": [
+        "services/lse/web/apps/labelstudio/src/components/Form/Elements/Select/Select.tsx",
         "services/lse/web/apps/labelstudio/src/components/MultiSelect/MultiSelect.tsx",
         "services/lso/web/libs/datamanager/src/components/Common/Form/Elements/MultiSelect/MultiSelect.jsx",
         "services/lso/web/apps/labelstudio/src/components/Form/Elements/Select/Select.jsx",
@@ -1344,9 +1345,9 @@
         "jsx:<textarea>"
       ],
       "retired": [
-        "services/lso/web/libs/editor/src/common/TextArea/TextArea.tsx"
+        "services/lso/web/libs/editor/src/common/TextArea/TextArea.tsx",
+        "services/lse/web/apps/labelstudio/src/components/Form/Elements/TextArea/TextArea.tsx"
       ],
-      "notes": "The form-bound copy (LSE app Form/Elements/TextArea) moves with the Forms epic UTC-1672.",
       "dir": "lib/text-area"
     },
     "ThemeToggle": {
@@ -1420,10 +1421,9 @@
       "props_rules": [
         "the toggle sits before its label; align end only in narrow forms, where it stays close to the label"
       ],
-      "replaces": [
-        "services/lse/web/apps/labelstudio/src/components/Form/Elements/Toggle/Toggle.jsx"
-      ],
+      "replaces": [],
       "retired": [
+        "services/lse/web/apps/labelstudio/src/components/Form/Elements/Toggle/Toggle.jsx",
         "services/lso/web/apps/labelstudio/src/components/Form/Elements/Toggle/Toggle.jsx",
         "services/lso/web/libs/datamanager/src/components/Common/Form/Elements/Toggle/Toggle.jsx"
       ],
@@ -1511,10 +1511,9 @@
         "Bind a control to a form with label, description and error"
       ],
       "use_when": "The wrapper that registers any control with a form and renders its Label, description and validation error.",
-      "replaces": [
-        "services/lse/web/apps/labelstudio/src/components/Form/Form.tsx"
-      ],
+      "replaces": [],
       "retired": [
+        "services/lse/web/apps/labelstudio/src/components/Form/Form.tsx",
         "services/lso/web/apps/labelstudio/src/components/Form/Form.jsx",
         "services/lso/web/libs/datamanager/src/components/Common/Form/Form.jsx"
       ]
@@ -1535,6 +1534,8 @@
     "TAXONOMY_TREE_SCHEMA",
     "ToastType",
     "SelectSize",
+    "SELECT_LIST_ROW_CLASS",
+    "Side",
     "FILTER_SHELL_TREE_DROPDOWN_CLASS",
     "IdDelimiter",
     "IndexedSymbol",

@@ -28,6 +28,15 @@ export const Compact: Story = {
   },
 };
 
+export const Negative: Story = {
+  args: {
+    variant: "negative",
+    title: "Delete account",
+    description: "Deleting your account closes it permanently.",
+    children: "Card content",
+  },
+};
+
 export const Composed: Story = {
   render: () => (
     <Card>

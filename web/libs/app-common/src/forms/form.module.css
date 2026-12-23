@@ -1,12 +1,15 @@
-/* The form owns the rhythm: its fields stack with one gap, which sections and field groups inside it reuse. */
+/* The form owns the rhythm: its fields stack with one gap, which sections and field groups inside it reuse.
+   Zero specificity, so a layout class on the form (contents, to keep filters in a toolbar row) wins. */
+:where(.form) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--column-gap);
+}
+
 .form {
   --form-gap: var(--spacing-wide);
 
   --column-gap: var(--form-gap);
-
-  display: flex;
-  flex-direction: column;
-  gap: var(--column-gap);
 
   &[data-gap="tight"] {
     --form-gap: var(--spacing-tight);

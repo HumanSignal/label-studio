@@ -5,7 +5,8 @@ import time
 import pytest
 from django.conf import settings
 from django.contrib.sessions.backends.signed_cookies import SessionStore
-from django.test import Client
+from django.test import Client, override_settings
+from django.urls import reverse
 from organizations.tests.factories import OrganizationFactory
 from rest_framework.authtoken.models import Token
 from users.step_up import SESSION_KEY
@@ -138,22 +139,84 @@ def test_user_without_password_must_sign_in_again(owner):
     assert confirm.status_code == 403
 
 
+def _csrf_token(client):
+    return client.cookies[settings.CSRF_COOKIE_NAME].value
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    'headers',
+    [
+        {'HTTP_REFERER': 'https://other-site.example/page', 'HTTP_SEC_FETCH_SITE': 'cross-site'},
+        {'HTTP_ACCEPT': '*/*'},
+    ],
+)
+def test_reauthenticate_get_keeps_the_session(owner, headers):
+    client = _session(owner)
+
+    response = client.get('/user/reauthenticate/', {'next': '/projects/'}, **headers)
+
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert 'id="reauthenticate-confirm"' in content
+    assert 'csrfmiddlewaretoken' in content
+    assert 'value="/projects/"' in content
+    assert client.get('/api/current-user/whoami').status_code == 200
+
+
+@pytest.mark.django_db
+def test_reauthenticate_form_action_is_not_prefixed_with_hostname(owner):
+    """{% url %} already includes the script prefix (FORCE_SCRIPT_NAME); prepending HOSTNAME doubled it on
+    installations served from a path prefix, so the form posted to an unrouted path."""
+    client = _session(owner)
+    with override_settings(HOSTNAME='http://testserver/studio'):
+        response = client.get('/user/reauthenticate/')
+    content = response.content.decode()
+    assert f'action="{reverse("user-reauthenticate")}"' in content
+    assert 'action="http://testserver/studio' not in content
+
+
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     'next_url,expected',
     [
         ('/projects/?page=2', '/user/login/?next=/projects/%3Fpage%3D2'),
         ('https://evil.example/', '/user/login/?next=/'),
+        ('', '/user/login/?next=/'),
     ],
 )
-def test_reauthenticate_signs_out_and_keeps_a_safe_next(owner, next_url, expected):
+def test_reauthenticate_post_signs_out_and_keeps_a_safe_next(owner, next_url, expected):
     client = _session(owner)
+    client.get('/user/reauthenticate/')
 
-    response = client.get('/user/reauthenticate/', {'next': next_url})
+    response = client.post('/user/reauthenticate/', {'next': next_url, 'csrfmiddlewaretoken': _csrf_token(client)})
 
     assert response.status_code == 302
     assert response['Location'] == expected
     assert client.get('/api/current-user/whoami').status_code == 401
+
+
+@pytest.mark.django_db
+def test_reauthenticate_post_without_csrf_token_keeps_the_session(owner):
+    client = _session(owner)
+    client.get('/user/reauthenticate/')
+    assert settings.CSRF_COOKIE_NAME in client.cookies
+
+    response = client.post('/user/reauthenticate/', {'next': '/projects/'})
+
+    assert response.status_code == 403
+    assert client.get('/api/current-user/whoami').status_code == 200
+
+
+@pytest.mark.django_db
+def test_reauthenticate_rejects_other_methods(owner):
+    client = _session(owner)
+    client.get('/user/reauthenticate/')
+
+    response = client.put('/user/reauthenticate/', HTTP_X_CSRFTOKEN=_csrf_token(client))
+
+    assert response.status_code == 405
+    assert client.get('/api/current-user/whoami').status_code == 200
 
 
 @pytest.mark.django_db

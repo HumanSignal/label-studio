@@ -1,7 +1,4 @@
 import { types } from "mobx-state-tree";
-import { isFF } from "../../../../utils/feature-flags";
-import type { Mock } from "bun:test";
-
 const createMockStoreType = (paragraphsModel: any, typesApi = types) => {
   const makeAnnotationStore = () => {
     const store: Record<string, unknown> = { addErrors: mock() };
@@ -58,30 +55,18 @@ describe("Paragraphs phrases", () => {
   const duration = 10;
 
   beforeAll(async () => {
-    // If isFF was permanently replaced by a module mock in another test file,
-    // redirect it to the real function (survives on window.isFF because
-    // feature-flags.ts assigned it via Object.assign before any mock ran).
-    // Mutating the mock in-place preserves the function identity so the model's
-    // captured reference also sees the change, without re-registering the module.
-    const realIsFF = (window as any).isFF;
-    if (realIsFF && typeof (isFF as any).mockImplementation === "function") {
-      (isFF as Mock<any>).mockImplementation((...args: any[]) => realIsFF(...args));
-    }
-
+    await import("../index");
     const mod = await import("../model");
     ParagraphsModel = mod.ParagraphsModel;
-    model = ParagraphsModel.create({ name: "phrases", value: "$phrases", contextscroll: true });
     MockStore = createMockStoreType(ParagraphsModel);
+  });
+
+  beforeEach(() => {
+    model = ParagraphsModel.create({ name: "phrases", value: "$phrases", contextscroll: true });
     store = MockStore.create({ paragraphs: model });
     store.task.dataObj = { phrases };
     model.updateValue(store);
     model.handleAudioLoaded({ target: { duration } });
-  });
-
-  afterAll(() => {
-    if (typeof (isFF as any).mockImplementation === "function") {
-      (isFF as Mock<any>).mockImplementation(() => false);
-    }
   });
 
   it("should update value from task", () => {

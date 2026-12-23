@@ -66,6 +66,11 @@ export type AppFormOptions<TIn extends FormValues, TOut> = {
   /** A toast shown after each successful save. */
   savedMessage?: string;
   /**
+   * Runs instead of a request when Save is clicked with valid values and nothing changed, such as a modal that
+   * closes as Cancel would. Without it Save sends nothing and a toast says there are no changes to save.
+   */
+  onUnchanged?: () => void;
+  /**
    * For a form whose failed saves show in an error toast instead of on the fields and in FormMessage: the message
    * when the server gives no reason. Values the schema refuses still show on their fields.
    */
@@ -93,6 +98,10 @@ export type FormInternals<TIn extends FormValues, TOut> = {
   element: MutableRefObject<HTMLFormElement | null>;
   /** Submits and tells whether it was saved: false when invalid or when the request failed. */
   save: () => Promise<boolean>;
+  /** What Save and the Enter key run: like `submit`, but valid values with nothing changed send nothing. */
+  saveFromButton: (event?: BaseSyntheticEvent) => Promise<void>;
+  /** Whether Save sends unchanged values. `FormActions` sets it; a form without one sends them. */
+  allowUnchanged: MutableRefObject<boolean>;
   autosave: boolean;
   leaveGuard: boolean;
 };
@@ -133,7 +142,14 @@ function invalidMessages(errors: FieldErrors, prefix = "", into: [string, string
   return into;
 }
 
+/** The toast of a Save with nothing changed. */
+export const NO_CHANGES_MESSAGE = "No changes to save";
+
 const sameValues = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+/** True when any field in React Hook Form's dirty map is marked: its own isDirty can stay false after a pick. */
+const anyDirty = (fields: unknown): boolean =>
+  fields === true || (typeof fields === "object" && fields !== null && Object.values(fields).some(anyDirty));
 
 const withoutEmpty = (params: Record<string, unknown> = {}) =>
   Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== null));
@@ -204,6 +220,8 @@ export function useAppForm<TIn extends FormValues, TOut = TIn>(options: AppFormO
   const [status, setStatus] = useState<FormStatus>("idle");
   const isSubmitting = status === "saving";
   const [formError, setFormError] = useState<string | null>(null);
+  // True while the form's message comes from a rule with no field on screen: the next change clears it.
+  const invalidError = useRef(false);
   const onScreen = useRef(new Set<string>()).current;
   const savedTimer = useRef<ReturnType<typeof setTimeout>>();
   const saved = useRef(false);
@@ -237,6 +255,7 @@ export function useAppForm<TIn extends FormValues, TOut = TIn>(options: AppFormO
           const sent = form.getValues();
           auto.current.changed = false;
           clearTimeout(savedTimer.current);
+          invalidError.current = false;
           setFormError(null);
           setStatus("saving");
           let next: FormStatus = "idle";
@@ -290,10 +309,27 @@ export function useAppForm<TIn extends FormValues, TOut = TIn>(options: AppFormO
         (invalid) => {
           // An invalid value with no field on screen has nowhere to show its message: say it for the form.
           const hidden = invalidMessages(invalid as FieldErrors).filter(([name]) => !onScreen.has(name));
-          setFormError(hidden.length > 0 ? hidden.map(([, message]) => message).join(" ") : null);
+          invalidError.current = hidden.length > 0;
+          setFormError(invalidError.current ? hidden.map(([, message]) => message).join(" ") : null);
         },
       ),
     [api, form, showServerErrors, toast, onScreen, resetQuietly],
+  );
+
+  const allowUnchanged = useRef(true);
+  const dirty = useRef(isDirty);
+  dirty.current = isDirty;
+  const saveFromButton = useCallback(
+    async (event?: BaseSyntheticEvent) => {
+      if (allowUnchanged.current || dirty.current || anyDirty(form.formState.dirtyFields)) return submit(event);
+      // Stopped before the wait, or the browser would submit the form element itself.
+      event?.preventDefault?.();
+      if (!(await form.trigger())) return submit();
+      setFormError(null);
+      if (latest.current.onUnchanged) latest.current.onUnchanged();
+      else toast?.show({ message: NO_CHANGES_MESSAGE, type: ToastType.info });
+    },
+    [form, submit, toast],
   );
 
   // One save at a time: a change made while a save is in flight is saved when it lands.
@@ -319,6 +355,10 @@ export function useAppForm<TIn extends FormValues, TOut = TIn>(options: AppFormO
           // Without a name, or while the form follows its record, the change is not the user's.
           if (!name || following.current) return;
           setStatus((current) => (current === "saving" ? current : "idle"));
+          if (invalidError.current) {
+            invalidError.current = false;
+            setFormError(null);
+          }
           if (!autosaveDelay) return;
           auto.current.changed = true;
           clearTimeout(auto.current.timer);
@@ -370,10 +410,12 @@ export function useAppForm<TIn extends FormValues, TOut = TIn>(options: AppFormO
         await submit();
         return saved.current;
       },
+      saveFromButton,
+      allowUnchanged,
       autosave: autosaveDelay > 0,
       leaveGuard,
     }),
-    [form, onScreen, autosaveDelay, submit, leaveGuard],
+    [form, onScreen, autosaveDelay, submit, saveFromButton, leaveGuard],
   );
 
   return useMemo(

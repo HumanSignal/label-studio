@@ -2,10 +2,6 @@ import { render, screen, fireEvent, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HtxTextBox } from "../HtxTextBox.jsx";
 
-// Shallow copies taken before mocking, so afterAll can hand the real modules back to later test files.
-const actualIcons = { ...requireActual("@humansignal/icons") };
-const actualUi = { ...requireActual("@humansignal/ui") };
-
 mockModule("@humansignal/icons", () => {
   const React = require("react");
   return {
@@ -13,28 +9,6 @@ mockModule("@humansignal/icons", () => {
     IconTrashAlt: () => React.createElement("span", { "data-testid": "icon-trash" }),
     IconCheck: () => React.createElement("span", { "data-testid": "icon-check" }),
   };
-});
-
-mockModule("@humansignal/ui", () => {
-  const React = require("react");
-  return {
-    ...actualUi,
-    Button: ({ children, onClick, "aria-label": ariaLabel, "data-testid": testId, ...props }) =>
-      React.createElement(
-        "button",
-        { type: "button", onClick, "aria-label": ariaLabel, "data-testid": testId, ...props },
-        children,
-      ),
-    Tooltip: ({ children, title }) => React.createElement("span", { "data-tooltip": title }, children),
-    Typography: React.forwardRef(({ children, ...props }, ref) =>
-      React.createElement("span", { ref, "data-testid": "typography", ...props }, children),
-    ),
-  };
-});
-
-afterAll(() => {
-  mockModule("@humansignal/icons", () => actualIcons);
-  mockModule("@humansignal/ui", () => actualUi);
 });
 
 const defaultProps = {

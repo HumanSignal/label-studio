@@ -5,6 +5,7 @@
  * addToolsFromControl, findSelectedTool, findDrawingTool, resetActiveDrawing, event,
  * reload, removeAllTools), and getters (preservedTool, root, obj, hasSelected).
  */
+import { ff } from "@humansignal/core";
 
 import { destroy } from "mobx-state-tree";
 const mockDestroy = mock();
@@ -14,12 +15,8 @@ beforeEach(() => {
 });
 
 const mockFfActive = mock(() => false);
-mockModule("@humansignal/core", () => {
-  const actual = requireActual("@humansignal/core");
-  return {
-    ...actual,
-    ff: { ...actual.ff, isActive: (flag) => mockFfActive(flag) },
-  };
+beforeEach(() => {
+  spyOn(ff, "isActive").mockImplementation(mockFfActive);
 });
 
 const storage = {};

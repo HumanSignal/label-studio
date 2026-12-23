@@ -1,4 +1,11 @@
-import { IconArrow, IconChevronLeft, IconEyeClosed, IconEyeOpened, IconSparks, IconWarning } from "@humansignal/icons";
+import {
+  AnnotationPredictionIcon,
+  IconArrow,
+  IconChevronLeft,
+  IconEyeClosed,
+  IconEyeOpened,
+  IconWarning,
+} from "@humansignal/icons";
 import { Tooltip } from "@humansignal/ui";
 import chroma from "chroma-js";
 import { inject, observer } from "mobx-react";
@@ -537,7 +544,7 @@ const RegionControls: FC<RegionControlsProps> = injector(
         <Tooltip title={"Confidence Score"}>
           <div className={cn("outliner-item").elem("control-wrapper").toClassName()}>
             <div className={cn("outliner-item").elem("control").mod({ type: "predict" }).toClassName()}>
-              {item?.origin === "prediction" && <IconSparks style={{ width: 18, height: 18 }} />}
+              {item?.origin === "prediction" && <AnnotationPredictionIcon size={18} className="text-accent-fig-base" />}
             </div>
             <div className={cn("outliner-item").elem("control").mod({ type: "score" }).toClassName()}>
               {isDefined(item?.score) && item.score.toFixed(2)}

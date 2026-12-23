@@ -1,16 +1,7 @@
 import { Labels, LabelStudio, Sidebar, VideoView } from "@humansignal/frontend-test/helpers/LSF/index";
 import { simpleVideoConfig, simpleVideoData, simpleVideoResult } from "../../data/video_segmentation/regions";
 
-// This test suite has exhibited flakiness in CI environments, so we are using retries
-// while we work on improving CI stability for visual comparisons.
-const suiteConfig = {
-  retries: {
-    runMode: 3, // Retry 3 times in CI (headless mode)
-    openMode: 0, // No retries in local development (interactive mode)
-  },
-};
-
-describe("Video segmentation", suiteConfig, () => {
+describe("Video segmentation", () => {
   it("Should be able to draw a simple rectangle", () => {
     LabelStudio.params().config(simpleVideoConfig).data(simpleVideoData).withResult([]).init();
 

@@ -5,6 +5,7 @@
  * resetBeforeAnnotationSwitch, and TwoPointsDrawingTool / MultipleClicksDrawingTool / ThreePointsDrawingTool.
  */
 
+import { ff as coreFlags } from "@humansignal/core";
 import { getEnv, types } from "mobx-state-tree";
 import { DrawingTool, TwoPointsDrawingTool, MultipleClicksDrawingTool, ThreePointsDrawingTool } from "../DrawingTool";
 import { FF_DEV_3391 } from "../../utils/feature-flags";
@@ -12,13 +13,6 @@ import { FF_DEV_3391 } from "../../utils/feature-flags";
 const ff = mockFF();
 
 const mockFfIsActive = mock(() => false);
-mockModule("@humansignal/core", () => {
-  const actual = requireActual("@humansignal/core");
-  return {
-    ...actual,
-    ff: { ...actual.ff, isActive: (flag) => mockFfIsActive(flag) },
-  };
-});
 
 function createMockAnnotation(overrides = {}) {
   return {
@@ -82,6 +76,14 @@ function createMockManager(overrides = {}) {
 let mockDrawingRegion;
 let mockCreatedResult;
 
+beforeEach(() => {
+  spyOn(coreFlags, "isActive").mockImplementation(mockFfIsActive);
+  mockCreatedResult = {
+    addResult: mock(),
+    notifyDrawingFinished: mock(),
+  };
+});
+
 const EnvDrawingTool = types.model("EnvDrawingTool", {}).views((self) => ({
   get annotation() {
     return getEnv(self).annotation;
@@ -134,10 +136,6 @@ function createStore(envOverrides = {}) {
     startX: 0,
     startY: 0,
     rotation: 0,
-  };
-  mockCreatedResult = {
-    addResult: mock(),
-    notifyDrawingFinished: mock(),
   };
   const env = {
     annotation,

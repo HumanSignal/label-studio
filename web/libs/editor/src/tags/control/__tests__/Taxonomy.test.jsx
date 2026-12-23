@@ -1,6 +1,7 @@
 /**
  * Unit tests for Taxonomy tag (tags/control/Taxonomy/Taxonomy.jsx)
  */
+import InfoModal from "../../../components/Infomodal/Infomodal";
 import { render, screen } from "@testing-library/react";
 import { Provider } from "mobx-react";
 import Tree from "../../../core/Tree";
@@ -65,11 +66,10 @@ const mockStore = {
 };
 mockAnnotation.store = mockStore;
 
-mockModule("../../../components/Infomodal/Infomodal", () => ({
-  __esModule: true,
-  __skipMerge: true,
-  default: { error: mock(), warning: mock(), success: mock(), info: mock() },
-}));
+beforeEach(() => {
+  spyOn(InfoModal, "warning").mockImplementation(() => {});
+  spyOn(InfoModal, "error").mockImplementation(() => {});
+});
 
 mockModule("../../../components/NewTaxonomy/NewTaxonomy", () => ({
   NewTaxonomy: () => <div data-testid="new-taxonomy">NewTaxonomy</div>,
@@ -103,6 +103,8 @@ const CONFIG_TAXONOMY = `<View>
  * @param {object} [annotationOverrides] - merge into annotation snapshot (e.g. { results: [mockResult] })
  * @param {object} [configOverride] - use this instead of CONFIG_TAXONOMY (e.g. from Tree.treeToModel(xml, storeRef))
  */
+let fixtureId = 0;
+
 function createTaxonomyNode(
   storeRef = { task: { dataObj: { text: "Hello" } } },
   storeOverride = null,
@@ -161,6 +163,9 @@ function createTaxonomyNode(
     highlightedNode: mockAnnotation.highlightedNode,
     ...annotationOverrides,
   };
+  // Shared stores are keyed by name. Each fixture owns its choice tree.
+  const tag = config.children.find((child) => child.type === "taxonomy");
+  if (tag && configOverride) tag.name = "taxonomy-" + ++fixtureId;
   const root = RootModel.create({
     store: storeToUse,
     sharedStores: {},
@@ -181,6 +186,7 @@ function createTaxonomyNodeWithConfig(configXml, storeRef = { task: { dataObj: {
 }
 
 beforeEach(() => {
+  ff.reset();
   clearAllMocks();
   window.STORE_INIT_OK = true;
   const { destroy } = require("../../../mixins/SharedChoiceStore/mixin");
@@ -526,7 +532,6 @@ describe("Taxonomy model", () => {
     const taxonomy = createTaxonomyNode();
     taxonomy.updateResult = mock();
     taxonomy.onChange(null, [{ path: ["A"] }]);
-    mockAnnotation.results = [];
     taxonomy.needsUpdate();
     expect(taxonomy.selected).toEqual([]);
   });
@@ -578,10 +583,8 @@ describe("Taxonomy model", () => {
 
   it("requiredModal calls Infomodal.warning", () => {
     const taxonomy = createTaxonomyNode();
-    const infomodalModule = require("../../../components/Infomodal/Infomodal");
-    const Infomodal = infomodalModule.default ?? infomodalModule;
     taxonomy.requiredModal();
-    expect(Infomodal.warning).toHaveBeenCalled();
+    expect(InfoModal.warning).toHaveBeenCalled();
   });
 
   it("validate returns false when selected exceeds maxusages", () => {
@@ -609,10 +612,8 @@ describe("Taxonomy model", () => {
     const taxonomy = root.children.find((c) => c.type === "taxonomy");
     taxonomy.updateResult = mock();
     taxonomy.onChange(null, [{ path: ["A"] }, { path: ["B"] }]);
-    const infomodalModule = require("../../../components/Infomodal/Infomodal");
-    const Infomodal = infomodalModule.default ?? infomodalModule;
     taxonomy.beforeSend();
-    expect(Infomodal.warning).toHaveBeenCalled();
+    expect(InfoModal.warning).toHaveBeenCalled();
   });
 
   it("afterClone copies selected from node", () => {

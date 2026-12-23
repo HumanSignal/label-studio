@@ -2,12 +2,12 @@ import { render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import type { ComponentType } from "react";
 import {
+  AnnotationDraftIcon,
   AnnotationPredictionIcon,
   AnnotationPropagatedIcon,
   AnnotationSubmittedIcon,
   AnnotationUpdatedIcon,
   DownloadSimpleIcon,
-  NotePencilIcon,
   ProhibitIcon,
   ThumbsDownIcon,
   ThumbsUpIcon,
@@ -19,14 +19,14 @@ import { HISTORY_ACTIONS, HistoryActionIcon, type HistoryAction } from "./histor
 const EXPECTED: Record<HistoryAction, { icon: ComponentType; variant: string }> = {
   submitted: { icon: AnnotationSubmittedIcon, variant: "info" },
   updated: { icon: AnnotationUpdatedIcon, variant: "info" },
-  draft_created: { icon: NotePencilIcon, variant: "info" },
+  draft_created: { icon: AnnotationDraftIcon, variant: "info" },
   accepted: { icon: ThumbsUpIcon, variant: "positive" },
-  fixed_and_accepted: { icon: ThumbsUpIcon, variant: "warning" },
+  fixed_and_accepted: { icon: ThumbsUpIcon, variant: "positive" },
   rejected: { icon: ThumbsDownIcon, variant: "negative" },
   skipped: { icon: ProhibitIcon, variant: "negative" },
   deleted_review: { icon: XIcon, variant: "negative" },
-  imported: { icon: DownloadSimpleIcon, variant: "positive" },
-  propagated_annotation: { icon: AnnotationPropagatedIcon, variant: "positive" },
+  imported: { icon: DownloadSimpleIcon, variant: "info" },
+  propagated_annotation: { icon: AnnotationPropagatedIcon, variant: "info" },
   prediction: { icon: AnnotationPredictionIcon, variant: "prediction" },
 };
 

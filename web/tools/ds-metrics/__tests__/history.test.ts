@@ -36,7 +36,9 @@ describe("history", () => {
   });
 
   test("the same commit is not appended twice", () => {
-    const file = path.join(dir, "history.ndjson");
+    const file = path.join(dir, "duplicate.ndjson");
+    appendSnapshot(file, snap("a", 10));
+    appendSnapshot(file, snap("b", 9));
     expect(appendSnapshot(file, snap("b", 9))).toBe(false);
     expect(readHistory(file)).toHaveLength(2);
   });

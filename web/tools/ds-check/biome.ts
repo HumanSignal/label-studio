@@ -1,4 +1,4 @@
-/** Runs Biome and keeps the design-system plugin diagnostics (messages prefixed `[ds/<rule>]`). */
+/** Runs Biome and keeps diagnostics from the requested plugin group. */
 import fs from "node:fs";
 import path from "node:path";
 import type { Finding } from "./types";
@@ -10,7 +10,11 @@ type BiomeDiagnostic = {
   location?: { path?: string | { file?: string }; start?: { line?: number } };
 };
 
-const RULE_PREFIX = /^\[ds\/([a-z-]+)\]\s*/;
+const prefixes = {
+  ds: /^\[ds\/([a-z-]+)\]\s*/,
+  unit: /^\[unit\/([a-z-]+)\]\s*/,
+  cypress: /^\[cypress\/([a-z-]+)\]\s*/,
+};
 
 /** The version the Biome CI job pins; used when the web has no node_modules (that job skips the install). */
 const PINNED_BIOME = "@biomejs/biome@2.4.6";
@@ -24,7 +28,8 @@ const textOf = (d: BiomeDiagnostic) =>
   d.description ?? (typeof d.message === "string" ? d.message : (d.message ?? []).map((m) => m.content ?? "").join(""));
 
 /** `paths` are relative to `webRoot`; findings come back with the same relative paths. */
-export function runBiomePlugins(webRoot: string, paths: string[]): Finding[] {
+export function runBiomePlugins(webRoot: string, paths: string[], group: keyof typeof prefixes = "ds"): Finding[] {
+  const prefix = prefixes[group];
   if (!paths.length) return [];
   const result = Bun.spawnSync(
     [
@@ -33,6 +38,7 @@ export function runBiomePlugins(webRoot: string, paths: string[]): Finding[] {
       "--reporter=json",
       "--max-diagnostics=none",
       "--diagnostic-level=warn",
+      "--",
       ...paths,
     ],
     { cwd: webRoot, stdout: "pipe", stderr: "pipe" },
@@ -48,11 +54,11 @@ export function runBiomePlugins(webRoot: string, paths: string[]): Finding[] {
   for (const d of parsed.diagnostics ?? []) {
     if (d.category !== "plugin") continue;
     const text = textOf(d);
-    const rule = text.match(RULE_PREFIX)?.[1];
+    const rule = text.match(prefix)?.[1];
     if (!rule) continue;
     const loc = d.location?.path;
     const file = (typeof loc === "string" ? loc : (loc?.file ?? "")).split(path.sep).join("/");
-    findings.push({ file, line: d.location?.start?.line ?? 0, rule, message: text.replace(RULE_PREFIX, "") });
+    findings.push({ file, line: d.location?.start?.line ?? 0, rule, message: text.replace(prefix, "") });
   }
   return findings;
 }

@@ -146,6 +146,24 @@
   },
   "overrides": [
     {
+      "includes": ["test/bun/*.{js,ts}", "test/bun/{mocks,setup}/**/*.{js,ts,tsx}"],
+      "plugins": ["./tools/biome/plugins/unit-preload.grit"]
+    },
+    {
+      "includes": ["**/*.{test,spec}.{js,jsx,ts,tsx,mjs,cjs,mts,cts}", "**/__tests__/**/*.{js,jsx,ts,tsx}"],
+      "plugins": ["./tools/biome/plugins/unit-tests.grit"],
+      "linter": { "rules": { "suspicious": { "noFocusedTests": "error" } } }
+    },
+    {
+      "includes": [
+        "**/*.cy.{js,jsx,ts,tsx}",
+        "libs/editor/tests/integration/**/*.{js,jsx,ts,tsx}",
+        "libs/frontend-test/src/{cypress,helpers}/**/*.{js,jsx,ts,tsx}"
+      ],
+      "plugins": ["./tools/biome/plugins/cypress-tests.grit"],
+      "linter": { "rules": { "suspicious": { "noFocusedTests": "error" } } }
+    },
+    {
       "includes": ["libs/ui/components.manifest.json"],
       "formatter": {
         "enabled": false

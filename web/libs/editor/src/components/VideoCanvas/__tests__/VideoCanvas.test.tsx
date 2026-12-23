@@ -1,3 +1,4 @@
+// @isolated-modules The video fixtures replace module exports in a helper.
 import React from "react";
 import { render, screen, act } from "@testing-library/react";
 import type { VideoRef } from "../VideoCanvas";

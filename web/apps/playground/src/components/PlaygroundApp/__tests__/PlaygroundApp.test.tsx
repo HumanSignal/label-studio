@@ -84,22 +84,14 @@ describe("PlaygroundApp", () => {
     });
 
     // Reset window.location to default
-    Object.defineProperty(window, "location", {
-      value: new URL("http://localhost"),
-      writable: true,
-      configurable: true,
-    });
+    window.history.replaceState({}, "", "http://localhost");
   });
 
   it("should handle config parameter in URL", async () => {
     // Mock URL with config parameter
     const mockConfig = '<View><Text name="text" value="$text"/></View>';
     const encodedConfig = encodeURIComponent(mockConfig.replace(/\n/g, "<br>"));
-    Object.defineProperty(window, "location", {
-      value: new URL(`http://localhost?config=${encodedConfig}`),
-      writable: true,
-      configurable: true,
-    });
+    window.history.replaceState({}, "", `http://localhost?config=${encodedConfig}`);
 
     render(<PlaygroundApp />);
 
@@ -111,11 +103,7 @@ describe("PlaygroundApp", () => {
 
   it("should handle invalid config parameter", async () => {
     // Mock URL with invalid config parameter that will cause decodeURIComponent to fail
-    Object.defineProperty(window, "location", {
-      value: new URL("http://localhost?config=invalid%2"), // %2 is an incomplete percent encoding
-      writable: true,
-      configurable: true,
-    });
+    window.history.replaceState({}, "", "http://localhost?config=invalid%2");
 
     render(<PlaygroundApp />);
 
@@ -129,11 +117,7 @@ describe("PlaygroundApp", () => {
   it("should handle configUrl parameter", async () => {
     // Mock URL with configUrl parameter
     const mockConfig = '<View><Text name="text" value="$text"/></View>';
-    Object.defineProperty(window, "location", {
-      value: new URL("http://localhost?configUrl=http://example.com/config.xml"),
-      writable: true,
-      configurable: true,
-    });
+    window.history.replaceState({}, "", "http://localhost?configUrl=http://example.com/config.xml");
 
     // Mock successful fetch response
     (global.fetch as Mock<any>).mockResolvedValueOnce({
@@ -155,11 +139,7 @@ describe("PlaygroundApp", () => {
 
   it("should handle failed configUrl fetch", async () => {
     // Mock URL with configUrl parameter
-    Object.defineProperty(window, "location", {
-      value: new URL("http://localhost?configUrl=http://example.com/config.xml"),
-      writable: true,
-      configurable: true,
-    });
+    window.history.replaceState({}, "", "http://localhost?configUrl=http://example.com/config.xml");
 
     // Mock failed fetch response
     (global.fetch as Mock<any>).mockRejectedValueOnce(new Error("Failed to fetch"));
@@ -178,11 +158,7 @@ describe("PlaygroundApp", () => {
 
   it("should handle non-200 configUrl response", async () => {
     // Mock URL with configUrl parameter
-    Object.defineProperty(window, "location", {
-      value: new URL("http://localhost?configUrl=http://example.com/config.xml"),
-      writable: true,
-      configurable: true,
-    });
+    window.history.replaceState({}, "", "http://localhost?configUrl=http://example.com/config.xml");
 
     // Mock non-200 fetch response
     (global.fetch as Mock<any>).mockResolvedValueOnce({
@@ -203,11 +179,7 @@ describe("PlaygroundApp", () => {
 
   it("should handle interfaces parameter", async () => {
     // Mock URL with interfaces parameter
-    Object.defineProperty(window, "location", {
-      value: new URL("http://localhost?interfaces=skip,submit"),
-      writable: true,
-      configurable: true,
-    });
+    window.history.replaceState({}, "", "http://localhost?interfaces=skip,submit");
 
     render(<PlaygroundApp />);
 

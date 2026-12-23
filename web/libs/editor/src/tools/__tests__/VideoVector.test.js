@@ -7,17 +7,14 @@
  * to start a brand-new region instead of being silently swallowed because the
  * tool is stuck in "drawing" mode.
  */
+import { ff } from "@humansignal/core";
 
 import { destroy, getEnv, isAlive, types } from "mobx-state-tree";
 import { VideoVector } from "../VideoVector";
 
 const mockFfActive = mock(() => false);
-mockModule("@humansignal/core", () => {
-  const actual = requireActual("@humansignal/core");
-  return {
-    ...actual,
-    ff: { ...actual.ff, isActive: (flag) => mockFfActive(flag) },
-  };
+beforeEach(() => {
+  spyOn(ff, "isActive").mockImplementation(mockFfActive);
 });
 
 // Minimal MobX-state-tree stand-in for a VideoVectorRegion. It needs to be a

@@ -653,6 +653,10 @@ MAX_TIME_BETWEEN_ACTIVITY = int(get_env('MAX_TIME_BETWEEN_ACTIVITY', timedelta(d
 SSRF_PROTECTION_ENABLED = get_bool_env('SSRF_PROTECTION_ENABLED', True)
 USE_DEFAULT_BANNED_SUBNETS = get_bool_env('USE_DEFAULT_BANNED_SUBNETS', True)
 USER_ADDITIONAL_BANNED_SUBNETS = get_env_list('USER_ADDITIONAL_BANNED_SUBNETS', default=[])
+# Bare domains such as `example.com`; each entry also bans all its subdomains
+USER_ADDITIONAL_BANNED_DOMAINS = get_env_list('USER_ADDITIONAL_BANNED_DOMAINS', default=[])
+# Label patterns such as `*-ml-backend.example.com`; `*` stands for any characters within one label
+USER_ADDITIONAL_ALLOWED_DOMAINS = get_env_list('USER_ADDITIONAL_ALLOWED_DOMAINS', default=[])
 
 # user media files
 MEDIA_ROOT = os.path.join(BASE_DATA_DIR, 'media')

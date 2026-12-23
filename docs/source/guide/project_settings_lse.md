@@ -40,6 +40,8 @@ The labeling interface is the central configuration point for projects. This det
 
 For information on setting up the labeling interface, see [Labeling configuration](setup). 
 
+If your organization has [Interfaces](interfaces) enabled, a new project has no labeling setup until you choose one here: **Interfaces** or **Classic XML**. This choice can't be changed once it's saved. See [Create a project](setup_project#Create-a-project).
+
 ## Members
 
 Use this section to add and remove project members. You can only configure project members for public projects (meaning the project is not in your Personal Sandbox workspace). 

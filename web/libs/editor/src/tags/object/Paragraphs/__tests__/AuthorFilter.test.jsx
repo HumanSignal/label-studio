@@ -1,9 +1,9 @@
+import * as ui from "@humansignal/ui";
 import { render } from "@testing-library/react";
 import { AuthorFilter } from "../AuthorFilter";
 
-mockModule("@humansignal/ui", () => ({
-  ...requireActual("@humansignal/ui"),
-  Select: function MockSelect({ options, placeholder, onChange }) {
+beforeEach(() => {
+  spyOn(ui, "Select").mockImplementation(function MockSelect({ options, placeholder, onChange }) {
     return (
       <div data-testid="author-filter-select">
         {placeholder}
@@ -25,8 +25,8 @@ mockModule("@humansignal/ui", () => ({
         )}
       </div>
     );
-  },
-}));
+  });
+});
 
 describe("AuthorFilter", () => {
   it("renders with empty value and all option", () => {

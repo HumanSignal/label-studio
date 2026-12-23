@@ -1,6 +1,7 @@
 import json
 import re
 import time
+from unittest import mock
 
 from django.conf import settings
 from django.test import TestCase
@@ -99,3 +100,55 @@ class TestFeatureFlagsView(TestCase):
             HTTP_ACCEPT='*/*',
         )
         assert response.status_code == 403
+
+
+class TestSamplesTimeSeriesView(TestCase):
+    """The config preview loads this sample CSV anonymously (the playground fetches it cross-origin),
+    so it stays public; the number of generated columns is bounded."""
+
+    url = '/samples/time-series.csv'
+
+    def _rows(self, response):
+        return response.content.decode('utf-8').strip().splitlines()
+
+    def test_named_columns_preview_returns_csv(self):
+        response = self.client.get(self.url, {'time': 'time', 'values': 'a,b'}, HTTP_ACCEPT='*/*')
+        assert response.status_code == 200
+        rows = self._rows(response)
+        assert rows[0] == 'time,a,b'
+        assert len(rows) == 101
+
+    def test_headless_preview_generates_columns_up_to_highest_index(self):
+        response = self.client.get(self.url, {'time': '0', 'values': '1,3', 'sep': 'tab'}, HTTP_ACCEPT='*/*')
+        assert response.status_code == 200
+        rows = self._rows(response)
+        assert len(rows) == 100
+        assert len(rows[0].split('\t')) == 4
+
+    def test_headless_preview_at_column_limit_returns_csv(self):
+        from core.views import MAX_TIME_SERIES_SAMPLE_COLUMNS
+
+        response = self.client.get(
+            self.url, {'time': '0', 'values': str(MAX_TIME_SERIES_SAMPLE_COLUMNS)}, HTTP_ACCEPT='*/*'
+        )
+        assert response.status_code == 200
+        assert len(self._rows(response)[0].split(',')) == MAX_TIME_SERIES_SAMPLE_COLUMNS + 1
+
+    def test_headless_column_index_over_limit_returns_400_without_generating(self):
+        with mock.patch('core.views.generate_time_series_json') as generate:
+            response = self.client.get(self.url, {'time': '0', 'values': '10000000'}, HTTP_ACCEPT='*/*')
+        assert response.status_code == 400
+        generate.assert_not_called()
+
+    def test_headless_column_index_with_too_many_digits_returns_400(self):
+        response = self.client.get(self.url, {'time': '0', 'values': '9' * 5000}, HTTP_ACCEPT='*/*')
+        assert response.status_code == 400
+
+    def test_too_many_named_columns_returns_400_without_generating(self):
+        from core.views import MAX_TIME_SERIES_SAMPLE_COLUMNS
+
+        values = ','.join(f'c{i}' for i in range(MAX_TIME_SERIES_SAMPLE_COLUMNS + 1))
+        with mock.patch('core.views.generate_time_series_json') as generate:
+            response = self.client.get(self.url, {'time': 'time', 'values': values}, HTTP_ACCEPT='*/*')
+        assert response.status_code == 400
+        generate.assert_not_called()

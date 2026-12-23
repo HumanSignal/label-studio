@@ -127,7 +127,8 @@ export function renderSkillSection(manifest: Manifest): string {
   lines.push("### Gaps: extend the library, never copy locally");
   lines.push("");
   for (const [name, g] of gaps) {
-    lines.push(`- ${code(name)}: ${cell(g.use_when)} Today's copies: ${g.replaces.map(describeReplaced).join(", ")}.`);
+    const copies = g.replaces.length ? ` Today's copies: ${g.replaces.map(describeReplaced).join(", ")}.` : "";
+    lines.push(`- ${code(name)}: ${cell(g.use_when)}${copies}`);
   }
   lines.push("");
   lines.push("### Internal exports (do not reach for these)");

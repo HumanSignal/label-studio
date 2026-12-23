@@ -83,8 +83,8 @@ Cypress.Commands.add(
 
     // Both halves of a comparison must be taken at the same element size, so settle before capturing.
     waitForStableSize(subject.get(0));
-    // Then a small delay for the repaint itself.
-    cy.wait(100);
+    // Wait two animation frames for the paint to commit.
+    cy.waitForFrames(2);
 
     obj.screenshot(
       `${screenshotName}-orig`,
@@ -142,8 +142,8 @@ Cypress.Commands.add(
 
     // Same settle as the capture: comparing a mid-layout-shift image against a settled one can only fail.
     waitForStableSize(subject.get(0));
-    // Then a small delay for the repaint itself.
-    cy.wait(100);
+    // Wait two animation frames for the paint to commit.
+    cy.waitForFrames(2);
 
     obj.screenshot(
       `${screenshotName}-comp`,

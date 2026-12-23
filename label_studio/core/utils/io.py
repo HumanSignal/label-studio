@@ -6,6 +6,7 @@ import io
 import ipaddress
 import itertools
 import os
+import re
 import shutil
 import socket
 import sys
@@ -30,6 +31,7 @@ from urllib3.util import parse_url
 from .exceptions import SsrfBlockedUrlError
 
 _DIR_APP_NAME = 'label-studio'
+_SSRF_BLOCKED_DETAIL = 'URL resolves to a reserved network address'
 
 
 def good_path(path):
@@ -185,7 +187,7 @@ class SerializableGenerator(list):
 def validate_url_for_ssrf(url, block_local_urls=True):
     """Utility function for defending against SSRF attacks. Raises
         - SsrfBlockedUrlError if the url is not HTTP[S], or if block_local_urls is enabled
-          and the URL resolves to a local address.
+          and the URL resolves to a local address or its host is under a banned domain.
         - LabelStudioApiException if the hostname cannot be resolved
 
     :param url: Url to be checked for validity/safety,
@@ -201,6 +203,9 @@ def validate_url_for_ssrf(url, block_local_urls=True):
         raise SsrfBlockedUrlError
 
     domain = parsed_url.host
+    if block_local_urls:
+        # Before the lookup, so a banned name is never resolved
+        validate_host_for_ssrf(domain)
     try:
         ip = socket.gethostbyname(domain)
     except socket.error:
@@ -209,7 +214,7 @@ def validate_url_for_ssrf(url, block_local_urls=True):
         raise LabelStudioAPIException(f"Can't resolve hostname {domain}")
 
     if block_local_urls:
-        validate_ip(ip)
+        validate_ip(ip, allow_additional_banned=_host_is_allowed(domain))
 
 
 def validate_upload_url(url, block_local_urls=True):
@@ -223,6 +228,7 @@ def resolve_host_for_ssrf(host: str, port=None) -> str:
     The caller must connect to the returned address, not to the hostname, so no second
     DNS lookup can redirect the connection to a banned network.
     """
+    validate_host_for_ssrf(host)
     try:
         addr_infos = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
     except socket.gaierror:
@@ -231,13 +237,14 @@ def resolve_host_for_ssrf(host: str, port=None) -> str:
         raise LabelStudioAPIException(f"Can't resolve hostname {host}")
 
     # A rebinding host can return several records; reject if any is banned.
+    allow_additional_banned = _host_is_allowed(host)
     for addr_info in addr_infos:
-        validate_ip(addr_info[4][0])
+        validate_ip(addr_info[4][0], allow_additional_banned=allow_additional_banned)
 
     return addr_infos[0][4][0]
 
 
-def validate_ip(ip: str) -> None:
+def validate_ip(ip: str, allow_additional_banned: bool = False) -> None:
     """If settings.USE_DEFAULT_BANNED_SUBNETS is True, this function checks
     if an IP is reserved for any of the reasons in
     https://en.wikipedia.org/wiki/Reserved_IP_addresses
@@ -247,6 +254,8 @@ def validate_ip(ip: str) -> None:
     If settings.USE_DEFAULT_BANNED_SUBNETS is False, this function will only check
     the IP against settings.USER_ADDITIONAL_BANNED_SUBNETS. Turning off the default
     subnets is **risky** and should only be done if you know what you're doing.
+    allow_additional_banned skips only USER_ADDITIONAL_BANNED_SUBNETS, for hosts matched by
+    settings.USER_ADDITIONAL_ALLOWED_DOMAINS; the default banned subnets are still checked.
 
     :param ip: IP address to be checked.
     """
@@ -285,14 +294,74 @@ def validate_ip(ip: str) -> None:
         'ff00::/8',  # multicast
     ]
 
+    additional_banned_subnets = [] if allow_additional_banned else (settings.USER_ADDITIONAL_BANNED_SUBNETS or [])
     banned_subnets = [
         *(default_banned_subnets if settings.USE_DEFAULT_BANNED_SUBNETS else []),
-        *(settings.USER_ADDITIONAL_BANNED_SUBNETS or []),
+        *additional_banned_subnets,
     ]
 
     for subnet in banned_subnets:
         if ipaddress.ip_address(ip) in ipaddress.ip_network(subnet):
-            raise SsrfBlockedUrlError(f'URL resolves to a reserved network address (block: {subnet})')
+            # The subnet stays out of the message: it would disclose the deployment's banned networks
+            raise SsrfBlockedUrlError(_SSRF_BLOCKED_DETAIL)
+
+
+def _normalize_domain(name: str) -> str:
+    """Return a hostname or domain-pattern entry in the lowercase ASCII form it has in DNS."""
+    name = name.strip()
+    try:
+        # Unicode labels and dots reach DNS in their IDNA form
+        name = name.encode('idna').decode('ascii')
+    except UnicodeError:
+        pass
+    return name.lower().rstrip('.')
+
+
+def _match_domain_pattern(host: str, pattern: str) -> bool:
+    """Match a host against a domain pattern, where `*` stands for any characters within one label."""
+    host_labels = host.split('.')
+    pattern_labels = pattern.split('.')
+    if len(host_labels) != len(pattern_labels):
+        return False
+    for label, label_pattern in zip(host_labels, pattern_labels):
+        if not label:
+            return False
+        if '*' in label_pattern:
+            regex = '.*'.join(re.escape(part) for part in label_pattern.split('*'))
+            if not re.fullmatch(regex, label):
+                return False
+        elif label != label_pattern:
+            return False
+    return True
+
+
+def _host_is_allowed(host) -> bool:
+    """Return whether host matches one of settings.USER_ADDITIONAL_ALLOWED_DOMAINS."""
+    allowed_domains = settings.USER_ADDITIONAL_ALLOWED_DOMAINS
+    if not host or not allowed_domains:
+        return False
+    host = _normalize_domain(host)
+    # Entries go through the same normalization as the host, so a Unicode entry matches its IDNA form
+    return any(pattern and _match_domain_pattern(host, pattern) for pattern in map(_normalize_domain, allowed_domains))
+
+
+def validate_host_for_ssrf(host) -> None:
+    """Raise SsrfBlockedUrlError if host is an entry of settings.USER_ADDITIONAL_BANNED_DOMAINS or its subdomain,
+    unless it matches settings.USER_ADDITIONAL_ALLOWED_DOMAINS.
+
+    :param host: Hostname or IP literal to be checked.
+    """
+    banned_domains = settings.USER_ADDITIONAL_BANNED_DOMAINS
+    if not banned_domains or not host:
+        return
+
+    if _host_is_allowed(host):
+        return
+    host = _normalize_domain(host)
+    # Entries go through the same normalization as the host, so a Unicode entry matches its IDNA form
+    for domain in map(_normalize_domain, banned_domains):
+        if domain and (host == domain or host.endswith('.' + domain)):
+            raise SsrfBlockedUrlError(_SSRF_BLOCKED_DETAIL)
 
 
 class _SsrfGuardedConnectionMixin:
@@ -303,14 +372,17 @@ class _SsrfGuardedConnectionMixin:
         if getattr(self, 'proxy', None) is not None:
             return super()._new_conn()
 
+        # botocore connections never pass through SsrfSafeHTTPAdapter.send
+        validate_host_for_ssrf(self.host)
         try:
             addr_infos = socket.getaddrinfo(self._dns_host, self.port, 0, socket.SOCK_STREAM)
         except socket.gaierror as e:
             raise NameResolutionError(self.host, self, e) from e
 
         # A rebinding host can return several records; reject if any is banned.
+        allow_additional_banned = _host_is_allowed(self.host)
         for addr_info in addr_infos:
-            validate_ip(addr_info[4][0])
+            validate_ip(addr_info[4][0], allow_additional_banned=allow_additional_banned)
 
         last_error = None
         for addr_info in addr_infos:
@@ -358,11 +430,32 @@ _SSRF_GUARDED_POOL_CLASSES = {
 
 
 class SsrfSafeHTTPAdapter(HTTPAdapter):
-    """requests adapter that blocks banned addresses before any bytes are sent."""
+    """requests adapter that blocks banned domains and addresses before any bytes are sent."""
 
     def init_poolmanager(self, *args, **kwargs):
         super().init_poolmanager(*args, **kwargs)
         self.poolmanager.pool_classes_by_scheme = _SSRF_GUARDED_POOL_CLASSES
+
+    def send(self, request, *args, **kwargs):
+        # Every redirect hop comes through here, and proxied requests never reach the guarded connection
+        host = parse_url(request.url).host
+        validate_host_for_ssrf(host)
+        host_header = request.headers.get('Host')
+        if _host_is_allowed(host) and host_header is not None:
+            # Shared ingress routes by Host, so an allowlisted URL must not select another service.
+            try:
+                parsed_host = parse_url(f'//{host_header}')
+            except LocationParseError:
+                raise SsrfBlockedUrlError(_SSRF_BLOCKED_DETAIL) from None
+            if (
+                parsed_host.auth is not None
+                or parsed_host.path is not None
+                or parsed_host.query is not None
+                or parsed_host.fragment is not None
+                or _normalize_domain(parsed_host.host or '') != _normalize_domain(host)
+            ):
+                raise SsrfBlockedUrlError(_SSRF_BLOCKED_DETAIL)
+        return super().send(request, *args, **kwargs)
 
 
 def ssrf_safe_session(max_retries=0, trusted_origin=None) -> requests.Session:

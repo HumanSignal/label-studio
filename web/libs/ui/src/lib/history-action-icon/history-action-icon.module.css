@@ -16,18 +16,14 @@
   }
 
   &[data-variant="positive"] {
-    --history-action-color: var(--color-positive-icon);
+    --history-action-color: var(--color-accent-kale-base);
   }
 
   &[data-variant="negative"] {
-    --history-action-color: var(--color-negative-icon);
-  }
-
-  &[data-variant="warning"] {
-    --history-action-color: var(--color-warning-icon);
+    --history-action-color: var(--color-accent-persimmon-base);
   }
 
   &[data-variant="prediction"] {
-    --history-action-color: var(--color-accent-grape-base);
+    --history-action-color: var(--color-accent-fig-base);
   }
 }

@@ -156,14 +156,26 @@ def user_login(request):
     return render(request, 'users/user_login.html', {'form': form, 'next': quote(next_page)})
 
 
+@require_http_methods(['GET', 'POST'])
 @login_required
 def user_reauthenticate(request):
-    """Sign out and back in to prove identity for a step-up protected action (users/step_up.py)."""
-    next_url = request.GET.get('next') or '/'
+    """Sign out and back in to prove identity for a step-up protected action (users/step_up.py).
+
+    GET only renders a confirmation page: any third-party page can trigger a top-level GET navigation.
+    The session ends on a POST with a CSRF token.
+    """
+    next_url = request.POST.get('next') or request.GET.get('next') or '/'
     if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
         next_url = '/'
+    if request.method == 'GET':
+        return render(request, 'users/user_reauthenticate.html', {'next': next_url})
+
     auth.logout(request)
     return redirect(f'{reverse("user-login")}?next={quote(next_url)}')
+
+
+# Set directly instead of @enforce_csrf_checks so the check does not depend on USE_ENFORCE_CSRF_CHECKS
+user_reauthenticate._dont_enforce_csrf_checks = False
 
 
 @login_required

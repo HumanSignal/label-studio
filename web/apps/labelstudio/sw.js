@@ -58,6 +58,11 @@ function startCleanupTimer() {
 // and the performance is not degraded.
 const PRESIGN_PATHS = /\/presign\/|\/resolve\//;
 
+// Request destinations whose response the page reads as data or plays as media. Any other destination
+// (a page navigation, frame, script, style, worker, object or embed) goes to the network, so the
+// browser follows the redirect itself and the storage object loads from the storage origin.
+const PRESIGN_DESTINATIONS = new Set(["", "image", "audio", "video", "track"]);
+
 async function handlePresignedUrl(event) {
   // Check if the request URL doesn't match the specified path part
   // or if it is not a request to the same origin we will just fetch it
@@ -66,8 +71,7 @@ async function handlePresignedUrl(event) {
     !PRESIGN_PATHS.test(event.request.url) ||
     // This is to avoid an error trying to load a direct presign URL in a new tab
     !event.request.referrer ||
-    // Skip caching for iframe requests as they may have incompatible redirect modes
-    event.request.destination === "iframe" ||
+    !PRESIGN_DESTINATIONS.has(event.request.destination) ||
     // Easier to leave this uncached as if we were to handle this caching
     // it would be more complex and not really worth the effort as it is not the most repeated
     // request and it is not a big deal if it is not cached.

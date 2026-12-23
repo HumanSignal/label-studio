@@ -9,7 +9,7 @@ import type React from "react";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
 import { Badge, Button, ButtonGroup, Dropdown, type ButtonProps, Typography, type DropdownRef } from "@humansignal/ui";
-import { CaretDownIcon, IconBan, IconChevronDown } from "@humansignal/icons";
+import { CaretDownIcon, IconChevronDown, ProhibitIcon } from "@humansignal/icons";
 import {
   normalizeReviewAcceptedState,
   resolveFlexibleRejectButtonTitle,
@@ -390,7 +390,7 @@ export const Controls = controlsInjector<{ annotation: MSTAnnotation }>(
     } else if (annotation.skipped) {
       buttons.push(
         <div className={cn("controls").elem("skipped-info").toClassName()} key="skipped">
-          <IconBan /> Was skipped
+          <ProhibitIcon /> Was skipped
         </div>,
       );
       buttons.push(<UnskipButton key="unskip" disabled={disabled} store={store} />);

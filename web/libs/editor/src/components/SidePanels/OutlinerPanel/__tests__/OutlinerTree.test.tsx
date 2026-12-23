@@ -94,7 +94,7 @@ beforeEach(() => {
   spyOn(iconsModule, "IconChevronLeft").mockImplementation(() => <span data-testid="icon-chevron-left" />);
   spyOn(iconsModule, "IconEyeClosed").mockImplementation(() => <span data-testid="icon-eye-closed" />);
   spyOn(iconsModule, "IconEyeOpened").mockImplementation(() => <span data-testid="icon-eye-opened" />);
-  spyOn(iconsModule, "IconSparks").mockImplementation(() => <span data-testid="icon-sparks" />);
+  spyOn(iconsModule, "AnnotationPredictionIcon").mockImplementation(() => <span data-testid="icon-prediction" />);
   spyOn(iconsModule, "IconWarning").mockImplementation(() => <span data-testid="icon-warning" />);
 
   spyOn(mobxReactModule, "observer").mockImplementation((C: any) => C);
@@ -295,7 +295,7 @@ describe("OutlinerTree", () => {
       expect(container.querySelector(".dm-tree")).toBeInTheDocument();
     });
     expect(container.textContent).toContain("0.87");
-    expect(screen.getByTestId("icon-sparks")).toBeInTheDocument();
+    expect(screen.getByTestId("icon-prediction")).toBeInTheDocument();
   });
 
   it("calls setRef with null on unmount", async () => {

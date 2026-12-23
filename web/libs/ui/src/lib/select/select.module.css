@@ -119,9 +119,22 @@
   }
 }
 
+/* Ghost: only the value, in the outlined trigger's box. The border stays, transparent, so the text keeps its inset. */
+.selectTrigger.ghost,
+.selectTrigger.ghost:hover {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
+}
+
 .selectCaret {
   height: var(--select-trigger-caret-size);
   width: var(--select-trigger-caret-size);
+}
+
+.ghostCaret {
+  visibility: hidden;
 }
 
 .selectLoading {
@@ -144,6 +157,33 @@
 
 [data-radix-popper-content-wrapper] > * {
   pointer-events: auto;
+}
+
+/* An option's inset from the list edge: the item's gutter (its hover background stops short of the edge) plus the
+   row's own padding. SELECT_LIST_ROW_CLASS gives a listHeader the same inset, so its columns line up with the rows.
+   The popup and the width sizer (rendered outside the popup) both carry these classes. */
+.optionInset {
+  --select-option-gutter: var(--spacing-tighter);
+  --select-option-padding-start: var(--spacing-base);
+  --select-option-padding-end: var(--spacing-base);
+  --select-option-inset-start: calc(var(--select-option-gutter) + var(--select-option-padding-start));
+  --select-option-inset-end: calc(var(--select-option-gutter) + var(--select-option-padding-end));
+}
+
+.multipleInset {
+  --select-option-padding-start: var(--spacing-tight);
+}
+
+.option {
+  padding: var(--select-option-gutter);
+}
+
+.optionRow {
+  padding-inline: var(--select-option-padding-start) var(--select-option-padding-end);
+}
+
+.listRow {
+  padding-inline: var(--select-option-inset-start) var(--select-option-inset-end);
 }
 
 /* The list grows to fit its options, never past a readable width: a long name truncates instead. A width a caller

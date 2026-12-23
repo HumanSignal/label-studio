@@ -1,3 +1,4 @@
+// @isolated-modules The video fixtures replace module exports in a helper.
 import { act, render, waitFor } from "@testing-library/react";
 import { describe, it, expect, beforeEach, mock } from "bun:test";
 // InfoModal mock must be pre-registered before requireActual evaluates VirtualVideo

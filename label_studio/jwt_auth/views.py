@@ -86,6 +86,47 @@ class JWTSettingsAPI(CreateAPIView):
         return Response(serializer.data)
 
 
+def _bind_refresh_token_user(request):
+    """Bind the refresh token's user to the request host before a new access token is issued.
+
+    Missing or invalid refresh strings are left for TokenRefreshSerializer. A host
+    rejection is returned as-is (401, including the portal grace deadline and
+    organization_url) so the view cannot mint a new access token.
+    """
+    from django.contrib.auth import get_user_model
+    from rest_framework_simplejwt.exceptions import TokenError
+    from rest_framework_simplejwt.settings import api_settings
+    from rest_framework_simplejwt.tokens import RefreshToken
+
+    raw = request.data.get('refresh') if hasattr(request, 'data') else None
+    if not raw:
+        return
+
+    try:
+        token = RefreshToken(raw)
+    except TokenError:
+        return
+
+    user_id = token.payload.get(api_settings.USER_ID_CLAIM)
+    if not user_id:
+        return
+
+    user_model = get_user_model()
+    try:
+        user = user_model.objects.get(**{api_settings.USER_ID_FIELD: user_id})
+    except user_model.DoesNotExist:
+        return
+
+    try:
+        from lse_organizations.domains.binding import bind_identity_to_host
+    except ImportError:
+        return
+
+    # The DRF Request only proxies reads to the HttpRequest it wraps. Portal-grace state is set
+    # on whatever is passed in and read back from the HttpRequest by apply_portal_grace_headers.
+    return bind_identity_to_host(getattr(request, '_request', request), user, 'jwt')
+
+
 class DecoratedTokenRefreshView(TokenRefreshView):
     @extend_schema(
         tags=['JWT'],
@@ -101,6 +142,11 @@ class DecoratedTokenRefreshView(TokenRefreshView):
         },
     )
     def post(self, request, *args, **kwargs):
+        # FIT-2969: this view is unauthenticated, so JWTAuthenticationMiddleware never
+        # binds the refresh token's user. Do it before TokenRefreshView issues a token.
+        rejection = _bind_refresh_token_user(request)
+        if rejection is not None:
+            return rejection
         return super().post(request, *args, **kwargs)
 
 

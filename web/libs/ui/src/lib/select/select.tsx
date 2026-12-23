@@ -36,6 +36,12 @@ import { Tooltip } from "../Tooltip/Tooltip";
 import styles from "./select.module.css";
 import type { OptionProps, SelectOption, SelectProps } from "./types.ts";
 
+/**
+ * Gives a `listHeader` row the option rows' inset, so its columns line up with the options' text and cells
+ * without a pixel value.
+ */
+export const SELECT_LIST_ROW_CLASS: string = styles.listRow;
+
 const VARIABLE_LIST_ITEM_HEIGHT = 40;
 const VARIABLE_LIST_MAX_HEIGHT = 300;
 const VARIABLE_LIST_PAGE_SIZE = 20;
@@ -280,6 +286,7 @@ const SelectBase = forwardRef(
       contentClassName,
       contentProps,
       size,
+      look = "outlined",
       searchFilter,
       onSearch,
       selectedValueRenderer,
@@ -826,7 +833,39 @@ const SelectBase = forwardRef(
       displayOnly,
     ]);
 
-    const combobox = (
+    const ghost = look === "ghost";
+    const triggerSizeClasses = {
+      [styles.sizeSmaller]: size === "smaller",
+      [styles.sizeSmall]: size === "small",
+    };
+    const triggerTestId =
+      props?.dataTestid ??
+      props?.testId ??
+      `select-trigger${props?.name ? `-${props?.name?.replace?.(/\s/g, "-")}` : ""}${value ? `-${value}` : ""}`;
+    const displayContent = (
+      <span
+        className={cnm(
+          "flex flex-1 text-left gap-2 max-w-full overflow-hidden",
+          selectedOptions?.length && styles.value,
+        )}
+        data-testid="select-display-value"
+      >
+        {renderSelected ? renderSelected?.(selectedOptions, props?.placeholder) : displayValue}
+      </span>
+    );
+
+    const combobox = ghost ? (
+      <div
+        className={cnm(styles.selectTrigger, styles.ghost, triggerSizeClasses, triggerClassName)}
+        data-testid={triggerTestId}
+        data-value={value ?? ""}
+        data-look="ghost"
+      >
+        {displayContent}
+        {/* Holds the caret's room, so a trailing badge sits where it sits in an outlined Select. */}
+        <span aria-hidden="true" className={cnm(styles.selectCaret, styles.ghostCaret, "shrink-0")} />
+      </div>
+    ) : (
       <Popover
         open={isOpen}
         onOpenChange={(_isOpen) => {
@@ -848,18 +887,13 @@ const SelectBase = forwardRef(
                   [styles.isOpen]: isOpen,
                   [styles.isDisabled]: disabled,
                   [styles.isInvalid]: invalid || error,
-                  [styles.sizeSmaller]: size === "smaller",
-                  [styles.sizeSmall]: size === "small",
                 },
+                triggerSizeClasses,
                 // Last so documented triggerClassName overrides (e.g. FilterShell value half).
                 triggerClassName,
               )}
               type="button"
-              data-testid={
-                props?.dataTestid ??
-                props?.testId ??
-                `select-trigger${props?.name ? `-${props?.name?.replace?.(/\s/g, "-")}` : ""}${value ? `-${value}` : ""}`
-              }
+              data-testid={triggerTestId}
               ref={triggerRef}
               data-name={props?.name}
               data-value={value ?? ""}
@@ -874,15 +908,7 @@ const SelectBase = forwardRef(
                 (label && description ? `${triggerId}-description` : undefined)
               }
             >
-              <span
-                className={cnm(
-                  "flex flex-1 text-left gap-2 max-w-full overflow-hidden",
-                  selectedOptions?.length && styles.value,
-                )}
-                data-testid="select-display-value"
-              >
-                {renderSelected ? renderSelected?.(selectedOptions, props?.placeholder) : displayValue}
-              </span>
+              {displayContent}
               <CaretDownIcon
                 weight={controlIconWeight(size)}
                 className={cnm(
@@ -898,7 +924,13 @@ const SelectBase = forwardRef(
           {...contentProps}
           align={align}
           data-testid="select-popup"
-          className={cnm("min-w-full rounded-small", styles.content, contentClassName)}
+          className={cnm(
+            "min-w-full rounded-small",
+            styles.content,
+            styles.optionInset,
+            multiple && !displayOnly && styles.multipleInset,
+            contentClassName,
+          )}
         >
           {isLoading ? (
             <span className={styles.selectLoading} tabIndex={-1}>
@@ -1073,7 +1105,11 @@ const SelectBase = forwardRef(
             ref={widthSizerRef}
             data-testid="virtual-list-width-sizer"
             aria-hidden
-            className="pointer-events-none invisible absolute h-0 w-max overflow-hidden whitespace-nowrap"
+            className={cn(
+              "pointer-events-none invisible absolute h-0 w-max overflow-hidden whitespace-nowrap",
+              styles.optionInset,
+              multiple && styles.multipleInset,
+            )}
           >
             {sampleOptions.map((option, index) => {
               const optionValue = option?.value ?? option;
@@ -1081,8 +1117,8 @@ const SelectBase = forwardRef(
               const labelContent =
                 optionRenderer && option ? optionRenderer({ option, index }) : (label ?? optionValue);
               return (
-                <div key={`${optionValue}_${index}`} className="p-1">
-                  <div className={cn("flex w-max items-center gap-2 py-1", multiple ? "pl-2 pr-4" : "px-4")}>
+                <div key={`${optionValue}_${index}`} className={styles.option}>
+                  <div className={cn("flex w-max items-center gap-2 py-1", styles.optionRow)}>
                     {multiple && <Checkbox tabIndex={-1} readOnly aria-hidden />}
                     <div className="flex w-max items-center gap-2">
                       <span className="whitespace-nowrap">{labelContent}</span>
@@ -1308,9 +1344,9 @@ const Option = ({
         {...(style ? { style } : {})}
         data-value={value}
         data-testid={`select-option-${value}`}
-        className={clsx(className, "w-full rounded-4 p-1 text-neutral-content")}
+        className={clsx(className, styles.option, "w-full rounded-4 text-neutral-content")}
       >
-        <div className="flex w-full gap-2 px-4 py-1">
+        <div className={clsx("flex w-full gap-2 py-1", styles.optionRow)}>
           {leadingIcon}
           <div data-testid="select-option-label" className="flex w-full min-w-0 items-center gap-2">
             <span className={clsx("truncate", optionRenderer && "flex-1 min-w-0")}>{labelContent}</span>
@@ -1339,12 +1375,12 @@ const Option = ({
       onKeyDown={keyDownHandler}
       className={clsx(
         className,
+        styles.option,
         [
           "w-full",
           "rounded-4",
           "text-neutral-content-subtle",
           "overflow-hidden",
-          "p-1",
           "outline-none",
           "group",
           "duration-150 ease-out",
@@ -1362,7 +1398,7 @@ const Option = ({
             "flex",
             "gap-2",
             "w-full",
-            multiple ? "pl-2 pr-4" : "px-4",
+            styles.optionRow,
             "py-1",
             "hover:bg-primary-emphasis-subtle",
             "hover:cursor-pointer",

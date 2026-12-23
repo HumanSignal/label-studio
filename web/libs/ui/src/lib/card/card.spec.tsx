@@ -11,7 +11,7 @@ describe("Card", () => {
     expect(card).toHaveAttribute("data-size", "regular");
     expect(card?.className).not.toMatch(/shadow|w-\[/);
     expect(slot(screen.getByText("Body"), "card-content")).toHaveClass("p-6");
-    expect(slot(screen.getByText("Section"), "card-header")).toHaveClass("p-6");
+    expect(slot(screen.getByText("Section"), "card-header")).toHaveClass("p-6", "pb-3");
   });
 
   it("renders the compact size with its padding", () => {
@@ -22,8 +22,21 @@ describe("Card", () => {
     );
 
     expect(slot(screen.getByText("42"), "card")).toHaveAttribute("data-size", "compact");
-    expect(slot(screen.getByText("Totals"), "card-header")).toHaveClass("p-4");
+    expect(slot(screen.getByText("Totals"), "card-header")).toHaveClass("p-4", "pb-2");
     expect(screen.getByText("Last 30 days")).toHaveAttribute("data-slot", "card-description");
+  });
+
+  it("marks a danger zone with the negative variant", () => {
+    render(
+      <Card variant="negative" title="Delete account">
+        Body
+      </Card>,
+    );
+
+    const card = slot(screen.getByText("Body"), "card");
+    expect(card).toHaveAttribute("data-variant", "negative");
+    expect(card).toHaveClass("border-negative-border");
+    expect(card).not.toHaveClass("border-neutral-border");
   });
 
   it("lets a className override the padding", () => {

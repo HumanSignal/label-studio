@@ -31,8 +31,8 @@
     flex: 1 0 auto;
 
     & .annotation-button__userpic_prediction {
-      background-color: var(--color-accent-plum-subtle);
-      color: var(--color-accent-plum-bold);
+      background-color: var(--color-accent-fig-subtle);
+      color: var(--color-accent-fig-bold);
     }
   }
 
@@ -282,10 +282,6 @@
   &__icon {
     display: flex;
     border-radius: 4px;
-
-    &_groundTruth {
-      color: var(--canteloupe_400);
-    }
   }
 
   &__trigger {

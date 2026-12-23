@@ -1,6 +1,6 @@
 #!/bin/bash
 
-set -e ${DEBUG:+-x}
+set -e
 
 echo >&3 "=> Checking data directory permissions: $LABEL_STUDIO_BASE_DATA_DIR"
 

@@ -98,7 +98,9 @@ describe("StepUpProvider", () => {
 
     expect(await screen.findByText("Confirm it's you")).toBeInTheDocument();
     expect(screen.getByText("Create an access token")).toBeInTheDocument();
-    expect(screen.getByTestId("step-up-confirm")).toBeDisabled();
+    fireEvent.click(screen.getByTestId("step-up-confirm"));
+    expect(await screen.findByText("Enter your password")).toBeInTheDocument();
+    expect(verify).not.toHaveBeenCalled();
     expect(request).toHaveBeenCalledTimes(1);
 
     typePassword("hunter2");

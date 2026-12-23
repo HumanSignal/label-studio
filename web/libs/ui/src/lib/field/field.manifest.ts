@@ -19,8 +19,9 @@ export default defineManifest({
     "controlSize wide (horizontal layout only) gives text controls one fixed column, so a domain list, a key and a snippet line up; the default auto keeps the control as wide as it draws itself",
     "layout inline sets a short label and a small control side by side, centred, as wide as they are (a toolbar popover)",
   ],
-  replaces: ["services/lse/web/apps/labelstudio/src/components/Form/Elements/Label/Label.tsx"],
+  replaces: [],
   retired: [
+    "services/lse/web/apps/labelstudio/src/components/Form/Elements/Label/Label.tsx",
     "services/lso/web/apps/labelstudio/src/components/Form/Elements/Label/Label.jsx",
     "services/lso/web/libs/datamanager/src/components/Common/Form/Elements/Label/Label.jsx",
     "services/lso/web/libs/editor/src/common/Label/Label.jsx",

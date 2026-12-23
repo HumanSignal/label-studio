@@ -1,10 +1,21 @@
 import logging
 
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
+from jwt_auth.enablement import JWT_FLAG, legacy_token_allowed
 from rest_framework.authentication import TokenAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 
 logger = logging.getLogger(__name__)
+
+
+def _bind_identity_to_host(request, user, auth_kind):
+    """No-op unless the LSE host-organization-domains app is installed (FIT-2969) --
+    LSO must not hard-depend on LSE. Returns an HttpResponse to reject, or None."""
+    try:
+        from lse_organizations.domains.binding import bind_identity_to_host
+    except ImportError:
+        return None
+    return bind_identity_to_host(request, user, auth_kind)
 
 
 class TokenAuthenticationPhaseout(TokenAuthentication):
@@ -24,14 +35,24 @@ class TokenAuthenticationPhaseout(TokenAuthentication):
             user, _ = auth_result
             CurrentContext.set_user(user)
 
-        JWT_ACCESS_TOKEN_ENABLED = flag_set('fflag__feature_develop__prompts__dia_1829_jwt_token_auth')
+            # FIT-2969: reject (never remap) a legacy token whose user doesn't belong to
+            # the request's host organization. bind_identity_to_host already logged the
+            # specific reason; DRF authenticate() can only raise, not return a response,
+            # so the detail here is intentionally the generic constant (the response body
+            # a client actually sees, on any auth_kind, is always this same string --
+            # see lse_organizations.domains.binding.IDENTITY_NOT_IN_HOST_ORGANIZATION).
+            rejection = _bind_identity_to_host(request, user, 'legacy_token')
+            if rejection is not None:
+                raise AuthenticationFailed('identity_not_in_host_organization')
+
+        JWT_ACCESS_TOKEN_ENABLED = flag_set(JWT_FLAG)
         if JWT_ACCESS_TOKEN_ENABLED and (auth_result is not None):
             user, _ = auth_result
             org = self._get_organization(user)
             org_id = org.id if org else None
 
             # raise 401 if legacy API token auth disabled (i.e. this token is no longer valid)
-            if org and (not org.jwt.legacy_api_tokens_enabled):
+            if not legacy_token_allowed(org, flag_enabled=JWT_ACCESS_TOKEN_ENABLED):
                 raise AuthenticationFailed(
                     'Authentication token no longer valid: legacy token authentication has been disabled for this organization'
                 )

@@ -1,0 +1,72 @@
+language js(jsx)
+
+or {
+  `cy.wait($target)` as $call where {
+    $target <: not r"(?s)^(\s*\[|['\"`]@).*",
+    register_diagnostic(span=$call, message="[cypress/no-wait-ms] Never use fixed cy.wait(ms) sleeps. Wait on an intercepted @alias, a DOM/state assertion (.should), or cy.waitForFrames().", severity="error")
+  },
+  `cy.wait($target, $opts)` as $call where {
+    $target <: not r"(?s)^(\s*\[|['\"`]@).*",
+    register_diagnostic(span=$call, message="[cypress/no-wait-ms] Never use fixed cy.wait(ms) sleeps. Wait on an intercepted @alias, a DOM/state assertion (.should), or cy.waitForFrames().", severity="error")
+  },
+  `$fn($name, $opts, $body)` where {
+    $fn <: or {
+      `describe`,
+      `context`,
+      `it`,
+      `specify`
+    },
+    $opts <: contains `retries: $_`,
+    register_diagnostic(span=$opts, message="[cypress/no-retries-override] Fix flaky root causes instead of overriding Cypress retries per suite or test.", severity="error")
+  },
+  `Cypress.on($args)` as $call where {
+    register_diagnostic(span=$call, message="[cypress/no-global-listener] Use test-scoped cy.on(...) inside beforeEach/it instead of global Cypress.on(...), which leaks across tests.", severity="error")
+  },
+  `$fn($args)` as $call where {
+    $fn <: or {
+      `cy.pause`,
+      `cy.debug`
+    },
+    register_diagnostic(span=$call, message="[cypress/no-pause-debug] Remove cy.pause() / cy.debug() before committing; they hang headless CI.", severity="error")
+  },
+  r"^['\"`]https?://(?:[^/'\"`]+\.)?(?:s3\.amazonaws\.com|data\.heartex\.net|placehold\.co|via\.placeholder\.com|picsum\.photos|unsplash\.com|storage\.googleapis\.com)/.*['\"`]$" as $lit where {
+    $lit <: not within `cy.intercept($interceptArgs)` ,
+    register_diagnostic(span=$lit, message="[cypress/no-external-media-url] Use local bundled media (/public/files/... in LSO or /static/samples/... in LSE) instead of external network URLs.", severity="error")
+  },
+  `$hook($args)` where {
+    $hook <: or {
+      `it`,
+      `specify`,
+      `beforeEach`
+    },
+    $args <: contains `Prefill.$method($pargs)` as $setup,
+    register_diagnostic(span=$setup, message="[cypress/no-setup-in-test] Seed test data once in before() (with cy.cleanTestData() in after()), not inside it() or beforeEach().", severity="error")
+  },
+  `$hook($args)` where {
+    $hook <: or {
+      `it`,
+      `specify`,
+      `beforeEach`
+    },
+    $args <: contains `cy.setupTestData($sargs)` as $setup,
+    register_diagnostic(span=$setup, message="[cypress/no-setup-in-test] Seed test data once in before() (with cy.cleanTestData() in after()), not inside it() or beforeEach().", severity="error")
+  },
+  `Array.from($opts, $mapper)` as $call where {
+    $opts <: contains `length: $n`,
+    $n <: r"[2-9][0-9]{2}|[1-9][0-9]{3,}",
+    register_diagnostic(span=$call, message="[cypress/no-massive-seed] Keep Cypress seed payloads minimal (under 200 items — 2-3 pages is enough for pagination/scroll tests).", severity="error")
+  },
+  or {
+    `new Promise($body)`,
+    `new Promise<$type>($body)`
+  } where {
+    $body <: contains `setTimeout($done, $ms)`,
+    $ms <: r"[1-9][0-9_]*",
+    register_diagnostic(span=$ms, message="[cypress/no-timed-promise] Replace Promise/setTimeout sleeps with deterministic assertions or intercepted network aliases.", severity="error")
+  },
+  `cy.request($opts)` as $call where {
+    $opts <: contains `encoding: $enc`,
+    $enc <: r"^['\"`]base64['\"`]$",
+    register_diagnostic(span=$call, message="[cypress/no-inlined-media] Pass bundled static media URLs (/static/samples/... or /public/files/...) instead of base64-inlining media into task.data, which bloats Postgres GIN trigram index updates.", severity="error")
+  }
+}

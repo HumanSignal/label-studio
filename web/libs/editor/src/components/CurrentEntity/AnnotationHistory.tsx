@@ -2,7 +2,7 @@ import { when } from "mobx";
 import { getEnv } from "mobx-state-tree";
 import { inject, observer } from "mobx-react";
 import { type FC, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { IconCheck, IconSparks, IconHistoryRewind } from "@humansignal/icons";
+import { AnnotationPredictionIcon, IconCheck, IconHistoryRewind } from "@humansignal/icons";
 import { Tooltip, Avatar, HistoryActionIcon } from "@humansignal/ui";
 import { Space } from "../../common/Space/Space";
 import { cn } from "../../utils/bem";
@@ -306,7 +306,7 @@ const HistoryItemComponent: FC<{
             username={isPrediction ? entity.createdBy : null}
             badge={actingBadge}
           >
-            {isPrediction && <IconSparks style={{ width: 16, height: 16 }} />}
+            {isPrediction && <AnnotationPredictionIcon size={16} />}
           </Avatar>
           <span className={cn("history-item").elem("name").toClassName()}>
             {isPrediction ? entity.createdBy : userDisplayName(user)}

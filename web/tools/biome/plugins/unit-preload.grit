@@ -1,0 +1,10 @@
+or {
+  `import * as $alias from $path`,
+  `import $binding from $path`,
+  `import $path`,
+  `import($path)`,
+  `require($path)`
+} where {
+  $path <: r"^['\"](?:@humansignal/(?:ui|core)|.*/libs/(?:ui|core)/src/index\.[jt]s|.*/editor/src/core/Hotkey)['\"]$",
+  register_diagnostic(span=$path, message="[unit/preload] Load only the specific dependency needed by this setup. A broad import is evaluated in every isolated file.", severity="error")
+}

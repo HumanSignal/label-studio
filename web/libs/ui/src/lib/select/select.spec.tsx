@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { Field } from "../field/field";
-import { Select } from "./select";
+import { SELECT_LIST_ROW_CLASS, Select } from "./select";
 
 // Mock ResizeObserver which is used by cmdk
 global.ResizeObserver = class ResizeObserver {
@@ -28,6 +28,14 @@ mockModule("./select.module.css", () => ({
   selectedItemsCaret: "selectedItemsCaret",
   selectedItemsTitle: "selectedItemsTitle",
   selectedItemsContent: "selectedItemsContent",
+  content: "content",
+  optionInset: "optionInset",
+  multipleInset: "multipleInset",
+  option: "option",
+  optionRow: "optionRow",
+  listRow: "listRow",
+  ghost: "ghost",
+  ghostCaret: "ghostCaret",
 }));
 
 // Mock react-window and react-window-infinite-loader to capture props
@@ -204,7 +212,7 @@ describe("Select Component", () => {
       });
 
       // With 20 options, height should be capped at 300px (CommandList max)
-      const lastCall = mockVariableSizeList.mock.calls[mockVariableSizeList.mock.calls.length - 1][0];
+      const lastCall = getLastVirtualListProps();
       expect(lastCall.height).toBe(MAX_LIST_HEIGHT);
     });
 
@@ -226,7 +234,7 @@ describe("Select Component", () => {
 
       // With 6 flattened items (3 + 3), height should be 6 * 40 = 240 (under the 300px cap)
       // NOT 2 * 40 = 80 (which would be wrong if using renderedOptions.length)
-      const lastCall = mockVariableSizeList.mock.calls[mockVariableSizeList.mock.calls.length - 1][0];
+      const lastCall = getLastVirtualListProps();
       expect(lastCall.height).toBe(6 * ITEM_HEIGHT);
     });
 
@@ -245,7 +253,7 @@ describe("Select Component", () => {
 
       // With 2 flattened items, height should be 2 * 40 = 80
       // NOT 1 * 40 = 40 (which was the bug - only counting the group element)
-      const lastCall = mockVariableSizeList.mock.calls[mockVariableSizeList.mock.calls.length - 1][0];
+      const lastCall = getLastVirtualListProps();
       expect(lastCall.height).toBe(2 * ITEM_HEIGHT);
     });
 
@@ -262,7 +270,7 @@ describe("Select Component", () => {
 
       await waitFor(() => {
         // Should filter to Apple and Apricot (2 items)
-        const lastCall = mockVariableSizeList.mock.calls[mockVariableSizeList.mock.calls.length - 1][0];
+        const lastCall = getLastVirtualListProps();
         expect(lastCall.height).toBe(2 * ITEM_HEIGHT);
       });
     });
@@ -284,7 +292,7 @@ describe("Select Component", () => {
       await waitFor(() => {
         // When searching, options are flattened and filtered
         // "Ap" matches: Apple, Apricot = 2 items
-        const lastCall = mockVariableSizeList.mock.calls[mockVariableSizeList.mock.calls.length - 1][0];
+        const lastCall = getLastVirtualListProps();
         expect(lastCall.height).toBe(2 * ITEM_HEIGHT);
       });
     });
@@ -414,7 +422,7 @@ describe("Select Component", () => {
       });
 
       // Height should be based on loaded items (10 * 40 = 400), capped at 300
-      const lastCall = mockVariableSizeList.mock.calls[mockVariableSizeList.mock.calls.length - 1][0];
+      const lastCall = getLastVirtualListProps();
       expect(lastCall.height).toBe(300);
     });
   });
@@ -647,6 +655,24 @@ describe("Select Component", () => {
       expect(sizer).not.toHaveTextContent("This is a much longer option");
     });
 
+    it("gives the width sizer the single-option inset", async () => {
+      render(
+        <Select
+          options={["Alpha"] as any}
+          isVirtualList={true}
+          withDynamicWidth={true}
+          searchable={true}
+          placeholder="Select"
+        />,
+      );
+
+      fireEvent.click(screen.getByRole("button"));
+
+      const sizer = await screen.findByTestId("virtual-list-width-sizer");
+      expect(sizer).toHaveClass("optionInset");
+      expect(sizer).not.toHaveClass("multipleInset");
+    });
+
     it("mirrors multiple-option padding, checkbox, and description icon in the width sizer", async () => {
       render(
         <Select
@@ -664,9 +690,12 @@ describe("Select Component", () => {
       const sizer = await screen.findByTestId("virtual-list-width-sizer");
       const row = sizer.firstElementChild as HTMLElement;
       const inner = row.firstElementChild as HTMLElement;
-      expect(row).toHaveClass("p-1");
-      expect(inner).toHaveClass("pl-2", "pr-4");
-      expect(inner).not.toHaveClass("px-4");
+      // The sizer sits outside the popup, so it declares the inset variables itself; otherwise its rows measure
+      // without padding and the list comes out narrower than the real options.
+      expect(sizer).toHaveClass("optionInset", "multipleInset");
+      expect(row).toHaveClass("option");
+      expect(inner).toHaveClass("optionRow");
+      expect(screen.getByTestId("select-popup")).toHaveClass("optionInset", "multipleInset");
       expect(inner.querySelector('input[type="checkbox"]')).toBeInTheDocument();
       expect(sizer.querySelector("svg")).toBeInTheDocument();
     });
@@ -694,6 +723,78 @@ describe("Select Component", () => {
       expect(follows(search, listHeader)).toBe(true);
       expect(list?.contains(listHeader)).toBe(false);
       expect(follows(listHeader, list as Node)).toBe(true);
+    });
+  });
+
+  describe("Option inset", () => {
+    it("exports the list row class that carries the option inset", () => {
+      expect(SELECT_LIST_ROW_CLASS).toBe("listRow");
+    });
+
+    it("pads every option row through the inset variables", async () => {
+      render(<Select options={["Apple", "Banana"] as any} placeholder="Select" />);
+      fireEvent.click(screen.getByRole("button"));
+      const option = await screen.findByTestId("select-option-Apple");
+      expect(option.className).toContain("option");
+      expect(option.querySelector(".optionRow")).toBeInTheDocument();
+      expect(screen.getByTestId("select-popup")).toHaveClass("optionInset");
+      expect(screen.getByTestId("select-popup").className).not.toContain("multipleInset");
+    });
+
+    it("switches the popup to the multiple inset when options are picked several at a time", async () => {
+      render(<Select options={["Apple", "Banana"] as any} placeholder="Select" multiple />);
+      fireEvent.click(screen.getByRole("button"));
+      await screen.findByTestId("select-option-Apple");
+      expect(screen.getByTestId("select-popup")).toHaveClass("optionInset", "multipleInset");
+    });
+  });
+
+  describe("Ghost look", () => {
+    const roles = [
+      { value: "AN", label: "Annotator" },
+      { value: "RE", label: "Reviewer" },
+    ] as any;
+
+    it("draws the value in the trigger box without a button, so it never opens", () => {
+      render(
+        <Select
+          look="ghost"
+          value="RE"
+          options={roles}
+          dataTestid="role"
+          size="small"
+          triggerClassName="extra"
+          renderSelected={() => <span>Reviewer, Inactive</span>}
+        />,
+      );
+      const trigger = screen.getByTestId("role");
+      expect(trigger.tagName).toBe("DIV");
+      expect(trigger).toHaveClass("selectTrigger", "ghost", "sizeSmall", "extra");
+      expect(trigger).toHaveAttribute("data-look", "ghost");
+      expect(trigger).toHaveTextContent("Reviewer, Inactive");
+      expect(screen.queryByRole("button")).toBeNull();
+      fireEvent.click(trigger);
+      expect(screen.queryByTestId("select-popup")).toBeNull();
+    });
+
+    it("keeps the caret's room so trailing content lines up with an outlined Select", () => {
+      render(<Select look="ghost" value="AN" options={roles} dataTestid="role" />);
+      const caret = screen.getByTestId("role").querySelector(".ghostCaret");
+      expect(caret).toBeInTheDocument();
+      expect(caret).toHaveAttribute("aria-hidden", "true");
+    });
+
+    it("shows the selected label through selectedValueRenderer like the outlined trigger", () => {
+      render(
+        <Select
+          look="ghost"
+          value="AN"
+          options={roles}
+          dataTestid="role"
+          selectedValueRenderer={(option: any) => <span>{`Role: ${option?.label}`}</span>}
+        />,
+      );
+      expect(screen.getByTestId("role")).toHaveTextContent("Role: Annotator");
     });
   });
 

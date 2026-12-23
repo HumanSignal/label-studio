@@ -19,7 +19,8 @@ export default defineManifest({
     "aria-label when there is no visible label",
   ],
   replaces: ['jsx:<input type="text">'],
-  retired: ["services/lso/web/libs/editor/src/common/Input/Input.jsx"],
-  notes:
-    "The form-bound copy (LSE app Form/Elements/Input) carries form registration; it moves with the Forms epic UTC-1672 (stage 3), not by an import swap.",
+  retired: [
+    "services/lso/web/libs/editor/src/common/Input/Input.jsx",
+    "services/lse/web/apps/labelstudio/src/components/Form/Elements/Input/Input.tsx",
+  ],
 });

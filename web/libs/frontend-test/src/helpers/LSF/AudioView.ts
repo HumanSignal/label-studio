@@ -154,10 +154,23 @@ class AudioViewHelper extends withMedia(
       if (from) {
         this.seekCurrentTimebox(from);
       }
-      this.playButton.click();
       if (to) {
-        cy.wait((to - (from || 0)) * 1000);
-        this.pause();
+        const durationSec = to - (from || 0);
+        cy.get("audio").then(([audio]) => {
+          const targetTime = Math.min(
+            (from ?? audio.currentTime) + durationSec,
+            Number.isFinite(audio.duration)
+              ? Math.max(0, audio.duration - 0.05)
+              : (from ?? audio.currentTime) + durationSec,
+          );
+          this.playButton.click();
+          cy.get("audio", { timeout: Math.max(10000, durationSec * 2000 + 5000) }).should(([el]) => {
+            expect(el.currentTime).to.be.at.least(targetTime);
+          });
+          this.pause();
+        });
+      } else {
+        this.playButton.click();
       }
     }
 
@@ -373,9 +386,9 @@ class AudioViewHelper extends withMedia(
 
           lastColor = color;
 
-          // If we haven't reached max retries, wait and try again
+          // If we haven't reached max retries, wait one animation frame and try again
           if (attempts < retries) {
-            cy.wait(16); // Wait one frame
+            cy.waitForFrames(1);
             return sampleColor();
           }
 
@@ -443,10 +456,10 @@ class AudioViewHelper extends withMedia(
           cy.log(`⏰ Canvas stabilization timeout after ${timeout}ms`);
           return cy.wrap(null);
         }
-        // If we've never seen content and we're near timeout, wait once then proceed so test doesn't fail
+        // If we've never seen content and we're near timeout, wait a couple frames then proceed so test doesn't fail
         if (!everHadContent && elapsed > timeout - graceMs) {
-          cy.log(`⏳ No waveform at sample points after ${elapsed}ms; waiting ${graceMs}ms then proceeding`);
-          cy.wait(graceMs);
+          cy.log(`⏳ No waveform at sample points after ${elapsed}ms; proceeding after paint frames`);
+          cy.waitForFrames(3);
           return cy.wrap(null);
         }
 
@@ -455,7 +468,7 @@ class AudioViewHelper extends withMedia(
             cy.log("🔍 Canvas not ready - all sample points transparent, continuing to wait...");
             stableCount = 0;
             lastColor = null;
-            cy.wait(150);
+            cy.waitForFrames(4);
             return checkStability();
           }
           const [sx, sy] = this._canvasSamplePoints[pointIndex];
@@ -480,7 +493,7 @@ class AudioViewHelper extends withMedia(
               cy.log("🔄 Canvas changed, resetting stability counter");
             }
             lastColor = currentColor;
-            cy.wait(16);
+            cy.waitForFrames(1);
             return checkStability();
           });
         };
@@ -509,7 +522,7 @@ class AudioViewHelper extends withMedia(
         }
         if (pointIndex >= this._canvasSamplePoints.length) {
           cy.log("🔍 Canvas empty at all sample points, waiting for content...");
-          cy.wait(200);
+          cy.waitForFrames(4);
           return trySample(0);
         }
         const [sx, sy] = this._canvasSamplePoints[pointIndex];
@@ -553,7 +566,7 @@ class AudioViewHelper extends withMedia(
                 return cy.wrap(null);
               }
               cy.log(`🔄 Media syncing... Time diff: ${timeDiff.toFixed(3)}s, Rate diff: ${rateDiff.toFixed(3)}`);
-              cy.wait(50);
+              cy.waitForFrames(2);
               return checkSync();
             });
           });
@@ -660,7 +673,7 @@ class AudioViewHelper extends withMedia(
                   return cy.wrap(null);
                 }
 
-                cy.wait(16); // One frame
+                cy.waitForFrames(1);
                 return checkStability();
               });
             }
@@ -684,7 +697,7 @@ class AudioViewHelper extends withMedia(
               return cy.wrap(null);
             }
 
-            cy.wait(16); // One frame
+            cy.waitForFrames(1);
             return checkStability();
           });
         });

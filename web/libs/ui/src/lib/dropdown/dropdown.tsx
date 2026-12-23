@@ -8,6 +8,8 @@ import {
   useContext,
   useEffect,
   useId,
+  useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -294,28 +296,24 @@ const DropdownComponent = forwardRef<DropdownRef, DropdownProps>(
       [toggle],
     );
 
-    useEffect(() => {
-      if (!ref) return;
+    // Trigger clicks can arrive as soon as a newly loaded row is mounted.
+    // Synchronize the initial visibility before exposing the handle to the parent.
+    useLayoutEffect(() => {
+      requestedVisible.current = visible;
+      setVisible(visible);
+    }, [visible]);
 
-      const refValue: DropdownRef = {
+    useImperativeHandle(
+      ref,
+      () => ({
         dropdown: dropdown.current!,
         visible: visibility !== null,
         toggle,
         open,
         close,
-      };
-
-      if (ref instanceof Function) {
-        ref(refValue);
-      } else {
-        ref.current = refValue;
-      }
-    }, [close, open, ref, toggle, dropdown, visibility]);
-
-    useEffect(() => {
-      requestedVisible.current = visible;
-      setVisible(visible);
-    }, [visible]);
+      }),
+      [close, open, toggle, visibility],
+    );
 
     useEffect(() => {
       // Calculate position if:

@@ -19,19 +19,10 @@
   }
 
   &__indicator {
-    color: var(--sand_400);
-
-    &_dark {
-      color: var(--color-neutral-content);
-    }
+    @apply text-neutral-content;
 
     &_active {
-      color: var(--canteloupe_400);
-
-      & path {
-        fill-opacity: 1;
-        stroke-opacity: 1;
-      }
+      @apply text-accent-canteloupe-base;
     }
   }
 }

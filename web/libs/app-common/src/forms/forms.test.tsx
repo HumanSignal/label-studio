@@ -199,6 +199,35 @@ describe("useAppForm: client errors", () => {
   });
 });
 
+describe("useAppForm: a rule with no field", () => {
+  const ruleSchema = z
+    .object({ email: z.boolean(), sms: z.boolean() })
+    .refine((v) => v.email || v.sms, { path: ["channel"], message: "Pick at least one channel." });
+
+  function RuleForm({ onSubmit }: { onSubmit: () => unknown }) {
+    const form = useAppForm({ schema: ruleSchema, defaultValues: { email: false, sms: false }, onSubmit });
+    return (
+      <Form form={form}>
+        <FormToggle form={form} name="email" label="Email" />
+        <FormToggle form={form} name="sms" label="SMS" />
+        <FormMessage />
+        <Button type="submit">Save</Button>
+      </Form>
+    );
+  }
+
+  it("shows its message on submit and clears it on the next change", async () => {
+    const onSubmit = mock(() => ({}));
+    renderWithApi(<RuleForm onSubmit={onSubmit} />);
+    await save();
+    expect(screen.getByText("Pick at least one channel.")).toBeTruthy();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByLabelText("Email"));
+    await waitFor(() => expect(screen.queryByText("Pick at least one channel.")).toBeNull());
+  });
+});
+
 describe("useAppForm: server errors", () => {
   it("puts validation_errors on the matching field and the rest in the form message", async () => {
     const onError = mock();

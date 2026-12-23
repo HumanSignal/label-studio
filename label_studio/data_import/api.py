@@ -398,7 +398,7 @@ class ImportAPI(GetParentObjectMixin, generics.CreateAPIView):
             project_import.could_be_tasks_list = could_be_tasks_list
             project_import.save(update_fields=['file_upload_ids', 'could_be_tasks_list'])
         elif 'application/x-www-form-urlencoded' in request.content_type:
-            logger.debug(f'Import from url: {request.data.get("url")}')
+            logger.debug(f'Import from url for project {project.pk}')
             # empty url
             url = request.data.get('url')
             if not url:
@@ -1018,6 +1018,8 @@ class UploadedFileResponse(generics.RetrieveAPIView):
         file = settings.UPLOAD_DIR + ('/' if not settings.UPLOAD_DIR.endswith('/') else '') + filename
         logger.debug(f'Fetch uploaded file by user {request.user.id} => {file}')
         file_upload = FileUpload.objects.filter(file=file).last()
+        if file_upload is None:
+            return Response(status=status.HTTP_404_NOT_FOUND)
 
         if not file_upload.has_permission(request.user):
             return Response(status=status.HTTP_403_FORBIDDEN)

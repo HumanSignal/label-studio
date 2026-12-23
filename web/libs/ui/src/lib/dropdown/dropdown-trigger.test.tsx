@@ -1,3 +1,5 @@
+// Initialize the dropdown barrel before its circular trigger dependency.
+import "./dropdown";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { useRef } from "react";
 import { DropdownTrigger } from "./dropdown-trigger";

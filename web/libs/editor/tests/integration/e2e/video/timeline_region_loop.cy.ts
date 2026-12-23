@@ -7,18 +7,8 @@ import {
   overlappingTimelineRegionsResult,
   multipleTimelineRegionsLongResult,
 } from "../../data/video_segmentation/timeline_regions";
-import { TWO_FRAMES_TIMEOUT } from "../utils/constants";
 
-// This test suite has exhibited flakiness in CI environments, so we are using retries
-// while we work on improving CI stability for visual comparisons.
-const suiteConfig = {
-  retries: {
-    runMode: 3, // Retry 3 times in CI (headless mode)
-    openMode: 0, // No retries in local development (interactive mode)
-  },
-};
-
-describe("Video Timeline Region Loop Playback", suiteConfig, () => {
+describe("Video Timeline Region Loop Playback", () => {
   describe("Single Region Playback", () => {
     it("Should play selected region from beginning to end and stop", () => {
       LabelStudio.params()
@@ -264,7 +254,7 @@ describe("Video Timeline Region Loop Playback", suiteConfig, () => {
 
       // Start with first region selected
       Sidebar.toggleRegionSelection(1);
-      cy.wait(TWO_FRAMES_TIMEOUT);
+      Sidebar.hasSelectedRegions(1);
       VideoView.play();
 
       VideoView.verifyPlayingRange(20, 15, true);
@@ -273,7 +263,6 @@ describe("Video Timeline Region Loop Playback", suiteConfig, () => {
       Sidebar.toggleRegionSelection(0); // Select another region
 
       VideoView.verifyPlayingRange(9, 10);
-      cy.wait(TWO_FRAMES_TIMEOUT);
       VideoView.getCurrentFrame().should("be.eq", 10);
     });
 

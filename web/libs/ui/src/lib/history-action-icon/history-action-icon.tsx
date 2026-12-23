@@ -1,16 +1,9 @@
 import clsx from "clsx";
-import {
-  DownloadSimpleIcon,
-  type Icon,
-  NotePencilIcon,
-  ProhibitIcon,
-  ThumbsDownIcon,
-  ThumbsUpIcon,
-  XIcon,
-} from "@humansignal/icons";
+import { DownloadSimpleIcon, type Icon, ProhibitIcon, ThumbsDownIcon, ThumbsUpIcon, XIcon } from "@humansignal/icons";
 // Relative on purpose: the embed-v2 build swaps @humansignal/icons for a slim list (editor-shell/src/icons.ts),
 // and this path keeps the custom icons out of that list.
 import {
+  AnnotationDraftIcon,
   AnnotationPredictionIcon,
   AnnotationPropagatedIcon,
   AnnotationSubmittedIcon,
@@ -35,20 +28,20 @@ export const HISTORY_ACTIONS = [
 
 export type HistoryAction = (typeof HISTORY_ACTIONS)[number];
 
-export type HistoryActionIconVariant = "info" | "positive" | "negative" | "warning" | "prediction";
+export type HistoryActionIconVariant = "info" | "positive" | "negative" | "prediction";
 
 /** Icons from design (FIT-3911); the Data Manager column headers use the same ones. */
 const ACTIONS: Record<HistoryAction, { glyph: Icon; variant: HistoryActionIconVariant }> = {
   submitted: { glyph: AnnotationSubmittedIcon, variant: "info" },
   updated: { glyph: AnnotationUpdatedIcon, variant: "info" },
-  draft_created: { glyph: NotePencilIcon, variant: "info" },
+  draft_created: { glyph: AnnotationDraftIcon, variant: "info" },
   accepted: { glyph: ThumbsUpIcon, variant: "positive" },
-  fixed_and_accepted: { glyph: ThumbsUpIcon, variant: "warning" },
+  fixed_and_accepted: { glyph: ThumbsUpIcon, variant: "positive" },
   rejected: { glyph: ThumbsDownIcon, variant: "negative" },
   skipped: { glyph: ProhibitIcon, variant: "negative" },
   deleted_review: { glyph: XIcon, variant: "negative" },
-  imported: { glyph: DownloadSimpleIcon, variant: "positive" },
-  propagated_annotation: { glyph: AnnotationPropagatedIcon, variant: "positive" },
+  imported: { glyph: DownloadSimpleIcon, variant: "info" },
+  propagated_annotation: { glyph: AnnotationPropagatedIcon, variant: "info" },
   prediction: { glyph: AnnotationPredictionIcon, variant: "prediction" },
 };
 

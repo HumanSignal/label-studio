@@ -76,6 +76,30 @@ const pickUp = async (handle, code = "Space") => {
 };
 
 describe("TableHead column drag and drop (FIT-3307)", () => {
+  afterEach(() => {
+    // Unmounting mid-drag leaves the document sensor active until the pointer is released.
+    pointer("pointercancel", document);
+  });
+
+  afterAll(async () => {
+    // dnd-kit suppresses the click following a drag until its deferred listener cleanup.
+    // Check propagation to a target instead of guessing how long cleanup takes.
+    const target = document.createElement("button");
+    document.body.appendChild(target);
+    try {
+      await waitFor(() => {
+        let delivered = false;
+        target.onclick = () => {
+          delivered = true;
+        };
+        target.click();
+        expect(delivered).toBe(true);
+      });
+    } finally {
+      target.remove();
+    }
+  });
+
   describe("pointer", () => {
     it("shows no placeholder before a drag starts", () => {
       renderHead();
