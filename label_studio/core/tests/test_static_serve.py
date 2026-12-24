@@ -1,4 +1,5 @@
 from core.utils.static_serve import static_file_content_type_and_encoding
+from core.views import static_file_with_host_resolver
 
 
 class TestStaticFileContentType:
@@ -29,3 +30,17 @@ class TestStaticFileContentType:
         content_type, _encoding = static_file_content_type_and_encoding('/dist/data.bin')
 
         assert content_type == 'application/octet-stream'
+
+
+class TestStaticFileWithHostResolver:
+    def test_resolves_parent_segments_in_static_root(self, settings, tmp_path):
+        """Windows can't open an extended-length path that still contains '..' or '/'."""
+        (tmp_path / 'js').mkdir()
+        (tmp_path / 'js' / 'sw.js').write_text('host: {{HOSTNAME}}')
+        # The OS can't walk through a folder that doesn't exist, so this only opens once resolved.
+        settings.STATIC_ROOT = str(tmp_path / 'missing' / '..')
+        settings.HOSTNAME = 'http://localhost:8080'
+
+        response = static_file_with_host_resolver('js/sw.js', content_type='text/javascript')(None)
+
+        assert response.content == b'host: http://localhost:8080'
