@@ -99,6 +99,46 @@ def test_localfiles_data_allows_backslash_paths(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    ('filename', 'query_path'),
+    [
+        ('AT&T_report.txt', 'AT&T_report.txt'),
+        ('AT&T_report.txt', 'AT%26T_report.txt'),
+        ('a+b.txt', 'a+b.txt'),
+        ('a b.txt', 'a%20b.txt'),
+        ('caf\u00e9.txt', 'caf%C3%A9.txt'),
+    ],
+    ids=['raw-ampersand', 'encoded-ampersand', 'raw-plus', 'encoded-space', 'encoded-utf8'],
+)
+def test_localfiles_data_serves_file_names_with_query_characters(
+    business_client,
+    project_id,
+    settings,
+    tmp_path,
+    filename,
+    query_path,
+):
+    """A file name with ``&`` or ``+`` is served whether the task URL encodes it or not."""
+    settings.LOCAL_FILES_SERVING_ENABLED = True
+    settings.LOCAL_FILES_DOCUMENT_ROOT = str(tmp_path)
+
+    project = Project.objects.get(pk=project_id)
+    dataset_dir, _, expected_bytes = _create_dataset_file(
+        settings=settings,
+        tmp_path=tmp_path,
+        filename=filename,
+        content='content',
+    )
+    _create_storage(project, str(dataset_dir))
+
+    url = reverse('storages:localfiles_data') + f'?d={dataset_dir.name}/{query_path}'
+    response = business_client.get(url)
+
+    assert response.status_code == 200
+    assert b''.join(response.streaming_content) == expected_bytes
+
+
+@pytest.mark.django_db
 def test_localfiles_data_rejects_sibling_directory_sharing_storage_path_prefix(
     business_client,
     project_id,
