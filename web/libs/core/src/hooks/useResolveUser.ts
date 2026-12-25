@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { withBasePath } from "../lib/utils/helpers";
 import { queryClient } from "../lib/utils/query-client";
 
 interface UserData {
@@ -24,7 +25,7 @@ export const userKeys = {
  * Throws on failure so TanStack Query can handle retries and error state.
  */
 async function fetchUserById(userId: number): Promise<UserData> {
-  const response = await fetch(`/api/users/${userId}`);
+  const response = await fetch(withBasePath(`/api/users/${userId}`));
   if (!response.ok) throw new Error(`Failed to fetch user ${userId}`);
   return response.json();
 }
