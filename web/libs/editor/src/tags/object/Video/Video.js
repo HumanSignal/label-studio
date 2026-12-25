@@ -142,6 +142,14 @@ const Model = types
       return states ? states.filter((c) => c.isSelected === true) : null;
     },
 
+    // Selected labels that belong on a region of this control: its own kind and generic Labels,
+    // not the labels of other region types (e.g. TimelineLabels on a VideoRectangle)
+    activeStatesFor(control) {
+      const activeStates = self.activeStates() ?? [];
+
+      return activeStates.filter((state) => state.type === "labels" || state.type === control.type);
+    },
+
     get hasStates() {
       const states = self.states();
 
@@ -357,7 +365,7 @@ const Model = types
           },
         ];
 
-        const activeStates = self.activeStates();
+        const activeStates = self.activeStatesFor(control);
         const area = self.annotation.createResult({ sequence }, {}, control, self, false, activeStates);
         return area;
       },
@@ -378,7 +386,7 @@ const Model = types
           },
         ];
 
-        const activeStates = self.activeStates();
+        const activeStates = self.activeStatesFor(control);
         const area = self.annotation.createResult({ sequence }, {}, control, self, true, activeStates);
         return area;
       },
@@ -395,7 +403,7 @@ const Model = types
         const value = {
           ranges: [{ start: frame, end: frame }],
         };
-        const activeStates = self.activeStates();
+        const activeStates = self.activeStatesFor(control);
         const additionalStates = activeStates.filter((state) => state !== control);
         const labeling = {
           [control.valueType]: control.selectedValues(),
