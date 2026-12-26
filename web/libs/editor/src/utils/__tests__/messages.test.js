@@ -55,4 +55,13 @@ describe("messages", () => {
     expect(msg).toContain("audio");
     expect(msg).toContain("example.com");
   });
+
+  it.each(["ERR_LOADING_S3", "ERR_LOADING_CORS", "ERR_LOADING_HTTP"])("%s links to the exact URL", (name) => {
+    const url = 'https://bucket.s3.amazonaws.com/a.png?Signature=%2FiMO%2BPd%3D&Expires=1&name="b"';
+    const container = document.createElement("div");
+    container.innerHTML = Messages[name]({ attr: "$image", url, error: "" });
+    const link = [...container.querySelectorAll("a")].pop();
+    expect(link.getAttribute("href")).toBe(url);
+    expect(link.textContent).toBe(url);
+  });
 });
