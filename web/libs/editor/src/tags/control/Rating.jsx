@@ -72,6 +72,11 @@ const Model = types
     get holdsState() {
       return self.rating > 0;
     },
+
+    // until the user picks a rating, the default one is shown and used
+    get currentRating() {
+      return self.rating ?? Number(self.defaultvalue);
+    },
   }))
   .actions((self) => ({
     getSelectedString() {
@@ -81,6 +86,31 @@ const Model = types
     needsUpdate() {
       if (self.result) self.rating = self.result.mainValue;
       else self.rating = null;
+    },
+
+    beforeSend() {
+      const defaultRating = Number(self.defaultvalue);
+
+      if (!defaultRating) return;
+
+      // same rules as in Number: per-region defaults are filled in only when they are required
+      if (self.perregion && self.required) {
+        const object = self.toNameTag;
+
+        for (const reg of object?.allRegs ?? []) {
+          if (!reg.results.some((r) => r.from_name === self)) {
+            reg.results.push({
+              area: reg,
+              from_name: self,
+              to_name: object,
+              type: self.resultType,
+              value: { [self.valueType]: defaultRating },
+            });
+          }
+        }
+      } else if (self.rating === null) {
+        self.setRating(defaultRating);
+      }
     },
 
     unselectAll() {},
@@ -99,14 +129,10 @@ const Model = types
     },
 
     increaseValue() {
-      if (self.rating >= Number(self.maxrating)) {
+      if (self.currentRating >= Number(self.maxrating)) {
         self.setRating(0);
       } else {
-        if (self.rating > 0) {
-          self.setRating(self.rating + 1);
-        } else {
-          self.setRating(1);
-        }
+        self.setRating(self.currentRating + 1);
       }
     },
 
@@ -160,9 +186,8 @@ const HtxRating = inject("store")(
       <div style={visibleStyle} onKeyDownCapture={dontBreakSubmit} ref={item.elementRef}>
         <Rate
           character={<StarOutlined style={{ fontSize: iconSize }} />}
-          value={item.rating}
+          value={item.currentRating}
           count={Number(item.maxrating)}
-          defaultValue={Number(item.defaultvalue)}
           onChange={item.setRating}
           disabled={item.isReadOnly()}
         />
