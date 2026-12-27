@@ -41,6 +41,8 @@ export class WaveformRenderer implements Renderer<WaveformRendererConfig> {
     this.config = config;
     this.onRenderTransfer = onRenderTransfer;
     this.rateLimitedRenderer = new RateLimitedRenderer();
+    // Showing a layer resizes its canvas, which wipes it
+    layer.on("layerUpdated", () => this.resetRenderState());
   }
 
   init(_context: RenderContext, audio: WaveformAudio): void {
@@ -70,16 +72,20 @@ export class WaveformRenderer implements Renderer<WaveformRendererConfig> {
         const zoom = context.zoom;
         const amp = renderer.config.amp ?? 1;
         const deltaX = scrollLeftPx - renderer.lastWaveformRenderedScrollLeftPx;
+        const viewChanged =
+          context.width !== renderer.lastWaveformRenderedWidth ||
+          zoom !== renderer.lastWaveformRenderedZoom ||
+          amp !== renderer.lastRenderedAmp;
+
+        // While playing only the playhead moves: the waveform on the layer is still valid,
+        // and rendering it again means reading every visible sample on every frame.
+        if (!viewChanged && deltaX === 0) return;
+
         const waveformWillFullRender = isAudioSpectrograms
           ? Math.abs(deltaX) >= context.width
           : renderableData < CACHE_RENDER_THRESHOLD;
 
-        if (
-          context.width !== renderer.lastWaveformRenderedWidth ||
-          zoom !== renderer.lastWaveformRenderedZoom ||
-          amp !== renderer.lastRenderedAmp ||
-          waveformWillFullRender
-        ) {
+        if (viewChanged || waveformWillFullRender) {
           for (let i = 0; i < audio.channelCount; i++) {
             renderer.renderWave(context, i, layer, iStart, iEnd);
           }
@@ -261,6 +267,7 @@ export class WaveformRenderer implements Renderer<WaveformRendererConfig> {
 
   updateConfig(config: Partial<WaveformRendererConfig>): void {
     this.config = { ...this.config, ...config };
+    this.resetRenderState();
   }
 
   public resetRenderState() {
