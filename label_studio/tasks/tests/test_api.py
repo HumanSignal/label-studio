@@ -882,6 +882,21 @@ class TestAnnotationDraftCreateWithMissingAnnotation(APITestCase):
         assert not AnnotationDraft.objects.filter(annotation_id=missing_annotation_id).exists()
         assert response.status_code in (400, 404), response.status_code
 
+    def test_member_creates_draft_on_another_members_annotation(self):
+        member = UserFactory(active_organization=self.organization)
+        self.organization.add_user(member)
+        task = TaskFactory(project=self.project, data={'text': 'test'})
+        annotation = AnnotationFactory(task=task, project=self.project, completed_by=self.user, result=[])
+
+        self.client.force_authenticate(user=member)
+        response = self.client.post(
+            f'/api/tasks/{task.id}/annotations/{annotation.id}/drafts', data={'result': []}, format='json'
+        )
+
+        assert response.status_code == 201, response.content
+        draft = AnnotationDraft.objects.get(pk=response.json()['id'])
+        assert (draft.annotation_id, draft.user_id) == (annotation.id, member.id)
+
 
 class TestAnnotationConvertToDraftAPI(APITestCase):
     @classmethod

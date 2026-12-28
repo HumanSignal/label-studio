@@ -18,7 +18,7 @@ from core.utils.serializer_to_openapi_params import serializer_to_openapi_params
 from data_manager.functions import filters_ordering_selected_items_exist, get_prepared_queryset
 from django.conf import settings
 from django.db import IntegrityError
-from django.db.models import F
+from django.db.models import F, Prefetch
 from django.http import Http404
 from django.utils.decorators import method_decorator
 from django_filters import CharFilter, FilterSet
@@ -998,6 +998,11 @@ class ProjectTaskListAPI(GetParentObjectMixin, generics.ListCreateAPIView, gener
         project = self.parent_object
         # ordering is deprecated here
         tasks = Task.objects.filter(project=project).order_by('-updated_at')
+        user = self.request.user
+        if Annotation.restricted_to_own_work(user, project):
+            tasks = tasks.prefetch_related(
+                Prefetch('annotations', queryset=Annotation.objects.filter(completed_by=user))
+            )
         page = paginator(tasks, self.request)
         if page:
             return page
