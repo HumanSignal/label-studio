@@ -7,6 +7,7 @@ from django.conf import settings
 from django.contrib.sessions.backends.signed_cookies import SessionStore
 from django.test import Client, override_settings
 from django.urls import reverse
+from jwt_auth.models import LSAPIToken
 from organizations.tests.factories import OrganizationFactory
 from rest_framework.authtoken.models import Token
 from users.step_up import SESSION_KEY
@@ -106,6 +107,17 @@ def test_token_authenticated_requests_are_not_challenged(owner):
         **auth,
     )
     assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_stale_session_rotates_only_a_token_the_user_holds(owner):
+    """Rotation is not a step-up action: the full token in the body is already the user's credential."""
+    client = _session(owner, verified_seconds_ago=3600)
+    own_token = LSAPIToken.for_user(owner).get_full_jwt()
+    other_token = LSAPIToken.for_user(UserFactory()).get_full_jwt()
+
+    assert _send(client, 'post', '/api/token/rotate/', {'refresh': other_token}).status_code == 400
+    assert _send(client, 'post', '/api/token/rotate/', {'refresh': own_token}).status_code == 200
 
 
 @pytest.mark.django_db

@@ -58,6 +58,10 @@ class LSAPITokenRotateSerializer(serializers.Serializer):
             token = RefreshToken(refresh)
         except Exception:
             raise serializers.ValidationError('Invalid refresh token')
+        # Same error as above, so the response does not tell whether the token belongs to someone else
+        user_id = getattr(self.context['request'].user, simple_jwt_settings.USER_ID_FIELD)
+        if str(token.get(simple_jwt_settings.USER_ID_CLAIM)) != str(user_id):
+            raise serializers.ValidationError('Invalid refresh token')
         data['refresh'] = token
         return data
 
