@@ -2,8 +2,15 @@
 
 import json
 
+from django.db import connection
 from django.test import TestCase, override_settings
-from projects.functions.stream_history import ANNOTATION_ID_KEY, TASK_ID_KEY, add_stream_history
+from django.test.utils import CaptureQueriesContext
+from projects.functions.stream_history import (
+    ANNOTATION_ID_KEY,
+    TASK_ID_KEY,
+    add_stream_history,
+    get_label_stream_history,
+)
 from projects.models import LabelStreamHistory
 from projects.tests.factories import ProjectFactory
 from rest_framework.test import APIClient
@@ -64,6 +71,23 @@ class TestAddStreamHistory(TestCase):
         add_stream_history(None, self.user, self.project)
 
         assert not LabelStreamHistory.objects.filter(user=self.user, project=self.project).exists()
+
+    def test_reading_filters_deleted_tasks_and_does_not_save(self):
+        """A save from a read could drop a task that next_task adds at the same time."""
+        a, b, *_ = self.tasks
+        add_stream_history(a, self.user, self.project)
+        add_stream_history(b, self.user, self.project)
+        stored = self._history()
+        a_id = a.id
+        a.delete()
+
+        with CaptureQueriesContext(connection) as queries:
+            history = get_label_stream_history(self.user, self.project)
+
+        assert [h[TASK_ID_KEY] for h in history] == [b.id]
+        assert all(query['sql'].startswith('SELECT') for query in queries)
+        assert self._history() == stored
+        assert stored[0][TASK_ID_KEY] == a_id
 
 
 class TestLabelStreamHistoryScope(TestCase):

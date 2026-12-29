@@ -591,11 +591,10 @@ class TaskAgreementAPI(generics.RetrieveAPIView):
         if not task.project.has_permission(request.user):
             raise PermissionDenied('You do not have permission to view this task')
 
-        # Get all annotations for this task with their results in a single query
-        annotations = Annotation.objects.filter(
-            task=task,
-            was_cancelled=False,
-        ).values_list('result', flat=True)
+        # Get the annotations the user may read on this task with their results in a single query
+        annotations = Annotation.objects.filter(task=task, was_cancelled=False)
+        annotations = Annotation.restrict_to_own_work(annotations, request.user, task.project)
+        annotations = annotations.values_list('result', flat=True)
 
         total_annotations = len(annotations)
         distributions = {}
@@ -683,7 +682,8 @@ class TaskAgreementAPI(generics.RetrieveAPIView):
 
         agreement_score = None
         raw_agreement = getattr(task, 'precomputed_agreement', None)
-        if raw_agreement is not None:
+        # The stored score compares everyone's answers
+        if raw_agreement is not None and not Annotation.restricted_to_own_work(request.user, task.project):
             val = float(raw_agreement)
             # DM / LSE task payloads expose agreement as 0–100; DB may store 0–1 or percent
             agreement_score = val * 100.0 if val <= 1.0 else val
@@ -1242,7 +1242,7 @@ class AnnotationsListAPI(GetParentObjectMixin, generics.ListCreateAPIView):
         task.release_lock(user)
 
         # if annotation created from draft - remove this draft
-        if draft_id is not None:
+        if draft is not None:
             logger.debug(f'Remove draft {draft_id} after creating annotation {annotation.id}')
             self.delete_draft(draft_id, annotation.id)
 
@@ -1283,8 +1283,12 @@ class AnnotationDraftListAPI(generics.ListCreateAPIView):
         # When an annotation_id is supplied in the URL, make sure the annotation still exists before
         # persisting the draft. Otherwise the INSERT violates the annotation_id foreign key (the
         # annotation may have been deleted between the client loading the task and submitting the draft).
-        if annotation_id is not None and not Annotation.objects.filter(pk=annotation_id, task=task).exists():
-            raise NotFound(f'Annotation {annotation_id} does not exist')
+        if annotation_id is not None:
+            annotation = Annotation.objects.filter(pk=annotation_id, task=task).values('completed_by_id').first()
+            if annotation is None:
+                raise NotFound(f'Annotation {annotation_id} does not exist')
+            if annotation['completed_by_id'] != user.id and Annotation.restricted_to_own_work(user, task.project):
+                raise PermissionDenied(f'You have no permission to annotation id:{annotation_id}')
         serializer.save(task_id=task.id, annotation_id=annotation_id, user=self.request.user)
 
 

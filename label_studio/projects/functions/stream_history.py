@@ -41,30 +41,26 @@ def fill_history_annotation(user, task, annotation):
 
 
 def get_label_stream_history(user, project):
+    """The user's label stream history without deleted tasks and annotations.
+
+    Only reads: saving the filtered list here could drop a task that next_task adds at the same time.
+    """
+    history = user.histories.filter(project=project).first()
+    if history is None or not history.data:
+        return []
+
+    task_ids = {item[TASK_ID_KEY] for item in history.data}
+    annotation_ids = {item[ANNOTATION_ID_KEY] for item in history.data}
+    existing_task_ids = set(Task.objects.filter(pk__in=task_ids).values_list('id', flat=True))
+    existing_annotation_ids = set(Annotation.objects.filter(pk__in=annotation_ids).values_list('id', flat=True))
+
     result = []
-
-    with transaction.atomic():
-        history = user.histories.filter(project=project).first()
-        if history is None:
-            return result
-
-        data = history.data
-
-        task_ids = set([h[TASK_ID_KEY] for h in history.data])
-        annotation_ids = set([h[ANNOTATION_ID_KEY] for h in history.data])
-        existing_task_ids = set(Task.objects.filter(pk__in=task_ids).values_list('id', flat=True))
-        existing_annotation_ids = set(Annotation.objects.filter(pk__in=annotation_ids).values_list('id', flat=True))
-
-        result = []
-        for item in data:
-            if item[TASK_ID_KEY] not in existing_task_ids:
-                continue
-            if item[ANNOTATION_ID_KEY] not in existing_annotation_ids:
-                item[ANNOTATION_ID_KEY] = None
-            result.append(item)
-        history.data = result
-        history.save(update_fields=['data'])
-
+    for item in history.data:
+        if item[TASK_ID_KEY] not in existing_task_ids:
+            continue
+        if item[ANNOTATION_ID_KEY] not in existing_annotation_ids:
+            item[ANNOTATION_ID_KEY] = None
+        result.append(item)
     return result
 
 
