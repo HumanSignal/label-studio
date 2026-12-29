@@ -304,6 +304,30 @@ describe("StepUpProvider", () => {
     }
   });
 
+  it("sends a user who has no password yet to set one", async () => {
+    const assign = spyOn(window.location, "assign").mockImplementation(() => {});
+    try {
+      const setPassword = {
+        method: "reauthenticate",
+        reauthenticate_url: "/password-reset/",
+        set_password: true,
+      } as const;
+      render(
+        <StepUpProvider>
+          <Screen action="Change SSO settings" request={sequence(challenged(setPassword))} />
+        </StepUpProvider>,
+      );
+      fireEvent.click(screen.getByTestId("run"));
+
+      expect(await screen.findByText(/your account has none yet/)).toBeInTheDocument();
+      expect(screen.getByTestId("step-up-confirm")).toHaveTextContent("Set a Password");
+      fireEvent.click(screen.getByTestId("step-up-confirm"));
+      expect(assign.mock.calls[0][0]).toStartWith("/password-reset/");
+    } finally {
+      assign.mockRestore();
+    }
+  });
+
   it("renders the dialog in the provider's tree, not in a React root of its own", async () => {
     const createRoot = spyOn(ReactDomClient, "createRoot");
     try {

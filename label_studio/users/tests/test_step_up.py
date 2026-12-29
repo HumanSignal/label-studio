@@ -4,13 +4,14 @@ import time
 
 import pytest
 from django.conf import settings
+from django.contrib.auth.hashers import UNUSABLE_PASSWORD_PREFIX
 from django.contrib.sessions.backends.signed_cookies import SessionStore
 from django.test import Client, override_settings
 from django.urls import reverse
 from jwt_auth.models import LSAPIToken
 from organizations.tests.factories import OrganizationFactory
 from rest_framework.authtoken.models import Token
-from users.step_up import SESSION_KEY
+from users.step_up import ACCOUNT, SESSION_KEY
 from users.tests.factories import UserFactory
 
 PASSWORD = 'step-up-password'
@@ -41,7 +42,7 @@ def _session(user, verified_seconds_ago=None):
     # Set by users.functions.login on a real sign-in; SessionTimeoutMiddleware signs out sessions without it
     session['last_login'] = time.time()
     if verified_seconds_ago is not None:
-        session[SESSION_KEY] = int(time.time()) - verified_seconds_ago
+        session[SESSION_KEY] = {ACCOUNT: int(time.time()) - verified_seconds_ago}
     session.save()
     client.cookies[settings.SESSION_COOKIE_NAME] = session.session_key
     return client
@@ -73,6 +74,30 @@ def test_recent_sign_in_unlocks_the_action(owner, method, url, data):
     response = _send(_session(owner), method, url, data)
 
     assert response.status_code in (200, 201), response.content
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('stored', [int(time.time()), {ACCOUNT: 'now'}, {ACCOUNT: int(time.time()) + 3600}, []])
+def test_unreadable_confirmation_asks_again(owner, stored):
+    """Sessions from before confirmations had a source hold a plain timestamp."""
+    client = _session(owner)
+    session = client.session
+    session[SESSION_KEY] = stored
+    session.save()
+    client.cookies[settings.SESSION_COOKIE_NAME] = session.session_key
+
+    assert client.get('/api/current-user/token').status_code == 403
+
+
+@pytest.mark.django_db
+def test_confirmation_by_another_source_does_not_count(owner):
+    client = _session(owner)
+    session = client.session
+    session[SESSION_KEY] = {str(owner.active_organization_id): int(time.time())}
+    session.save()
+    client.cookies[settings.SESSION_COOKIE_NAME] = session.session_key
+
+    assert client.get('/api/current-user/token').status_code == 403
 
 
 @pytest.mark.django_db
@@ -138,8 +163,9 @@ def test_token_clients_cannot_open_a_step_up_window(owner):
 
 
 @pytest.mark.django_db
-def test_user_without_password_must_sign_in_again(owner):
-    owner.set_unusable_password()
+@pytest.mark.parametrize('stored', [UNUSABLE_PASSWORD_PREFIX, ''])
+def test_user_without_password_must_sign_in_again(owner, stored):
+    owner.password = stored
     owner.save()
     client = _session(owner, verified_seconds_ago=3600)
 
@@ -237,3 +263,16 @@ def test_account_page_does_not_render_the_api_token(owner):
 
     assert response.status_code == 200
     assert Token.objects.get(user=owner).key not in response.content.decode()
+
+
+def _always_sign_in_again(user):
+    return 'reauthenticate'
+
+
+@pytest.mark.django_db
+def test_challenge_follows_the_method_setting(owner, settings):
+    settings.STEP_UP_METHOD = f'{__name__}._always_sign_in_again'
+    client = _session(owner, verified_seconds_ago=3600)
+    response = client.get('/api/current-user/token')
+    assert response.status_code == 403
+    assert response.json()['display_context']['step_up']['method'] == 'reauthenticate'

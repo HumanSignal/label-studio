@@ -78,7 +78,7 @@ class JWTSettingsAPI(CreateAPIView):
         return Response(self.get_serializer(jwt_settings).data)
 
     def post(self, request, *args, **kwargs):
-        require_step_up(request)
+        require_step_up(request, request.user.active_organization)
         jwt_settings = self.get_object()
         serializer = self.get_serializer(data=request.data, instance=jwt_settings)
         serializer.is_valid(raise_exception=True)
