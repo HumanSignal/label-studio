@@ -252,6 +252,38 @@ describe("RelationStore", () => {
       expect(ser[0].labels).toEqual(["parent"]);
     });
 
+    it("serialize includes the note when the relation has one", () => {
+      const { relationStore, regions } = createStoreWithTwoRectRegionsAndRelations();
+      const [r1, r2] = regions;
+      const rl = relationStore.addRelation(r1, r2);
+      rl.setNote("Review this relationship");
+      const ser = relationStore.serialize();
+      expect(ser[0].note).toBe("Review this relationship");
+    });
+
+    it("serialize omits the note when it is empty", () => {
+      const { relationStore, regions } = createStoreWithTwoRectRegionsAndRelations();
+      const [r1, r2] = regions;
+      relationStore.addRelation(r1, r2);
+      const ser = relationStore.serialize();
+      expect(ser[0]).not.toHaveProperty("note");
+    });
+
+    it("deserializeRelation restores the note", () => {
+      const { relationStore, regions } = createStoreWithTwoRectRegionsAndRelations();
+      const [r1, r2] = regions;
+      relationStore.deserializeRelation(r1, r2, "left", ["child"], "Needs reviewer context");
+      const rl = relationStore.relations[0];
+      expect(rl.note).toBe("Needs reviewer context");
+    });
+
+    it("deserializeRelation defaults the note to an empty string", () => {
+      const { relationStore, regions } = createStoreWithTwoRectRegionsAndRelations();
+      const [r1, r2] = regions;
+      relationStore.deserializeRelation(r1, r2, "left", ["child"]);
+      expect(relationStore.relations[0].note).toBe("");
+    });
+
     it("deserializeRelation adds relation with direction and labels", () => {
       const { relationStore, regions } = createStoreWithTwoRectRegionsAndRelations();
       const [r1, r2] = regions;
@@ -479,6 +511,15 @@ describe("Relation (model)", () => {
       const rl = relationStore.addRelation(r1, r2);
       rl.setRelations(["parent", "child"]);
       expect(rl.labels).toEqual(["parent", "child"]);
+    });
+
+    it("setNote updates the note", () => {
+      const { relationStore, regions } = createStoreWithTwoRectRegionsAndRelations();
+      const [r1, r2] = regions;
+      const rl = relationStore.addRelation(r1, r2);
+      expect(rl.note).toBe("");
+      rl.setNote("Uncertain relationship");
+      expect(rl.note).toBe("Uncertain relationship");
     });
 
     it("toggleVisibility toggles visible", () => {

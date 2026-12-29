@@ -1476,7 +1476,7 @@ const _Annotation = types
             continue;
           }
 
-          self.relationStore.deserializeRelation(fromId, toId, obj.direction, obj.labels);
+          self.relationStore.deserializeRelation(fromId, toId, obj.direction, obj.labels, obj.note);
         }
       } catch (e) {
         console.error(e);
