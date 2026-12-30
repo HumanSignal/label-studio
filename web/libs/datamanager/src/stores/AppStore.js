@@ -26,15 +26,21 @@ let networkActivity = null;
 
 const PROJECTS_FETCH_PERIOD = 20 * 1000; // interaction timer for 20 sec fetch period for project api
 
-/** The tab's ordering, selection and filters, as Data Manager actions receive them. */
-const viewActionParams = (view) => ({
-  ordering: view.ordering,
-  selectedItems: view.selected?.snapshot ?? { all: false, included: [] },
-  filters: {
-    conjunction: view.conjunction ?? "and",
-    items: view.serializedFilters ?? [],
-  },
-});
+/** The tab's ordering, selection, filters and column display types, as Data Manager actions receive them. */
+const viewActionParams = (view) => {
+  // the backend sorts a data column as a number only when its display type is "Number"
+  const columnsDisplayType = view.columnsDisplayType?.toPOJO?.() ?? {};
+
+  return {
+    ordering: view.ordering,
+    selectedItems: view.selected?.snapshot ?? { all: false, included: [] },
+    filters: {
+      conjunction: view.conjunction ?? "and",
+      items: view.serializedFilters ?? [],
+    },
+    ...(Object.keys(columnsDisplayType).length ? { columnsDisplayType } : {}),
+  };
+};
 
 export const AppStore = types
   .model("AppStore", {
