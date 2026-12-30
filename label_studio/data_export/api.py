@@ -191,17 +191,25 @@ class ExportAPI(generics.RetrieveAPIView):
     def get_task_queryset(self, queryset):
         # Import here to avoid circular dependencies
         from fsm.serializer_fields import fsm_state_fields_enabled
-        from tasks.models import Annotation
+        from tasks.models import Annotation, AnnotationDraft
+        from users.models import User
 
         # Create a prefetch for annotations with FSM state
         annotations_qs = Annotation.objects.all()
+        # get() expands drafts, which serialize their user
+        drafts_qs = AnnotationDraft.objects.select_related('user')
 
         # Only annotate FSM state if FSM state fields are enabled
         if fsm_state_fields_enabled() and hasattr(annotations_qs, 'with_state'):
             annotations_qs = annotations_qs.with_state()
+            drafts_qs = drafts_qs.with_state() if hasattr(drafts_qs, 'with_state') else drafts_qs
 
         qs = queryset.select_related('project').prefetch_related(
-            Prefetch('annotations', queryset=annotations_qs), 'predictions'
+            Prefetch('annotations', queryset=annotations_qs),
+            'predictions',
+            Prefetch('drafts', queryset=drafts_qs),
+            # only serialized as a list of IDs
+            Prefetch('comment_authors', queryset=User.objects.only('id')),
         )
 
         # Add FSM state annotation to tasks as well to avoid N+1 queries during export
@@ -240,7 +248,7 @@ class ExportAPI(generics.RetrieveAPIView):
                 self.get_task_queryset(query.filter(id__in=_task_ids)),
                 many=True,
                 expand=['drafts'],
-                context={'interpolate_key_frames': interpolate_key_frames},
+                context={'interpolate_key_frames': interpolate_key_frames, 'project': project},
             ).data
         logger.debug('Prepare export files')
 
