@@ -68,13 +68,16 @@ const subscribeToHotkeyChanges = (listener: () => void): (() => void) => {
   };
 };
 
+const absoluteURL = (path: string): string =>
+  [(window.APP_SETTINGS?.hostname ?? "").replace(/([/]+)$/, ""), path.replace(/^([/]+)/, "")].join("/");
+
 const useCurrentHotkeys = (): Hotkey[] =>
   useSyncExternalStore(subscribeToHotkeyChanges, getHelpHotkeysSnapshot, getHelpHotkeysSnapshot);
 
 const HotkeyHelpModal = ({ sectionsToShow }: HotkeyHelpModalProps) => {
   const hotkeys = useCurrentHotkeys();
   const projectId = getProjectIdFromPathname(window.location.pathname);
-  const customizationPath = projectId ? getProjectHotkeysSettingsPath(projectId) : "/user/account/hotkeys";
+  const customizationPath = absoluteURL(projectId ? getProjectHotkeysSettingsPath(projectId) : "/user/account/hotkeys");
   const customizationLabel = projectId ? "Customize for this project" : "Customize hotkeys";
 
   const handleCustomizeClick = useCallback(
