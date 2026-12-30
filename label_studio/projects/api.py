@@ -994,10 +994,14 @@ class ProjectTaskListAPI(GetParentObjectMixin, generics.ListCreateAPIView, gener
         else:
             return TaskSerializer
 
+    def get_project_tasks(self, project):
+        """Tasks of the project the GET list pages through; editions narrow them per user."""
+        return Task.objects.filter(project=project)
+
     def filter_queryset(self, queryset):
         project = self.parent_object
         # ordering is deprecated here
-        tasks = Task.objects.filter(project=project).order_by('-updated_at')
+        tasks = self.get_project_tasks(project).order_by('-updated_at')
         user = self.request.user
         if Annotation.restricted_to_own_work(user, project):
             tasks = tasks.prefetch_related(

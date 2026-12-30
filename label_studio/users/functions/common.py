@@ -12,6 +12,7 @@ from django.core.files.images import get_image_dimensions
 from django.shortcuts import redirect
 from django.urls import reverse
 from organizations.models import Organization
+from users.step_up import mark_federated_login
 
 
 def hash_upload(instance, filename):
@@ -108,10 +109,14 @@ def proceed_registration(request, user_form, organization_form, next_page):
     return response
 
 
-def login(request, *args, **kwargs):
+def login(request, user, *args, **kwargs):
+    # Signing in the user who is already signed in (e.g. they opened an invite link) checks no credentials
+    current_user = getattr(request, 'user', None)
+    if current_user is not None and current_user.is_authenticated and current_user.pk == user.pk:
+        mark_federated_login(request)
     # Stamp after auth.login: it flushes a session that still belongs to another user, which would erase
     # last_login and make the session timeout middleware log the new user straight out.
-    result = auth.login(request, *args, **kwargs)
+    result = auth.login(request, user, *args, **kwargs)
     request.session['last_login'] = time()
     # FIT-2969: stamp the org this session was created against (a no-op attribute on
     # installs without the LSE host-domains app -- ``request.organization`` is only set

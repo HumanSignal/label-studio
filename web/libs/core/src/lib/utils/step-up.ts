@@ -9,6 +9,8 @@ export type StepUpChallenge = {
   /** `password`: confirm the password in place. `reauthenticate`: sign in again (SSO users). */
   method: "password" | "reauthenticate";
   reauthenticate_url: string;
+  /** With `reauthenticate`: the user has no password to confirm with yet, and `reauthenticate_url` is where to set one. */
+  set_password?: boolean;
 };
 
 const challengeFromBody = (body: unknown): StepUpChallenge | null => {

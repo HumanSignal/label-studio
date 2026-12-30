@@ -82,7 +82,10 @@ const Prompt = ({ action, hint }: { action: string; hint: string }) => (
   </Typography>
 );
 
-/** SSO users confirm by signing in again with their identity provider, then come back to this page. */
+/**
+ * SSO users confirm by signing in again with their identity provider, then come back to this page. A user whose
+ * identity provider does not count for this action, and who has no password, is sent to set one.
+ */
 const SignInAgain = ({ action, challenge, onDone }: StepUpDialogProps) => (
   <ModalWindow
     {...windowProps(onDone)}
@@ -93,12 +96,19 @@ const SignInAgain = ({ action, challenge, onDone }: StepUpDialogProps) => (
           onClick={() => window.location.assign(reauthenticateHref(challenge.reauthenticate_url))}
           data-testid="step-up-confirm"
         >
-          Sign In Again
+          {challenge.set_password ? "Set a Password" : "Sign In Again"}
         </Button>
       </div>
     }
   >
-    <Prompt action={action} hint="Sign in again to continue. You will come back to this page." />
+    <Prompt
+      action={action}
+      hint={
+        challenge.set_password
+          ? "This needs your Label Studio password, and your account has none yet. Set one by email, sign in as usual, then try again."
+          : "Sign in again to continue. You will come back to this page."
+      }
+    />
   </ModalWindow>
 );
 

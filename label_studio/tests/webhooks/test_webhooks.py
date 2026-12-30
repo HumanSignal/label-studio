@@ -1,15 +1,28 @@
 import json
+import logging
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import TestCase
+from unittest.mock import patch
+from urllib.parse import urlsplit
 
 import pytest
 import requests
 import requests_mock
+from django.conf import settings
 from django.test import override_settings
 from django.urls import reverse
 from projects.models import Project
 from webhooks.models import Webhook, WebhookAction
-from webhooks.utils import emit_webhooks, emit_webhooks_for_instance, run_webhook
+from webhooks.utils import (
+    MAX_WEBHOOK_REDIRECTS,
+    _is_same_webhook_origin,
+    emit_webhooks,
+    emit_webhooks_for_instance,
+    run_webhook,
+    run_webhook_sync,
+)
 
 
 @pytest.fixture
@@ -689,3 +702,323 @@ def test_webhook_api_rejects_local_url_when_ssrf_enabled(configured_project, bus
 
     response = business_client.post('/api/webhooks/', data=json.dumps(payload), content_type='application/json')
     assert response.status_code in (400, 403)
+
+
+class _RecordingReceiver:
+    """Loopback receiver that records requests and answers with the configured status and Location per path."""
+
+    def __init__(self, routes=None):
+        self.routes = routes or {}
+        self.cookies = {}
+        self.requests = []
+        receiver = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def _handle(self):
+                body = self.rfile.read(int(self.headers.get('Content-Length') or 0))
+                receiver.requests.append((self.command, self.path, self.headers, body))
+                status, location = receiver.routes.get(self.path, (200, None))
+                self.send_response(status)
+                if location:
+                    self.send_header('Location', location)
+                if self.path in receiver.cookies:
+                    self.send_header('Set-Cookie', receiver.cookies[self.path])
+                self.send_header('Content-Length', '0')
+                self.end_headers()
+
+            do_GET = do_POST = _handle
+
+            def log_message(self, *args):
+                pass
+
+        self.server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        self.port = self.server.server_address[1]
+        self.url = f'http://127.0.0.1:{self.port}'
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+@pytest.fixture
+def receivers():
+    started = []
+
+    def start(routes=None):
+        started.append(_RecordingReceiver(routes))
+        return started[-1]
+
+    yield start
+    for receiver in started:
+        receiver.close()
+
+
+# Loopback must stay reachable for the receivers, so ban a subnet they never use.
+_loopback_allowed = override_settings(
+    SSRF_PROTECTION_ENABLED=True, USE_DEFAULT_BANNED_SUBNETS=False, USER_ADDITIONAL_BANNED_SUBNETS=['10.0.0.0/8']
+)
+
+
+def _deliver(webhook, url):
+    webhook.url = url
+    webhook.headers = {'X-Custom': 'custom-value', 'Authorization': 'Bearer token-value'}
+    webhook.save()
+    response = run_webhook_sync(webhook, WebhookAction.PROJECT_UPDATED, {'data': 'payload-value'})
+    webhook.refresh_from_db()
+    return response
+
+
+@pytest.mark.django_db
+@_loopback_allowed
+@pytest.mark.parametrize('ssrf_protection', [True, False])
+@pytest.mark.parametrize('status', [301, 302, 303, 307, 308])
+def test_redirect_to_another_origin_is_a_failed_delivery(organization_webhook, receivers, status, ssrf_protection):
+    other = receivers()
+    configured = receivers({'/hook': (status, f'{other.url}/other')})
+
+    with override_settings(SSRF_PROTECTION_ENABLED=ssrf_protection):
+        response = _deliver(organization_webhook, f'{configured.url}/hook')
+
+    assert len(configured.requests) == 1
+    assert other.requests == []
+    assert response.status_code == status
+    assert organization_webhook.consecutive_failures == 1
+
+
+@pytest.mark.django_db
+@_loopback_allowed
+def test_redirect_to_another_hostname_is_not_followed(organization_webhook, receivers):
+    receiver = receivers()
+    receiver.routes['/hook'] = (307, f'http://localhost:{receiver.port}/other')
+
+    response = _deliver(organization_webhook, f'{receiver.url}/hook')
+
+    assert response.status_code == 307
+    assert [path for _, path, _, _ in receiver.requests] == ['/hook']
+    assert organization_webhook.consecutive_failures == 1
+
+
+@pytest.mark.django_db
+@_loopback_allowed
+@pytest.mark.parametrize('ssrf_protection', [True, False])
+@pytest.mark.parametrize('status', [307, 308])
+def test_redirect_within_the_origin_keeps_headers_and_payload(
+    organization_webhook, receivers, status, ssrf_protection
+):
+    receiver = receivers({'/hook': (status, '/hook/')})
+
+    with override_settings(SSRF_PROTECTION_ENABLED=ssrf_protection):
+        response = _deliver(organization_webhook, f'{receiver.url}/hook')
+
+    assert response.status_code == 200
+    method, path, headers, body = receiver.requests[1]
+    assert (method, path) == ('POST', '/hook/')
+    assert headers.get_all('X-Custom') == ['custom-value']
+    assert headers.get_all('Authorization') == ['Bearer token-value']
+    assert headers.get_all('Content-Type') == ['application/json']
+    assert json.loads(body) == {'action': WebhookAction.PROJECT_UPDATED, 'data': 'payload-value'}
+    assert organization_webhook.consecutive_failures == 0
+
+
+@pytest.mark.django_db
+@_loopback_allowed
+@pytest.mark.parametrize('status', [301, 302, 303])
+def test_redirect_within_the_origin_that_changes_the_method_sends_no_payload(organization_webhook, receivers, status):
+    receiver = receivers({'/hook': (status, '/done')})
+
+    _deliver(organization_webhook, f'{receiver.url}/hook')
+
+    method, path, headers, body = receiver.requests[1]
+    assert (method, path, body) == ('GET', '/done', b'')
+    assert headers['X-Custom'] == 'custom-value'
+    assert organization_webhook.consecutive_failures == 0
+
+
+@pytest.mark.django_db
+@_loopback_allowed
+def test_redirect_chain_stops_where_it_leaves_the_origin(organization_webhook, receivers):
+    configured = receivers()
+    other = receivers({'/other': (307, f'{configured.url}/back')})
+    configured.routes.update({'/hook': (307, '/next'), '/next': (307, f'{other.url}/other')})
+
+    response = _deliver(organization_webhook, f'{configured.url}/hook')
+
+    assert [path for _, path, _, _ in configured.requests] == ['/hook', '/next']
+    assert other.requests == []
+    assert response.status_code == 307
+    assert organization_webhook.consecutive_failures == 1
+
+
+@pytest.mark.django_db
+@_loopback_allowed
+def test_redirect_chain_within_the_origin_keeps_cookies(organization_webhook, receivers):
+    receiver = receivers({'/hook': (307, '/next'), '/next': (308, '/next/')})
+    receiver.cookies['/hook'] = 'session=abc; Path=/'
+
+    _deliver(organization_webhook, f'{receiver.url}/hook')
+
+    received = [(path, headers['Cookie']) for _, path, headers, _ in receiver.requests]
+    assert received == [('/hook', None), ('/next', 'session=abc'), ('/next/', 'session=abc')]
+
+
+@pytest.mark.django_db
+@_loopback_allowed
+def test_redirect_loop_within_the_origin_ends_as_a_failed_delivery(organization_webhook, receivers):
+    receiver = receivers({'/hook': (307, '/hook')})
+
+    response = _deliver(organization_webhook, f'{receiver.url}/hook')
+
+    assert len(receiver.requests) == 1 + MAX_WEBHOOK_REDIRECTS
+    assert response.status_code == 307
+    assert organization_webhook.consecutive_failures == 1
+
+
+@pytest.mark.django_db
+@_loopback_allowed
+def test_unfollowed_redirect_is_logged_without_url_headers_or_payload(organization_webhook, receivers, caplog):
+    configured = receivers({'/hook': (307, 'http://other.example/path?key=query-value')})
+
+    with caplog.at_level(logging.WARNING):
+        _deliver(organization_webhook, f'{configured.url}/hook')
+
+    messages = [r.getMessage() for r in caplog.records if 'redirect' in r.getMessage()]
+    assert len(messages) == 1
+    assert f'Webhook {organization_webhook.pk} ' in messages[0]
+    assert '307' in messages[0]
+    for value in ('other.example', 'query-value', 'custom-value', 'token-value', 'payload-value'):
+        assert value not in caplog.text
+
+
+@pytest.mark.parametrize(
+    'url, expected',
+    [
+        ('https://hooks.example.com/other', True),
+        ('https://HOOKS.example.com/hook', True),
+        ('HTTPS://hooks.example.com:443/hook', True),
+        ('https://user@hooks.example.com/hook', True),
+        ('https://hooks.example.com:8443/hook', False),
+        ('https://hooks.example.com:0/hook', False),
+        ('http://hooks.example.com/hook', False),
+        ('https://www.hooks.example.com/hook', False),
+        ('https://hooks.example.com.other.example/hook', False),
+        ('https://hooks.example.com@other.example/hook', False),
+        ('https://other.example\\@hooks.example.com/hook', False),
+        ('https://other.example/https://hooks.example.com/', False),
+        ('https://hooks.example.com:port/hook', False),
+        ('ftp://hooks.example.com/hook', False),
+        ('', False),
+    ],
+)
+def test_same_webhook_origin(url, expected):
+    assert _is_same_webhook_origin('https://hooks.example.com/hook', url) is expected
+
+
+@pytest.mark.parametrize(
+    'configured, url, expected',
+    [
+        ('http://hooks.example.com/hook', 'https://hooks.example.com/hook', True),
+        ('http://hooks.example.com:80/hook', 'https://hooks.example.com:443/hook', True),
+        ('http://hooks.example.com/hook', 'https://other.example/hook', False),
+        ('http://hooks.example.com/hook', 'https://hooks.example.com:8443/hook', False),
+        ('http://hooks.example.com:8080/hook', 'https://hooks.example.com/hook', False),
+        ('http://[::1]:8080/hook', 'http://[::1]:8080/other', True),
+        ('http://[::1]:8080/hook', 'http://[::1]:8081/other', False),
+    ],
+)
+def test_same_webhook_origin_https_upgrade_and_ports(configured, url, expected):
+    assert _is_same_webhook_origin(configured, url) is expected
+
+
+@pytest.mark.django_db
+@override_settings(SSRF_PROTECTION_ENABLED=False)
+def test_redirect_from_http_to_https_on_the_same_host_is_followed(organization_webhook):
+    with requests_mock.Mocker() as m, patch('core.utils.io.validate_url_for_ssrf'):
+        m.post(
+            'http://hooks.example.com/hook', status_code=308, headers={'Location': 'https://hooks.example.com/hook'}
+        )
+        m.post('https://hooks.example.com/hook', status_code=200)
+        _deliver(organization_webhook, 'http://hooks.example.com/hook')
+
+    assert [r.url for r in m.request_history] == ['http://hooks.example.com/hook', 'https://hooks.example.com/hook']
+    assert m.request_history[1].headers['X-Custom'] == 'custom-value'
+    assert m.request_history[1].json()['data'] == 'payload-value'
+    assert m.request_history[1].timeout == settings.WEBHOOK_TIMEOUT
+    assert organization_webhook.consecutive_failures == 0
+
+
+@pytest.mark.django_db
+@override_settings(SSRF_PROTECTION_ENABLED=False)
+def test_redirect_back_to_the_configured_scheme_is_followed(organization_webhook):
+    with requests_mock.Mocker() as m, patch('core.utils.io.validate_url_for_ssrf'):
+        m.post('http://hooks.example.com/hook', status_code=307, headers={'Location': 'https://hooks.example.com/a'})
+        m.post('https://hooks.example.com/a', status_code=307, headers={'Location': 'http://hooks.example.com/b'})
+        m.post('http://hooks.example.com/b', status_code=200)
+        _deliver(organization_webhook, 'http://hooks.example.com/hook')
+
+    assert [(r.scheme, r.path) for r in m.request_history] == [('http', '/hook'), ('https', '/a'), ('http', '/b')]
+    assert m.request_history[2].headers['X-Custom'] == 'custom-value'
+    assert 'Authorization' not in m.request_history[2].headers
+    assert organization_webhook.consecutive_failures == 0
+
+
+@pytest.mark.django_db
+@override_settings(SSRF_PROTECTION_ENABLED=True, USE_DEFAULT_BANNED_SUBNETS=True)
+def test_followed_redirect_is_checked_against_reserved_addresses(organization_webhook, caplog):
+    """The address of a followed redirect is validated again, even though the host did not change."""
+    with requests_mock.Mocker() as m, patch('core.utils.io.socket.gethostbyname') as lookup:
+        lookup.side_effect = lambda host: '10.11.12.13' if m.request_history else '93.184.216.34'
+        m.post('http://hooks.example.com/hook', status_code=307, headers={'Location': '/next'})
+        m.post('http://hooks.example.com/next', status_code=200)
+        response = _deliver(organization_webhook, 'http://hooks.example.com/hook')
+
+    assert [r.path for r in m.request_history] == ['/hook']
+    assert response is None
+    assert 'reserved network address' in caplog.text
+    assert organization_webhook.consecutive_failures == 1
+
+
+@pytest.mark.django_db
+@_loopback_allowed
+@pytest.mark.parametrize('location', ['http://127.0.0.1:port/next', 'http://127.0.0.1:99999/next', 'http://[::1/next'])
+def test_malformed_redirect_is_a_failed_delivery(organization_webhook, receivers, location):
+    receiver = receivers({'/hook': (307, location)})
+
+    response = _deliver(organization_webhook, f'{receiver.url}/hook')
+
+    assert response is None or response.status_code == 307
+
+    assert len(receiver.requests) == 1
+    assert organization_webhook.consecutive_failures == 1
+
+
+@pytest.mark.parametrize(
+    'location',
+    [
+        '/next',
+        '//hooks.example.com/next',
+        '//other.example/next',
+        'https://HOOKS.example.com:443/next',
+        'https://hooks.example.com@other.example/next',
+        'https://other.example\\@hooks.example.com/next',
+        'https://hooks.example.com\\@other.example/next',
+        'https://hooks.example.com%2f@other.example/next',
+        'https://other.example#@hooks.example.com/next',
+        'https:\\\\other.example/next',
+        'https:///other.example/next',
+        'https://hooks.example.com:0443/next',
+    ],
+)
+def test_same_webhook_origin_matches_the_address_that_is_contacted(location):
+    configured = 'https://hooks.example.com/hook'
+    with requests_mock.Mocker() as m:
+        m.post(configured, status_code=307, headers={'Location': location})
+        next_url = requests.post(configured, allow_redirects=False).next.url
+
+    contacted = urlsplit(requests.Request('POST', next_url).prepare().url)
+    is_configured = (contacted.scheme, contacted.hostname, contacted.port or 443) == (
+        'https',
+        'hooks.example.com',
+        443,
+    )
+    assert _is_same_webhook_origin(configured, next_url) is is_configured

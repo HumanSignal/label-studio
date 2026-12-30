@@ -4,15 +4,20 @@ from functools import wraps
 from core.feature_flags import flag_set
 from core.redis import start_job_async_or_sync
 from core.utils.common import load_func
-from core.utils.io import ssrf_safe_post
+from core.utils.io import ssrf_safe_post, ssrf_safe_request
 from django.conf import settings
 from django.db.models import F, Q
 from django.db.models.functions import Coalesce
 from django.db.models.query import QuerySet
+from urllib3.exceptions import LocationParseError
+from urllib3.util import parse_url
 
 from .models import Webhook, WebhookAction
 
 logger = logging.getLogger(__name__)
+
+MAX_WEBHOOK_REDIRECTS = 5
+_DEFAULT_PORTS = {'http': 80, 'https': 443}
 
 
 def get_active_webhooks(organization, project, action):
@@ -41,6 +46,58 @@ def get_active_webhooks(organization, project, action):
     ).distinct()
 
 
+def _is_same_webhook_origin(configured_url, url):
+    """Return whether url has the scheme, host and port of configured_url, or is its upgrade from http to https."""
+    try:
+        origins = [
+            (parsed.scheme, parsed.host, _DEFAULT_PORTS.get(parsed.scheme) if parsed.port is None else parsed.port)
+            for parsed in map(parse_url, (configured_url, url))
+        ]
+    except LocationParseError:
+        return False
+    configured, target = origins
+    if target == configured:
+        return True
+    host = configured[1]
+    return configured == ('http', host, 80) and target == ('https', host, 443)
+
+
+def _post_webhook(webhook, data):
+    """Send data to the webhook, following redirects only while they stay on the configured origin.
+
+    Headers and payload are meant for the configured address only, so a redirect to another origin
+    is returned as is and counts as a failed delivery.
+    """
+    response = ssrf_safe_post(
+        webhook.url,
+        headers=webhook.headers,
+        json=data,
+        timeout=settings.WEBHOOK_TIMEOUT,
+        allow_redirects=False,
+    )
+    configured_url = response.request.url
+    cookies = response.cookies
+    for _ in range(MAX_WEBHOOK_REDIRECTS):
+        next_request = response.next
+        if next_request is None or not _is_same_webhook_origin(configured_url, next_request.url):
+            break
+        response = ssrf_safe_request(
+            next_request.method,
+            next_request.url,
+            headers=next_request.headers,
+            data=next_request.body,
+            cookies=cookies,
+            timeout=settings.WEBHOOK_TIMEOUT,
+            allow_redirects=False,
+        )
+        cookies.update(response.cookies)
+    if response.next is not None:
+        logger.warning(
+            'Webhook %s was not delivered: the redirect (status %s) was not followed', webhook.id, response.status_code
+        )
+    return response
+
+
 def run_webhook_sync(webhook, action, payload=None):
     """Run one webhook for action.
 
@@ -55,12 +112,7 @@ def run_webhook_sync(webhook, action, payload=None):
     response = None
     try:
         logging.debug('Run webhook %s for action %s', webhook.id, action)
-        response = ssrf_safe_post(
-            webhook.url,
-            headers=webhook.headers,
-            json=data,
-            timeout=settings.WEBHOOK_TIMEOUT,
-        )
+        response = _post_webhook(webhook, data)
     except Exception as exc:
         logging.error(exc, exc_info=True)
 
