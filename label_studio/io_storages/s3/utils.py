@@ -2,6 +2,8 @@
 
 import base64
 import fnmatch
+import functools
+import importlib.metadata
 import logging
 import mimetypes
 import re
@@ -25,6 +27,15 @@ logger = logging.getLogger(__name__)
 
 
 OWN_KEYS_REQUIRED_MESSAGE = 'An S3 storage requires its own access key ID and secret access key.'
+
+
+@functools.lru_cache(maxsize=1)
+def _get_user_agent_extra():
+    try:
+        version = importlib.metadata.version('label-studio')
+    except importlib.metadata.PackageNotFoundError:
+        version = 'dev'
+    return f'label-studio/{version}'
 
 
 def storage_needs_own_keys():
@@ -110,8 +121,9 @@ def _s3_client_config(endpoint_url=None):
             signature_version='s3v4',
             request_checksum_calculation='when_required',
             response_checksum_validation='when_required',
+            user_agent_extra=_get_user_agent_extra(),
         )
-    return boto3.session.Config(signature_version='s3v4')
+    return boto3.session.Config(signature_version='s3v4', user_agent_extra=_get_user_agent_extra())
 
 
 def create_s3_client_and_resource(session, region_name=None, s3_endpoint=None):
