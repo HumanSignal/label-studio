@@ -822,7 +822,7 @@ const Model = types
      * Set zoom
      */
     setZoom(scale) {
-      scale = clamp(scale, 1, Number.POSITIVE_INFINITY);
+      scale = clamp(scale, self.negativezoom ? MIN_ZOOM : 1, Number.POSITIVE_INFINITY);
       self.currentZoom = scale;
 
       // cool comment about all this stuff
@@ -841,13 +841,13 @@ const Model = types
         }
       } else {
         // image > container
-        if (scale > maxScale) {
-          // scale = 1 or any other zoom bigger then viewport
+        if (scale >= 1) {
+          // scale = 1 or any other zoom bigger than viewport
           self.stageZoom = maxScale; // stage squizzed
           self.zoomScale = scale; // scale image for the rest scale : scale image usually
         } else {
-          // negative zoom bigger than image negative scale
-          self.stageZoom = scale; // squize stage more
+          // negative zoom below fit scale
+          self.stageZoom = maxScale * scale; // squeeze stage monotonically below maxScale
           self.zoomScale = 1; // don't scale image
         }
       }
@@ -913,7 +913,7 @@ const Model = types
       const { maxScale } = self;
 
       self.defaultzoom = "fit";
-      self.setZoom(maxScale);
+      self.setZoom(Math.max(1, maxScale));
       self.updateImageAfterZoom();
       self.resetZoomPositionToCenter();
     },
