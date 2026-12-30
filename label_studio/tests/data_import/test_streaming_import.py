@@ -5,6 +5,7 @@ from data_import.functions import _async_import_background_streaming, _async_rei
 from data_import.models import FileUpload
 from data_import.serializers import ImportApiSerializer
 from data_import.uploader import load_tasks_for_async_import_streaming
+from django.conf import settings
 from django.core.files.base import ContentFile
 from organizations.tests.factories import OrganizationFactory
 from projects.models import ProjectImport, ProjectReimport
@@ -63,6 +64,34 @@ class TestJSONStreamingReader:
         assert len(tasks) == 2
         assert tasks[0]['data'] == {'text': 'A'}
         assert tasks[1]['data'] == {'text': 'B'}
+
+    def test_array_with_utf8_bom(self, user, project):
+        content = b'\xef\xbb\xbf[{"text":"A"},{"text":"B"}]'
+        fu = FileUpload.objects.create(user=user, project=project, file=ContentFile(content, name='tasks.json'))
+
+        batches = list(fu.read_tasks_list_from_json_streaming(batch_size=10))
+        tasks = [t for batch in batches for t in batch]
+
+        assert [t['data'] for t in tasks] == [{'text': 'A'}, {'text': 'B'}]
+
+    def test_single_object_with_utf8_bom(self, user, project):
+        content = b'\xef\xbb\xbf{"text":"A"}'
+        fu = FileUpload.objects.create(user=user, project=project, file=ContentFile(content, name='task.json'))
+
+        batches = list(fu.read_tasks_list_from_json_streaming(batch_size=10))
+
+        assert batches == [[{'data': {'text': 'A'}}]]
+
+    def test_non_streaming_readers_strip_utf8_bom(self, user, project):
+        fu = FileUpload.objects.create(
+            user=user, project=project, file=ContentFile(b'\xef\xbb\xbf[{"text":"A"}]', name='tasks.json')
+        )
+        assert fu.read_tasks_list_from_json() == [{'data': {'text': 'A'}}]
+
+        fu = FileUpload.objects.create(
+            user=user, project=project, file=ContentFile(b'\xef\xbb\xbffirst\nsecond', name='tasks.txt')
+        )
+        assert [t['data'] for t in fu.read_tasks_list_from_txt()][0] == {settings.DATA_UNDEFINED_NAME: 'first'}
 
     def test_single_object(self, user, project):
         content = b'{"text":"A"}'
