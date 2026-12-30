@@ -240,7 +240,7 @@ export const Hotkey = (namespace = "global", description = "Hotkeys") => {
     removeKey(key: string, scope: string = DEFAULT_SCOPE) {
       if (!isDefined(key)) return;
 
-      const keyName = key.toLowerCase();
+      const keyName = this.applyAliases(key.toLowerCase());
 
       if (this.hasKey(keyName)) {
         scope
@@ -248,9 +248,9 @@ export const Hotkey = (namespace = "global", description = "Hotkeys") => {
           .map((s) => s.trim())
           .filter(Boolean)
           .forEach((scope) => {
-            removeKeyHandlerRef(scope, key);
+            removeKeyHandlerRef(scope, keyName);
             keymaster.unbind(keyName, scope);
-            rebindKeyHandlers(scope, key);
+            rebindKeyHandlers(scope, keyName);
           });
 
         delete _hotkeys_map[keyName];
