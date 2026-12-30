@@ -6,12 +6,14 @@ import { FF_NER_SELECT_ALL, isFF } from "../../../utils/feature-flags";
 import { IconPause, IconPlay, IconLsLabeling } from "@humansignal/icons";
 import { useRef, useCallback, useEffect, useState } from "react";
 
-const formatTime = (seconds) => {
+export const formatTime = (seconds) => {
   if (isNaN(seconds)) return "";
 
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const remainingSeconds = Math.round(seconds % 60);
+  // Round once, before splitting, so 59.6 seconds reads 00:01:00 and not 00:00:60
+  const total = Math.round(seconds);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const remainingSeconds = total % 60;
 
   const formattedHours = String(hours).padStart(2, "0");
   const formattedMinutes = String(minutes).padStart(2, "0");
