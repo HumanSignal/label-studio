@@ -83,6 +83,9 @@ const Area = types.union(
           if (isVideoVectorRegionValue(sn)) return VideoVectorRegionModel;
           return VideoRectangleRegionModel;
         }
+
+        // History snapshots keep classification values in results, without the top-level value.
+        if (sn.classification === true) return ClassificationArea;
         return TimelineRegionModel;
       }
 
