@@ -1554,12 +1554,12 @@ const _Annotation = types
         // and object allows such merge — create new result with these labels
         if (!type.endsWith("labels") && value.labels && object.mergeLabelsAndResults) {
           const labels = value.labels;
-          const controls = self.toNames.get(object.name).filter((s) => s.type.endsWith("labels"));
+          const controls = self.toNames.get(object.name).filter((s) => s.type === "labels");
           const labelControl = controls.find((control) => control?.findLabel(labels[0]));
 
           if (labelControl) {
             area.setValue(labelControl);
-            area.results.find((r) => r.type.endsWith("labels"))?.setValue(labels);
+            area.results.find((r) => r.from_name === labelControl)?.setValue(labels);
           }
         }
       }
