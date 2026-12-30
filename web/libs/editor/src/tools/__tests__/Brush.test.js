@@ -7,6 +7,7 @@
 
 import React from "react";
 import { types, getRoot } from "mobx-state-tree";
+import { Transform } from "konva/lib/Util";
 
 const mockCreateBrushSizeCircleCursor = mock((val) => `url('cursor-${val}') auto`);
 
@@ -60,12 +61,15 @@ function createMockObj(overrides = {}) {
     stageRef: {
       content: stageContent,
       container: () => ({ style: {} }),
+      getAbsoluteTransform: () => new Transform(),
     },
     annotation: null,
     regs: [],
     multiImage: false,
     currentImage: 0,
     canvasSize: { width: 100, height: 100 },
+    stageWidth: 100,
+    stageHeight: 100,
     checkLabels: () => true,
     ...overrides,
   };
