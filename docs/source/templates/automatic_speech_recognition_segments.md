@@ -21,6 +21,10 @@ Listen to an audio file and segment it, then transcribe the contents of each seg
 
 <div id="main-preview"></div>
 
+## Label overlapping segments
+
+If the existing segment is selected, deselect it. Choose a label for the new segment, then hold **Shift** and drag on the waveform, starting inside the existing segment.
+
 ## Labeling Configuration
 
 ```html
