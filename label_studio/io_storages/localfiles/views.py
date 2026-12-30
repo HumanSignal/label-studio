@@ -7,8 +7,10 @@ import mimetypes
 import os
 from pathlib import Path
 from typing import Optional
+from urllib.parse import unquote_to_bytes
 
 from django.conf import settings
+from django.core.handlers.wsgi import get_bytes_from_wsgi
 from django.db.models import CharField, F, Value
 from django.http import HttpRequest, HttpResponse, HttpResponseForbidden, HttpResponseNotFound, HttpResponseNotModified
 from drf_spectacular.utils import extend_schema
@@ -88,12 +90,28 @@ Main view for serving files residing under LocalFilesImportStorage roots with ET
 """
 
 
+def _requested_path(request: HttpRequest) -> Optional[str]:
+    """Return the file path of a /data/local-files/ request.
+
+    Task URLs are written by hand without encoding, as in ``/data/local-files/?d=my-data/AT&T.txt``, so a file name
+    can hold ``&`` or ``+``. ``d`` is the only parameter of this view, so when the query string starts with it,
+    everything after ``d=`` is the path. A percent-encoded path, as Local Storage builds it, is decoded as before.
+    """
+    query_string = get_bytes_from_wsgi(request.META, 'QUERY_STRING', '')
+    if query_string.startswith(b'd='):
+        try:
+            return unquote_to_bytes(query_string[2:]).decode('utf-8')
+        except UnicodeDecodeError:
+            pass
+    return request.GET.get('d')
+
+
 @extend_schema(exclude=True)
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def localfiles_data(request):
     """Serve files residing under LocalFilesImportStorage roots with ETag support."""
-    path = request.GET.get('d')
+    path = _requested_path(request)
     if settings.LOCAL_FILES_SERVING_ENABLED is False:
         return HttpResponseForbidden(
             "Serving local files can be dangerous, so it's disabled by default. "
