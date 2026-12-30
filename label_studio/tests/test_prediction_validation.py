@@ -136,6 +136,24 @@ class TestPredictionValidation:
         created_tasks = serializer.save(project_id=self.project.id)
         assert len(created_tasks) == 1
 
+    def test_import_tasks_with_prediction_ids_when_validation_flag_is_off(self):
+        """A JSON export lists predictions by ID. Reimporting it skips them instead of raising AttributeError."""
+        tasks = [{'data': {'text': 'Reimported from a JSON export'}, 'predictions': [286]}]
+
+        with patch(
+            'tasks.serializers.flag_set',
+            side_effect=lambda flag_name, *args, **kwargs: (
+                flag_name != 'fflag_feat_utc_210_prediction_validation_15082025'
+            ),
+        ):
+            serializer = ImportApiSerializer(data=tasks, many=True, context={'project': self.project})
+            assert serializer.is_valid(), serializer.errors
+            created_tasks = serializer.save(project_id=self.project.id)
+
+        assert len(created_tasks) == 1
+        assert serializer.db_predictions == []
+        assert not Prediction.objects.filter(task=created_tasks[0]).exists()
+
     @patch('tasks.serializers.flag_set', return_value=True)
     def test_import_tasks_sanitizes_draft_state_from_snapshot(self, _mock_flag_set):
         """ImportApiSerializer must ignore export-only draft state fields from JSON snapshots."""

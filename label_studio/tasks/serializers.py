@@ -910,8 +910,10 @@ class BaseTaskSerializerBulk(serializers.ListSerializer):
                     )
                     continue
 
-        # Return validation errors if they exist
+        # Return validation errors if they exist. No prediction is saved then, and the callers still read
+        # db_predictions to count the imported predictions.
         if validation_errors:
+            self.db_predictions = []
             return validation_errors
 
         # predictions: DB bulk create
