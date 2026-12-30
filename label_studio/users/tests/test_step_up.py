@@ -77,7 +77,12 @@ def test_recent_sign_in_unlocks_the_action(owner, method, url, data):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize('stored', [int(time.time()), {ACCOUNT: 'now'}, {ACCOUNT: int(time.time()) + 3600}, []])
+# Explicit ids: a clock value in the test name differs between xdist workers and aborts the run.
+@pytest.mark.parametrize(
+    'stored',
+    [int(time.time()), {ACCOUNT: 'now'}, {ACCOUNT: int(time.time()) + 3600}, []],
+    ids=['plain-timestamp', 'not-a-number', 'future', 'list'],
+)
 def test_unreadable_confirmation_asks_again(owner, stored):
     """Sessions from before confirmations had a source hold a plain timestamp."""
     client = _session(owner)
