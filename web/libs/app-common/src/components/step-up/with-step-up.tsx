@@ -1,4 +1,4 @@
-import { type StepUpChallenge, stepUpChallengeOf, stepUpChallengeOfResponse } from "@humansignal/core";
+import { type StepUpChallenge, stepUpChallengeOf, stepUpChallengeOfResponse, withBasePath } from "@humansignal/core";
 import { sameOriginFetch } from "@humansignal/core/lib/api-proxy/same-origin-fetch";
 import { Button, ModalWindow, Typography } from "@humansignal/ui";
 import { z } from "zod";
@@ -39,7 +39,7 @@ const passwordSchema = z.object({ current_password: requiredText("Enter your pas
 
 /** Checks the password. A refusal comes back as a failed result, so the form shows it on the field or below it. */
 async function verifyPassword({ current_password }: z.infer<typeof passwordSchema>) {
-  const response = await sameOriginFetch("/api/current-user/step-up", {
+  const response = await sameOriginFetch(withBasePath("/api/current-user/step-up"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ current_password }),

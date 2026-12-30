@@ -97,4 +97,27 @@ describe("PersonalAccessToken step-up", () => {
     expect(await screen.findByDisplayValue("secret-token")).toBeInTheDocument();
     expect(screen.queryByText("Confirm it's you")).toBeNull();
   });
+
+  it("keeps the subpath when Label Studio is not served from the root", async () => {
+    const origAppSettings = window.APP_SETTINGS;
+    window.APP_SETTINGS = { ...origAppSettings, hostname: "https://example.com/label-studio" };
+
+    try {
+      responses["/label-studio/api/current-user/token"] = [challenge(), json({ token: "secret-token" })];
+      responses["/label-studio/api/current-user/reset-token/"] = [json({ token: "new-token" })];
+      renderSection();
+
+      fireEvent.click(screen.getByTestId("access-token-show"));
+      fireEvent.change(await screen.findByTestId("step-up-password"), { target: { value: "hunter2" } });
+      fireEvent.click(screen.getByTestId("step-up-confirm"));
+      expect(await screen.findByDisplayValue("secret-token")).toBeInTheDocument();
+      expect(calls("/label-studio/api/current-user/step-up")).toHaveLength(1);
+
+      fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+      expect(await screen.findByDisplayValue("new-token")).toBeInTheDocument();
+      expect(screen.getByTestId("example-curl-textarea")).toHaveTextContent("/label-studio/api/projects/");
+    } finally {
+      window.APP_SETTINGS = origAppSettings;
+    }
+  });
 });

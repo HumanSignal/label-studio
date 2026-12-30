@@ -2,7 +2,7 @@
  * Tests for time/number formatting helpers.
  */
 
-import { formatTime } from "./helpers";
+import { formatTime, withBasePath } from "./helpers";
 
 describe("formatTime", () => {
   it("formats whole seconds, minutes, and hours", () => {
@@ -38,5 +38,25 @@ describe("formatTime", () => {
     expect(display(0.851)).toBe("<1s");
     expect(display(42.4)).toBe("42s");
     expect(display(0)).toBe("—");
+  });
+});
+
+describe("withBasePath", () => {
+  const origAppSettings = window.APP_SETTINGS;
+
+  afterEach(() => {
+    window.APP_SETTINGS = origAppSettings;
+  });
+
+  it.each([
+    ["https://example.com/label-studio", "/label-studio/api/version"],
+    ["https://example.com/label-studio/", "/label-studio/api/version"],
+    ["/label-studio", "/label-studio/api/version"],
+    ["https://example.com", "/api/version"],
+    ["", "/api/version"],
+    [undefined, "/api/version"],
+  ])("with hostname %p returns %p", (hostname, expected) => {
+    window.APP_SETTINGS = { hostname } as typeof window.APP_SETTINGS;
+    expect(withBasePath("/api/version")).toBe(expected);
   });
 });

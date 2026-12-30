@@ -1,6 +1,6 @@
 import { type ConfirmDialogContent, ToastType, useToast } from "@humansignal/ui";
 // @ts-ignore
-import { useAPI } from "@humansignal/core";
+import { useAPI, withBasePath } from "@humansignal/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type CustomHotkeys, effectiveHotkeys, mergeCustomHotkeys } from "../hotkeys/effectiveHotkeys";
 import {
@@ -113,9 +113,10 @@ export async function loadAndApplyProjectHotkeys(projectId: number | string): Pr
   const requestToken = ++projectHotkeyRequestToken;
 
   try {
-    const response = await fetch(`/api/current-user/hotkeys/?project=${encodeURIComponent(String(projectId))}`, {
-      credentials: "same-origin",
-    });
+    const response = await fetch(
+      withBasePath(`/api/current-user/hotkeys/?project=${encodeURIComponent(String(projectId))}`),
+      { credentials: "same-origin" },
+    );
     if (!response.ok) {
       throw new Error(`Project hotkey request failed with status ${response.status}`);
     }

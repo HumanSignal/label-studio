@@ -1,4 +1,4 @@
-import { useCopyText } from "@humansignal/core";
+import { useCopyText, withBasePath } from "@humansignal/core";
 import { sameOriginFetch } from "@humansignal/core/lib/api-proxy/same-origin-fetch";
 import { ArrowSquareOutIcon, CopyIcon } from "@humansignal/icons";
 import { Button, Field, Input, TextArea, Typography } from "@humansignal/ui";
@@ -10,7 +10,9 @@ import { useStepUp, type WithStepUp } from "../../../components/step-up/step-up-
 const revealTokenAtom = atomWithMutation(() => ({
   mutationKey: ["access-token"],
   mutationFn: async (withStepUp: WithStepUp) => {
-    const result = await withStepUp("Show your access token", () => sameOriginFetch("/api/current-user/token"));
+    const result = await withStepUp("Show your access token", () =>
+      sameOriginFetch(withBasePath("/api/current-user/token")),
+    );
     return result.ok ? result.json() : {};
   },
 }));
@@ -19,7 +21,7 @@ const resetTokenAtom = atomWithMutation(() => ({
   mutationKey: ["reset-token"],
   mutationFn: async (withStepUp: WithStepUp) => {
     const result = await withStepUp("Reset your access token", () =>
-      sameOriginFetch("/api/current-user/reset-token/", {
+      sameOriginFetch(withBasePath("/api/current-user/reset-token/"), {
         method: "post",
       }),
     );
@@ -36,7 +38,7 @@ const currentTokenAtom = atom((get) => {
 
 const curlStringAtom = atom((get) => {
   const currentToken = get(currentTokenAtom) ?? "<your access token>";
-  const curlString = `curl -X GET ${location.origin}/api/projects/ -H 'Authorization: Token ${currentToken}'`;
+  const curlString = `curl -X GET ${location.origin}${withBasePath("/api/projects/")} -H 'Authorization: Token ${currentToken}'`;
   return curlString;
 });
 

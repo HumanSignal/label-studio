@@ -17,6 +17,13 @@ export const isDefined = <T>(value: T | undefined | null): value is T => {
   return value !== null && value !== undefined;
 };
 
+/** Adds the subpath Label Studio is served under (from LABEL_STUDIO_HOST), if any, to a root-relative path. */
+export const withBasePath = (path: string): string => {
+  const hostname = window.APP_SETTINGS?.hostname;
+  if (!hostname) return path;
+  return new URL(hostname, window.location.href).pathname.replace(/\/+$/, "") + path;
+};
+
 export const userDisplayName = (user: Record<string, string> = {}) => {
   if (!user) return "";
   let { firstName, lastName, first_name, last_name, username, email } = user;
