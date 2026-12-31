@@ -89,7 +89,13 @@ export const parseCSV = (text, separator = "auto") => {
     ].join("|"),
     "g",
   );
-  const split = (text) => text.trim().match(re);
+  const split = (text) => {
+    const match = text.trim().match(re);
+    if (match && text.trim().startsWith(separator + separator)) {
+      return ["", ...match];
+    }
+    return match;
+  };
 
   // detect header; if it is omitted, use indices as a header names
   names = split(lines[0]);
